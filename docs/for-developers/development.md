@@ -37,7 +37,7 @@ dotnet run --project Basil -- --console 0
 The role in the connection string must exist; `POSTGRES_USER=basil` creates it. Database migrations run when the server
 starts, and the server listens on `http://0.0.0.0:8080` (plain HTTP, the `Kestrel:Endpoints:Http:Url` setting).
 
-On the first run Basil creates its `Data/` directory beside the build output (`Basil/bin/Debug/net10.0/Data/`), with
+On the first run Basil creates its `Data/` directory beside the build output (`Basil/bin/Debug/net11.0/Data/`), with
 `Cache/`, `Logs/` and `Temp/` beside it. The server never creates an account by itself; make the first administrator with
 the console, which runs the command against the storage without starting the server (the same
 `ConnectionStrings__Write` must be set in that shell):

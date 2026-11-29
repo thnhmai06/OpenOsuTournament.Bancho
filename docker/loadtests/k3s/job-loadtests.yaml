@@ -22,7 +22,7 @@ spec:
           type: Unconfined
       containers:
         - name: loadtests
-          image: mcr.microsoft.com/dotnet/runtime-deps:10.0
+          image: mcr.microsoft.com/dotnet/runtime-deps:11.0
           workingDir: /work
           # A native crash of the generator leaves a dump and its crash report beside the NBomber reports.
           env:

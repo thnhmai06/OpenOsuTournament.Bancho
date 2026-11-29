@@ -21,7 +21,7 @@ ACCOUNTS_FILE="${BASIL_LOAD_ACCOUNTS:-$REPO_ROOT/accounts.csv}"
 WORLD_FILE="${BASIL_LOAD_WORLD:-$REPO_ROOT/world-data.json}"
 REPORTS_ROOT="${BASIL_LOAD_REPORTS:-$REPO_ROOT/reports}"
 PUBLISH_DIR="$REPO_ROOT/publish/loadtests-linux-x64"
-RUNTIME_IMAGE="mcr.microsoft.com/dotnet/runtime-deps:10.0"
+RUNTIME_IMAGE="mcr.microsoft.com/dotnet/runtime-deps:11.0"
 GENERATOR_CPUSET="${GENERATOR_CPUSET:-0,4}"
 TARGET=(--connect 172.29.0.5 --port 8443 --irc-port 6697 --domain basil.local)
 

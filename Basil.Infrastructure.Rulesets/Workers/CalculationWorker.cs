@@ -24,7 +24,17 @@ internal sealed class CalculationWorker(
 	{
 		var readers = Enumerable.Range(0, Math.Max(2, Environment.ProcessorCount))
 			.Select(_ => Task.Run(() => DrainAsync(stoppingToken), CancellationToken.None));
-		await Task.WhenAll(readers);
+		try
+		{
+			await Task.WhenAll(readers);
+		}
+		catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+		{
+		}
+		catch (Exception exception)
+		{
+			logger.LogError(exception, "The calculation worker stopped");
+		}
 	}
 
 	internal async Task HandleAsync(IBaseRequest request, CancellationToken ct)

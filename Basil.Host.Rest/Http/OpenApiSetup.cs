@@ -87,9 +87,9 @@ internal static class OpenApiSetup
 					return new OpenApiResponse
 					{
 						Description = description,
-						Content = new Dictionary<string, OpenApiMediaType>
+						Content = new Dictionary<string, IOpenApiMediaType>
 						{
-							["application/json"] = new()
+							["application/json"] = new OpenApiMediaType()
 								{ Schema = new OpenApiSchemaReference("Envelope", context.Document) }
 						}
 					};
@@ -102,7 +102,7 @@ internal static class OpenApiSetup
 					operation.Responses["200"] = new OpenApiResponse
 					{
 						Description = "A Server-Sent Events stream.",
-						Content = new Dictionary<string, OpenApiMediaType> { ["text/event-stream"] = new() }
+						Content = new Dictionary<string, IOpenApiMediaType> { ["text/event-stream"] = new OpenApiMediaType() }
 					};
 				else if (metadata.OfType<ResponseData>().FirstOrDefault() is { } data)
 					operation.Responses[data.Status.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
@@ -114,9 +114,9 @@ internal static class OpenApiSetup
 					operation.RequestBody = new OpenApiRequestBody
 					{
 						Required = true,
-						Content = new Dictionary<string, OpenApiMediaType>
+						Content = new Dictionary<string, IOpenApiMediaType>
 						{
-							["application/json"] = new()
+							["application/json"] = new OpenApiMediaType()
 								{ Schema = await context.GetOrCreateSchemaAsync(body.Type, null, ct) }
 						}
 					};
@@ -161,9 +161,9 @@ internal static class OpenApiSetup
 		return new OpenApiResponse
 		{
 			Description = "Success.",
-			Content = new Dictionary<string, OpenApiMediaType>
+			Content = new Dictionary<string, IOpenApiMediaType>
 			{
-				["application/json"] = new()
+				["application/json"] = new OpenApiMediaType()
 				{
 					Schema = new OpenApiSchema
 					{

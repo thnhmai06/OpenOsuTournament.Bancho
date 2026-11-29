@@ -83,16 +83,27 @@ internal sealed class LiveSuggestions(SessionRegistry registry, Lobby lobby, Gen
 	}
 }
 
-internal sealed class ShutdownTicker(ShutdownController controller, TimeProvider clock) : BackgroundService
+internal sealed class ShutdownTicker(
+	ShutdownController controller,
+	TimeProvider clock,
+	ILogger<ShutdownTicker> logger) : BackgroundService
 {
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{
 		using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), clock);
 		try
 		{
-			while (await timer.WaitForNextTickAsync(stoppingToken)) controller.Tick();
+			while (await timer.WaitForNextTickAsync(stoppingToken))
+				try
+				{
+					controller.Tick();
+				}
+				catch (Exception exception) when (exception is not OperationCanceledException)
+				{
+					logger.LogError(exception, "The shutdown ticker tick failed");
+				}
 		}
-		catch (OperationCanceledException)
+		catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
 		{
 		}
 	}

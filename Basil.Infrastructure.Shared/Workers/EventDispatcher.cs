@@ -1,12 +1,24 @@
 using Basil.Infrastructure.Shared.Events;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Basil.Infrastructure.Shared.Workers;
 
-internal sealed class EventDispatcher(EventQueue queue) : BackgroundService
+internal sealed class EventDispatcher(EventQueue queue, ILogger<EventDispatcher> logger) : BackgroundService
 {
-	protected override Task ExecuteAsync(CancellationToken stoppingToken)
+	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{
-		return queue.RunAsync(stoppingToken);
+		try
+		{
+			await queue.RunAsync(stoppingToken);
+		}
+		catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+		{
+			// The server is stopping.
+		}
+		catch (Exception exception)
+		{
+			logger.LogError(exception, "The event dispatcher stopped");
+		}
 	}
 }

@@ -46,7 +46,7 @@ spec:
               mountPath: /reports
       containers:
         - name: control
-          image: mcr.microsoft.com/dotnet/runtime-deps:10.0
+          image: mcr.microsoft.com/dotnet/runtime-deps:11.0
           command: ["/bin/sh", "-c"]
           args:
             - |
