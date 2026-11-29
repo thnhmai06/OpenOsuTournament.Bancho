@@ -16,11 +16,11 @@
     <PackageVersion Include="Mediator.SourceGenerator" Version="3.0.2" />
     <PackageVersion Include="NAudio.Core" Version="3.3.0" />
     <PackageVersion Include="NAudio.SoundFile" Version="3.3.0" />
-    <PackageVersion Include="ppy.osu.Game" Version="2026.1026.0" />
-    <PackageVersion Include="ppy.osu.Game.Rulesets.Osu" Version="2026.1026.0" />
-    <PackageVersion Include="ppy.osu.Game.Rulesets.Taiko" Version="2026.1026.0" />
-    <PackageVersion Include="ppy.osu.Game.Rulesets.Catch" Version="2026.1026.0" />
-    <PackageVersion Include="ppy.osu.Game.Rulesets.Mania" Version="2026.1026.0" />
+    <PackageVersion Include="ppy.osu.Game" Version="2026.1124.0" />
+    <PackageVersion Include="ppy.osu.Game.Rulesets.Osu" Version="2026.1124.0" />
+    <PackageVersion Include="ppy.osu.Game.Rulesets.Taiko" Version="2026.1124.0" />
+    <PackageVersion Include="ppy.osu.Game.Rulesets.Catch" Version="2026.1124.0" />
+    <PackageVersion Include="ppy.osu.Game.Rulesets.Mania" Version="2026.1124.0" />
     <!-- Already a transitive dependency of ppy.osu.Framework at this exact version — pinning it here
          to reference directly for thumbnail resizing doesn't add a new package to the graph. -->
     <PackageVersion Include="SixLabors.ImageSharp" Version="3.1.12" />
@@ -33,23 +33,23 @@
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
     <!-- Basil.Web -->
-    <PackageVersion Include="Markdig" Version="1.5.1" />
+    <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="11.0.0" />
     <PackageVersion Include="Microsoft.OpenApi" Version="3.11.1" />
-    <PackageVersion Include="XenoAtom.CommandLine" Version="2.0.3" />
-    <PackageVersion Include="XenoAtom.Terminal" Version="2.2.0" />
-    <PackageVersion Include="XenoAtom.Terminal.UI" Version="3.10.0" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="2.18.7" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageVersion Include="XenoAtom.CommandLine" Version="2.1.0" />
+    <PackageVersion Include="XenoAtom.Terminal" Version="2.5.0" />
+    <PackageVersion Include="XenoAtom.Terminal.UI" Version="3.12.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.3.0" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.0" />
     <PackageVersion Include="Serilog.Sinks.Async" Version="2.1.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
-    <PackageVersion Include="Serilog.Sinks.OpenTelemetry" Version="4.2.0" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.1" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.1" />
+    <PackageVersion Include="Serilog.Sinks.OpenTelemetry" Version="4.3.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
     <!-- Shared across test projects -->
     <PackageVersion Include="coverlet.collector" Version="10.1.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
