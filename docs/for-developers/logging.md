@@ -52,8 +52,8 @@ using it. A keyword has one meaning everywhere.
 | `⊘` | sanction | `silence` `restrict` `kick` | red |
 
 Users are `name#id`, sessions `s:345`, rooms `r17`, rounds `r17.1`; durations and sizes carry their unit (`2140ms`,
-`412B`). Name the placeholders of a session and user id `{SessionId}` and `{UserId}`: the `|` part then leaves them
-out. Messages of the framework keep their own wording.
+`412B`). Name the placeholders of a session and user id `{SessionId}` and `{UserId}`: the `|` part then does not repeat
+them. Messages of the framework keep their own wording.
 
 Colour follows the part of the line, never the call site: level and symbol by the table above, the area cyan, the time,
 the ids and exception stacks dim. The console is coloured only on a terminal without `NO_COLOR`; the dashboard maps the
@@ -65,8 +65,11 @@ same roles to its theme; the file has no colour codes.
 * `s:` and `u:` come from the log scope a transport opens around the work of a session (`BeginSessionScope`): an osu!
   poll, one IRC line.
 * A request line (`http`) is written outside that scope and has `t:` only; the lines of the same request share it.
-* Event handlers run on their own queue after the request, so they have neither. A lifecycle message carries the ids it
-  needs itself.
+* Event handlers run on their own queue, in the context of whoever published the event: their lines have the `t:`,
+  `s:` and `u:` of the request or IRC line that caused it. An event published by a background worker (a BasilBot command runs
+  on one) or by the console has none, so a lifecycle message still carries the ids of what it is about.
+* `s:` and `u:` are who acted. The scope names its values `ActorSessionId` and `ActorUserId`, because a scope value
+  replaces a message value of the same name. An id the message already shows is not repeated.
 
 ## How it is built
 

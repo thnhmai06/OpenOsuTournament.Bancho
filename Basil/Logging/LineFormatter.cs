@@ -138,14 +138,16 @@ internal sealed class LineFormatter(bool color) : ITextFormatter
 
 		string Id(string name, string prefix)
 		{
-			if (!logEvent.Properties.TryGetValue(name, out var value) || value is not ScalarValue { Value: { } id })
-				return string.Empty;
+			if (!logEvent.Properties.TryGetValue("Actor" + name, out var actor)) return string.Empty;
 
 			foreach (var token in logEvent.MessageTemplate.Tokens)
-				if (token is PropertyToken property && property.PropertyName == name)
+				if (token is PropertyToken property && property.PropertyName == name &&
+				    logEvent.Properties.TryGetValue(name, out var shown) && shown.Equals(actor))
 					return string.Empty;
 
-			return prefix + Convert.ToString(id, CultureInfo.InvariantCulture);
+			return actor is ScalarValue { Value: { } id }
+				? prefix + Convert.ToString(id, CultureInfo.InvariantCulture)
+				: string.Empty;
 		}
 	}
 

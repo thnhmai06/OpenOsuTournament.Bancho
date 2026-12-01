@@ -49,7 +49,7 @@ public sealed class EventQueue : IPublishedEvents
 		var done = _tracking.Value?.Add();
 		Interlocked.Increment(ref _outstanding);
 		Interlocked.Increment(ref _published);
-		_lanes[(int)lane].Writer.TryWrite(new Item(delivery, done));
+		_lanes[(int)lane].Writer.TryWrite(new Item(delivery, done, ExecutionContext.Capture()));
 	}
 
 	/// <summary>The lane an event type is delivered in: the one its type, or a type it derives from, declares.</summary>
@@ -102,7 +102,7 @@ public sealed class EventQueue : IPublishedEvents
 	{
 		try
 		{
-			await item.Delivery.DeliverAsync(ct);
+			await StartDelivery(item, ct);
 		}
 		catch (OperationCanceledException) when (ct.IsCancellationRequested)
 		{
@@ -120,7 +120,22 @@ public sealed class EventQueue : IPublishedEvents
 		}
 	}
 
-	private readonly record struct Item(IEventDelivery Delivery, TaskCompletionSource? Done);
+	// A delivery runs in the context of its publisher, so that what it logs names the same request and session. It
+	// leaves the publisher's tracking, so that what it publishes itself is not awaited by that request.
+	private Task StartDelivery(Item item, CancellationToken ct)
+	{
+		if (item.Context is not { } context) return item.Delivery.DeliverAsync(ct).AsTask();
+
+		Task? delivery = null;
+		ExecutionContext.Run(context, _ =>
+		{
+			_tracking.Value = null;
+			delivery = item.Delivery.DeliverAsync(ct).AsTask();
+		}, null);
+		return delivery!;
+	}
+
+	private readonly record struct Item(IEventDelivery Delivery, TaskCompletionSource? Done, ExecutionContext? Context);
 
 	private static class LaneCache<TNotification>
 	{

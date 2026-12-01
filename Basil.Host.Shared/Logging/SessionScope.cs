@@ -8,8 +8,9 @@ namespace Basil.Host.Shared.Logging;
 /// <summary>The log scope of a session.</summary>
 public static class SessionScope
 {
+	// The names are the scope's own: a scope value replaces a message value of the same name.
 	private static readonly Func<ILogger, SessionType, long, int, IDisposable?> Scope =
-		LoggerMessage.DefineScope<SessionType, long, int>("{Type} session {SessionId} of user {UserId}");
+		LoggerMessage.DefineScope<SessionType, long, int>("{ActorType} session {ActorSessionId} of user {ActorUserId}");
 
 	extension(ILogger logger)
 	{

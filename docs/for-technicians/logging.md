@@ -81,8 +81,8 @@ A message starts with a symbol and a word: `+` opened or joined, `-` closed or l
 in, `←` went out, `✗` failed, `!` refused or unusual, `~` changed, `⊘` a sanction. Users are written `name#id`, rooms
 `r17`, rounds `r17.1`.
 
-Lines written after the request has been answered (logins, rooms, rounds, silences) carry their ids in the message and
-have no `|` part.
+The `|` part names who caused the line: `t:` the request, `s:` and `u:` the session and user that acted. A line caused
+by the server itself, the console or a BasilBot command has none.
 
 ```bash
 grep -w 's:345' Logs/basil-*.log                     # one session
