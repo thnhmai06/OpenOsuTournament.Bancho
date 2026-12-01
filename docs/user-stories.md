@@ -345,7 +345,7 @@ object sends a snapshot, then events, until it ends with `closed`. Static resour
 | Id | Actor | Story | Rule | Source |
 | --- | --- | --- | --- | --- |
 | SYS-1 | Developer | Reads diagnostics, live diagnostics, collects garbage, clears caches, resets the exception table. | | owner |
-| SYS-2 | Developer | Updates the calculation stack packages. | | owner |
+| SYS-2 | — | — | The rulesets are fixed per Basil version and ship with it, trimmed to what the calculation loads; there is no ruleset management. A newer ruleset comes with a newer Basil. | owner |
 | SYS-3 | Developer, Moderator | Changes the settings. | Each section belongs to one branch: technical sections to Developer, people sections (registration, `Profiles` lock) to Moderator. | owner |
 | SYS-4 | Owner, console | Shuts down or restarts the server, with a notice to clients. | | owner |
 | SYS-5 | Any client of the osu! (stable) client not covered above | Presence, statistics, friends, error reports, beatmap info, replays, menu. | As bancho.py, inside Basil's rules. | bancho |
@@ -400,7 +400,7 @@ tournament rooms).
 | Announcements | ✓ | — | ✓ |
 | Client menu, FAQ, screenshots | ✓ | — | ✓ |
 | Diagnostics | — | ✓ | ✓ |
-| Calculation stack, recalculation | — | ✓ | ✓ |
+| Recalculation | — | ✓ | ✓ |
 | Settings | people sections | technical sections | ✓ |
 | Shutdown, restart | — | — | ✓ |
 
@@ -480,6 +480,9 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
     only; bcrypt cost 10 with remembered checks; session times as bancho.py (10 s replaceable, 300 s expired); 32 open
     tournament rooms per account.
 16. Slots are numbered 1 to 16 everywhere, the osu! wire excepted.
+17. The rulesets are fixed per Basil version and ship with it as ordinary dependencies, trimmed to the thirteen
+    assemblies the calculation loads (issue #5); no `Data/Rulesets/`, no ruleset management (replaces D39 to D41;
+    `plans/implementation/W16-bundled-rulesets.md`, the first plan to carry out).
 
 ## Documents to update
 
