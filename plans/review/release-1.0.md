@@ -57,6 +57,8 @@ its history. Paths are relative to the repository root; the projects live there 
 | D43 | Reply catalogs | Application declares the reply contract as a map from a reply enum to its text (one generic interface, the enum owned by the surface that shows the text); Infrastructure implements it by reading `Data/Localizations/<surface>.json` with named placeholders; the hosts and BasilBot take it through DI. IRC and BasilBot use the same mechanism. |
 | D44 | Options binding | Each project binds the options types it defines from its own section, keeping every key path and environment variable name as it is today; the shape of `appsettings.json` does not change before 1.0 (D38). |
 | D45 | Presence filter and the relationship registry | Basil applies the packet 79 filter for real, unlike bancho.py; the default is `All`, so a client that never sends it sees everyone. Relationships live in a module-level `RelationshipRegistry` (`Basil.Application.Users/Registry/`, a singleton), not on `User`: per user id a `FrozenDictionary<RelationshipType, ConcurrentSet<int>>` of the ids that user (the actor) has each kind of relationship with, loaded once per user (cache-aside) and kept current by the registry's own add, remove, block and unblock (written through). It answers `Has(actor, type, target)` and `Of(actor, type)` synchronously. `ScopedUserRelationships` checks privileges and the rules (self, BasilBot) and calls it. The presence filter asks it for friendship, message delivery asks it for blocks; `ListBlockerIdsAsync` goes. The meaning of each filter value is a Domain rule; the session answers whether it wants a user's presence; the Stable host only walks the open clients and asks. |
+| D46 | Plan of 2026-12-02 | The rest of 1.0 runs as phases W17 to W25 (see Roadmap), one commit and push each. The tests of P6 are all written at the end (W25), replacing the timing of D42; W25 is deferred for now. Agents never tag `v1.0.0`. |
+| D47 | `Rooms` lock | The lock stays and stops the opening of every room, both kinds, with no exemption (`Tournament` included); stories decision 21. |
 
 ## Release criteria
 
@@ -126,20 +128,12 @@ blocker below is closed. Each line is a check that passes or fails. Lines that a
 
 ## Open findings
 
-Severity is the owner's grading of 2026-11-17 and 2026-11-18: F-005 to F-016, F-021 to F-031, F-061 to F-077 and F-078
-to F-085 are all blockers; "not graded" means the owner has not graded it yet (proposed: blocker).
+The W17 triage of 2026-12-02 checked F-001 to F-120 against the code: closed and superseded findings were deleted (git
+keeps them), and each finding still open carries a *Still open* line with its phase. Closed but never run in a real
+terminal or with a real client: F-038, F-046, F-047, F-071 to F-074, F-076 (W25). Superseded: F-017 (F-146), F-019
+(F-134), F-029 (stories decision 7), F-062, F-091, F-114, F-115, F-118 (D24).
 
 ### osu! (stable) client
-
-**F-044 and F-033. The client's slot numbers are used unchanged against 1-based slots.** Blocker, correctness. Basil
-numbers slots from 1 (`Basil.Domain/Multiplayer/Room/RoomSlots.cs`, the indexer takes `1` to `16`). The host passes
-the client's number straight to the operations: `MatchChangeSlot`, `MatchLock` and `MatchTransferHost` in
-`Basil.Host.Stable/Packets/PacketHandlers.Multiplayer.cs`, and `ForwardScore` stamps each live score with
-`Id = slot.Index`. Confirmed with the real client on 2026-11-18: clicking the fifth row put the player in slot 4,
-clicking the second row put them in slot 1, clicking the first did nothing. The score frame carries the same shift, so
-every live score is drawn against the next slot (an empty one, or another player) and the player in slot 16 sends an id
-past the end; this matches the owner's report that the scoreboard shows nobody during a round (F-033). Fix: convert at
-the host boundary (`WireMap`), in both directions, and compare with bancho.py's 0-based slot ids.
 
 **F-058 and F-054. The client throws when a round starts, and the host never gets a Start button.** Not graded,
 cause unknown. On 2026-11-18, with a beatmap whose hash equals the client's file, starting a round through the API made
@@ -148,21 +142,13 @@ beatmap failed". Earlier the same client showed no Start button to the host of a
 against the layout of `main`; candidates are a field of the start packet or of another packet in the same answer, and
 the slot shift of F-044. To do: capture the bytes of that poll answer (a scripted second player in the room), decode
 them against bancho.py's layout, and retry after F-044 is fixed.
-
-**F-057. A room with no host stays without one.** Not graded. `RoomSlots.Seat` seats a player but grants no host
-role, and `LeaveSeat` hands the host on only to a player still seated. After the host leaves an otherwise empty room
-and joins again, `GET /v1/rooms` shows `host: null` and nobody can start a round from the game.
+*Still open (W17 triage, 2026-12-02):* F-058: W25 (deferred). Real-client retest. F-054: W25 (deferred). Real-client retest.
 
 **F-060. A round whose only player failed to load never ends, and the room shows the player nothing.** Not graded. No
 rule in `Basil.Domain/Multiplayer/Room/RoomRounds.cs` ends a round whose players never load or leave the play; only an
 abort by the creator ended it (`!mp abort` answered "Aborted the match" and "Match aborted." for the same action). On
 the 2026-11-18 screenshot the seated player's own slot row was drawn empty, probably linked to F-058.
-
-**F-040. Spectating: one score per bundle on the wire, and bundles that are not play are dropped.** Not graded. The
-osu! wire carries one score frame per bundle, so the API can carry a score per bundle at most, unless the server scores
-the frames itself (a large feature). `Basil.Host.Stable/Packets/PacketHandlers.Spectating.cs` drops every bundle whose
-action is not `Standard` (new song, skip, completion, fail, pause, unpause, song select) before the API sees it. The
-owner chooses per-bundle pairs or server-side scoring; forward every action either way.
+*Still open (W17 triage, 2026-12-02):* W18. `RoomRounds.DropUnloaded` does nothing while `FirstLoadedAt` is null, so a round where nobody loads never ends.
 
 **F-041. Spectating through the API: oneself is refused, and the 409 is misleading.** Not graded, requested by the
 owner. `Session.Spectate` (`Basil.Application.Sessions/Objects/Session.cs`) answers `Self` when the spectator is the
@@ -170,32 +156,12 @@ player. `GET /v1/users/{id}/spectate` answers 409 `targetOffline` "The player is
 open osu! client, although the player may be online and not playing. The owner wants spectating allowed when the player
 is not playing and on oneself, a self spectator not shown in the osu! client, and the stream refused or ended only when
 the player is offline.
-
-**F-042. The spectate stream mixes play and activity in one event.** Not graded, requested by the owner, frozen
-contract (D2). `Basil.Host.Rest/Sse/SpectateRoutes.cs` sends frames (`type: "frames"`) and status items (`type:
-"status"`) in the same `bundle` event. The owner wants two events: the current bundle renamed `replay`, and a separate
-`activity` event.
-
-**F-059. The client's error reports are thrown away.** Not graded. `POST /web/osu-error.php` has no route in
-`Basil.Host.Stable/Web/OsuWebRoutes.cs` and answers 404; it is the only place the server could learn why a client
-failed. Accept the report and log it.
-
-**F-064 (osu! side, see Documentation).** The osu! login page still describes a hardware-ban check.
+*Still open (W17 triage, 2026-12-02):* W21. `SpectateRoutes.cs:42-44` reads `SessionRegistry`, answers 409 itself and sends `StopSpectating` as compensation (`:59`) although `SessionAuthResult.TargetOffline` exists (R2).
 
 ### IRC and BasilBot
 
 Owner: F-005 to F-016 are all blockers. Reply texts are in `Basil.Application.Bot/Commands/*Replies.cs` and
 `Basil.Host.Irc/Support/IrcReplies.cs`.
-
-**F-006. A user with no role can target a private room and read its settings.** Blocker, security. `!mp in <id>`
-(`Basil.Infrastructure.Bot/Handlers/Commands/Mp/MpCommands.Lifecycle.cs`) sets the target after only `lobby.Find`, and
-`SettingsAsync` prints name, creator, mode and mods with no read check, although the channel answers `473` and the
-API answers 404 to the same user. Both must follow the rule of reading the room channel.
-
-**F-008. Commands that answer nothing.** Blocker. Unknown commands in a private message are now documented as
-unanswered (`Basil.Application.Bot/BotReference.cs`: "Unknown commands are not answered."), which the owner has not
-accepted as the answer. Not re-tried: `!mp timer` and the first `!mp aborttimer` in a private message (the marks go to
-`#mp_<n>`, which the typist may not have joined), and `!mp close` in the room channel (confirmed only by the `KICK`).
 
 **F-009. Replies that say something else than what happened.** Blocker. Current texts that still mislead:
 `MpReplies.CreatedMatch` ends "...and have been added as a referee" (the creator is not a referee, `AGENTS.md`
@@ -205,59 +171,7 @@ Authority); `MpReplies.NoModChanges` is "No mod changes" for a mod that does not
 "Match is already in progress."/no beatmap; `MpReplies.InvitedToRoom` "Invited {player} to the room" for a player with
 no game client; `MpReplies.TargetNotOnline` "That player is not online." where `NAMES` shows the player online (F-011);
 `!mp size 0` answers the usage line; `BotReplies.WhereIsIn` "{name} is in {country}" prints "Unknown" as a place.
-
-**F-010. One situation, several wordings.** Blocker. Changed in part: the refusal for lack of privileges is now one
-text on `!mp` and `!channel`, "You do not have the privileges needed for that.", but it still names no role (D4). An
-unknown user is still "User not found" (`mp.userNotFound`), "User is not registered." (`mp.userNotRegistered`) and
-"{name} is not registered." (`bot.notRegistered`); the room is still a "match" in BasilBot and a "room" elsewhere;
-full stops are still mixed.
-
-**F-011. An API session still joins the chat channels.** Blocker. The owner decided that an API session is not a chat
-presence. `GeneralChannelRegistry.JoinAutoChannels` (`Basil.Application.Chat/Registry/GeneralChannelRegistry.cs`)
-joins every opened session, API included, so `NAMES` and `ISON` show a player who only holds a token, and the session
-ends later with "Ping timeout". The reason a session leaves must also be true, and `!mp host` must agree with `NAMES`.
-
-**F-012. The creator is not told to join the room channel.** Blocker. After `!mp make` over IRC the reply says only
-"...You're now targeting it..."; `LIST` shows `#mp_<n> 0` and the creator must `JOIN` by hand.
-
-**F-013. `!channel list` prints internal values.** Blocker. `ChannelReplies` formats
-`{name} read={read} write={write} autojoin={autoJoin} visible={visible} topic={topic}` with numbers and `True`; use
-privilege names and `yes`/`no` (also F-053).
-
-**F-014. `!mp settings` shows less than its help line promises.** Blocker. The help says "match id, map, team type, win
-condition, mods, and slots"; `SettingsAsync` prints name, beatmap, team mode and win condition, active mods when set,
-creator, players and slots, but no size, host, referees, lock, or private and password state.
-
-**F-015. `irc.md` and the server disagree.** Blocker. `docs/for-developers/irc.md:162` says an announcement from
-BasilBot is a `NOTICE`; the countdown marks arrive as `PRIVMSG #mp_<n>`. The doc says the `404` text "names the
-reason"; the text is always `IrcReplies.CannotSend` "Cannot send to channel", and `473` is always "Cannot join
-channel". Decide which side changes; naming the reason reveals nothing the numeric does not.
-
-**F-016. Small things a user sees.** Blocker. `QUIT` without a reason is echoed as "Quit:"
-(`IrcCommands.cs:77`); `002` says "running version basil-1" (`IrcReplies.Version`) instead of the release version;
-`422 :MOTD File is missing` is sent on every sign-in when no message of the day is set (`IrcCommands.cs:207`);
-`!mp help` is still one message per command (32 `mp` entries in `CommandCatalog`).
-
-**F-017. One idle timeout for every connection but the API.** Not graded. Changed: an API session now expires after 8
-hours and a new sign-in of the same type may replace a silent session after 30 seconds
-(`Basil.Domain/Sessions/SessionRules.cs`); every other session still expires after 300 seconds of silence. Expiry is lazy (a silent session closes when something
-looks at it); the 100-second worker only flushes last-seen times and ends stored sessions without a live object. A crashed game client keeps its slot and channels for up to six and a half minutes. The owner asked
-whether five minutes is too long; the per-kind values still need a decision.
-
-**F-018. Irssi shows a server error on every connection and every join.** Not graded. `MODE <nick> +i` is answered
-`501 :Unknown MODE flag` and `MODE #channel b` is answered `482 :Channels are managed through the API or BasilBot, not
-through IRC` (`IrcCommands.Messaging.cs`, `Mode`); both are printed in the user's window. Answer what a client's own
-housekeeping expects (`221` for a user mode request, an empty ban list `368`) and keep `482` for a real change.
-
-**F-019. "Match #n" names a room number that is reused.** Decided by the owner: rooms and matches use one number on
-every surface (`#mp_<n>`, `/v1/rooms/<n>`, `/v1/matches/<n>`, BasilBot's replies). Today `RoomView`
-(`Basil.Host.Shared/Views/RoomViews.cs`) still carries both `Id` and `MatchId`, BasilBot calls the live room "the
-match #n", and `GET /v1/matches/{id}` takes the match number. The dashboard's Lobby tab and closed list show the same
-room under two numbers (opened as 1, listed as 14). Frozen contract (D2).
-
-**F-043. A failed IRC command is logged and never answered.** Not graded. The key lockout is gone with IRC keys (IRC
-now signs in with the account password), but `IrcListener` still logs `IRC command {Command} failed` and sends the
-client nothing when a command throws, for example a sign-in during a database outage.
+*Still open (W17 triage, 2026-12-02):* W22. Partial mod tokens still parse (`GameMods.FromModString`, `HDXX` gives HD); `!help mp` prints one line per command; an invite to a player with no osu! client may answer "Invited" (`Room.Members.cs:108`, to trace); the changed texts have not been through the humanizer.
 
 ### HTTP API and SSE
 
@@ -268,28 +182,7 @@ and the collection were removed with the tests; the `rest-contract` job of `.git
 starts the server and publishes the served document, but its check and its Postman run are commented out. Remaining:
 decide whether to restore a checked-in document and a collection (D10 ships one), and re-enable the check. `ci.yml`
 runs on `main`, `master` and pull requests only.
-
-**F-022. The OpenAPI document describes no answer and no room-command body.** Blocker, frozen contract. No route
-declares `Produces`; every answer is the generic envelope. The 24 room commands
-(`Basil.Host.Rest/Routes/RoomRoutes.cs`, `Command`) read their body by hand with no `Accepts` and have a summary but
-no description, so Scalar shows nothing to send. `OpenApiSetup.cs` adds generic 401, 403, 404, 409, 422 and 429
-responses to every route, wrong for some (`GET /health`).
-
-**F-023. A wrong room-command body is answered "not found".** Blocker. A missing field is read as user 0
-(`{"id":3}` gives 404 `notFound`); `{"user":"bob"}` gives 422 "The body is not valid." without naming the field. A
-missing or mistyped field must be a 422 that names the field; the owner decides whether the API accepts a name as
-BasilBot does.
-
-**F-024. Most refusals repeat their code instead of explaining.** Blocker. `OutcomeResults.Refusal`
-(`Basil.Host.Rest/Http/OutcomeResults.cs`) answers `Api.Error(status, code, code)`: `message` is the code itself for
-every outcome (`privilegeDenied`, `roleDenied`, `notSelf`, `noTeams`, `targetOffline`, `invalidSettings`, ...), against
-`docs/for-client/api/response-envelope.md` which defines `message` as a human-readable description. The same code has
-two texts (`notSelf`). Every error needs a sentence, the one BasilBot uses for the same outcome, and a refusal names
-the role that can act (D4).
-
-**F-025. Privileges have three forms.** Blocker, frozen contract. `UserView` sends `ulong Privileges` and
-`ulong EffectivePrivileges`, `ChannelView` sends `byte ReadPrivileges` and `byte WritePrivileges`, settings answer
-`"player, supporter"`, and the request side takes `UserPrivileges` as text or number. One form everywhere (see F-082).
+*Still open (W17 triage, 2026-12-02):* W25 (deferred). The `ci.yml` contract check and Postman run are commented out; no checked-in OpenAPI document.
 
 **F-026. The state of the target is checked before the caller's right to act.** Blocker. Unchanged since 2026-11-17:
 as a user with no role, `PUT /v1/faqs/{entry}`, `POST /v1/announce`, `PUT /v1/users/{id}/password` and
@@ -297,39 +190,14 @@ as a user with no role, `PUT /v1/faqs/{entry}`, `POST /v1/announce`, `PUT /v1/us
 `targetOffline` and `map` 409 `noBeatmap` to an outsider; `PATCH /v1/settings/{category}` is 404 for an unknown
 category and 403 for `general`; `PATCH /v1/beatmapsets/{id}` looks up before it authorizes. `working-notes.md`
 ("Authorize before you look up") states the rule.
-
-**F-027. Answers that claim success when nothing happened.** Blocker. `PATCH /v1/users/{id}` with `{}` answers 200
-"Updated successfully"; `POST /v1/rooms/{id}/start` with `{"seconds":3}` and no beatmap answers 200 "Operation
-successful" for a countdown that cannot end in a start; room commands answer "Operation successful" with `data: null`,
-so a tool cannot show what changed. Refuse what cannot happen when it is asked, and answer a room command with the
-room as it now is.
-
-**F-028. One missing thing, three wordings.** Blocker. For a missing beatmapset `/background`, `/audio` and `/video`
-answer "No such beatmapset." and `/audiopreview`, `/download` and `/storyboard` answer "No such file."; for a missing
-beatmap `/v1/beatmaps/{id}` says "No such beatmap." and its files say "No such file." (`BeatmapRoutes.cs`). Say which
-thing is missing.
-
-**F-029. `AGENTS.md` and the stream routes disagree.** Blocker. `AGENTS.md` ("SSE") says live streams use dedicated
-`/live` routes; four of the five stream routes do not (`/v1/matches/{id}`, `/v1/users/{id}/spectate`,
-`/v1/diagnostics`, `/v1/diagnostics/{category}`), and `GET /v1/matches/{id}` is a stream only. The owner decides
-whether the rule or the routes change; `AGENTS.md`, `docs/for-developers/sse.md` and `docs/for-client/api/sse.md`
-agree before `/v1` is frozen.
-
-**F-030. A player cannot list the matches they took part in.** Blocker, business rule too strict (candidate).
-`GET /v1/matches` is "For room managers only" (`Basil.Host.Rest/Sse/MatchRoutes.cs`); the report of one's own match
-is readable by id. The owner decides whether the list shows each caller the matches they may view.
-
-**F-031. `response-envelope.md` is wrong in places.** Blocker. `docs/for-client/api/response-envelope.md` line 80
-says `200` with `data: null` replaces `204` (`sse.md` documents a 204); line 109 links the removed `ADR-009`; line 111
-says a body that is not JSON is `400` (the server answers `422 "The body is not valid."`); lines 9 and 217 exempt
-"`/live` streams" while four of five do not end in `/live`; line 178 ("Sets of privileges and privileges are
-bitmasks") is garbled.
+*Still open (W17 triage, 2026-12-02):* W23b and W22. `PATCH /v1/users/{id}`, `PATCH /v1/beatmapsets/{id}`, `POST`/`PATCH /v1/channels` and `POST /v1/rooms` read the body (422) before any 403; BasilBot `!mp` name lookups run before the privilege check (`MpCommands.Players.cs`, `Referees.cs`).
 
 **F-032. Room commands through the API: answers that say something else than what happened.** Blocker (same list as
 F-009 for the API). `mods` with an unknown mod, `name` of 80 characters (cut to 50 without a word) and `invite` of a
 nonexistent user (`409 targetOffline`) answer success or the wrong reason; a second `aborttimer` is `409 notInProgress`
 (the code speaks of a round); `start` with no body is `422 "A JSON body is required."`; `invalidSettings` does not say
 which value or what range; `kick` of a referee is `403 isManager`, a room rule answered as a missing privilege.
+*Still open (W17 triage, 2026-12-02):* W18. A room name over 50 characters is cut silently (`MatchRecord.cs:55`); `invalidSettings` names no value or range.
 
 **F-067. The generated API reference leaves routes undescribed.** Blocker. About 85 operations carry a summary and
 about 60 a description (re-counted by `WithSummary`/`WithDescription`); none of the room commands, `POST
@@ -338,186 +206,50 @@ order of `AGENTS.md` rule 5; `POST /v1/settings/ruleset/update` describes its me
 takes "a bitmask of the session types" without the values (F-053). The BasilBot guide
 (`Basil.Application.Bot/BotReference.cs`) has no example or privilege column; the IRC guide
 (`Basil.Host.Irc/Clients/IrcReference.cs`) has no usage line or example.
+*Still open (W17 triage, 2026-12-02):* W23b. `UserRoutes.cs:64` still says "bitmask of the session types"; the rule-5 order of descriptions is unchecked; OpenAPI has no per-route error lists; `BotReference` and `IrcReference` have no examples.
 
 **F-082. API views send numbers and text where the contract has an enum.** Blocker. See F-025; also `string Mods` in
 `ScoreViews.cs` and `RoomViews.cs` (likely deliberate for a flags enum, the contract should say so) and
 `ulong Privileges` in `Basil.Host.Cli/Dashboard/Data/DashboardModel.cs`.
+*Still open (W17 triage, 2026-12-02):* W21. `MatchRoutes.cs:67` sends `mods` as `Mods.ToString()` text.
 
 ### Operation, console and Docker
-
-**F-034. A mistyped shell command starts a second server against the same database.** Not graded, data safety.
-`ShellRunner.IsCommand` (`Basil/Lifetime/ShellRunner.cs`) returns false for any first argument that is not a known
-command, so `Basil nosuch` and `Basil --help` run the full startup (clean-up of "unfinished" matches and sessions,
-BasilBot online) against the live database, then fail on the busy port. An argument that is not a known command or
-option must be refused before anything starts, and `--help` must print help.
-
-**F-035. Without the control socket, shell commands half work and one says the server is down.**
-`Basil.Host.Cli/Socket/ControlSocket.cs` keeps `MaxPathLength = 100`; beyond it the server runs without the socket
-and `Basil rooms list` answers "error: serverNotRunning: The server is not running; this command needs it."
-(`ShellRunner.cs:47`). Use a path that always fits (or a setting), and say that the server could not be reached.
 
 **F-036. The shipped configuration logs every request.** Not graded. `Basil/Configurations/appsettings.json` sets
 `Logging:LogLevel` `Default`, `Microsoft`, `Microsoft.Hosting.Lifetime` and `System` to `Trace`, against
 `docs/for-developers/logging.md` ("Nothing logs each osu! (stable) packet, IRC line or REST request") and
 `docs/for-technicians/logging.md` (`Information`). Ship `Information` for Basil and `Warning` for the framework.
+*Still open (W17 triage, 2026-12-02):* W23c, owner question Q1. `Basil/Data/appsettings.json:13-16` ships `Trace` for every source (commit `990d670c6`), against `logging.md`.
 
 **F-037. One log per session, apart from the system log.** Requested by the owner. Today one rolling file
 `Logs/basil-*.log` holds everything. To decide: what a session is here (one connection, or an account's whole sign-in),
 what a session log holds, how long it is kept, and how it relates to the "lifecycle, not routine traffic" rule.
-
-**F-038. Smaller things an operator sees.** Not graded. Still true: `docs/for-technicians/console.md` ("Modes")
-describes `--console 0` as "Log only ... Changes the server: no" although it accepts commands; no startup line says
-where IRC listens (`IrcListener` logs nothing at start); `users create --types` and `--privileges` help say "as a
-bitmask" (F-053); the command box refuses `users alice` ("Unknown command", ids only); `users list` is wider than 160
-columns; the Users footer says `show 1–6 in 9` with seven rows (F-076); the Sessions tab groups read `Irc` and `Api`;
-every console error shows the internal code first (`error: invalid: ...`, `CommandOutput.cs`). The shutdown reason is
-fixed (`SessionEndReason.ServerStopped`).
-
-**F-046. The Configuration page does not show the effective configuration.** Not graded. Settings › Configuration
-lists the values of the file, not what the server runs with (environment variables, command line), and masks the
-certificate path. Show the effective value of every key and where it came from; mask only secrets.
-
-**F-047. Settings show raw values.** Not graded. Sizes in bytes (`Largest beatmapset archive 104857600`), durations as
-.NET `TimeSpan` text (`7.00:00:00`), labels cut at the column width. Sizes in MB, durations in the console's own form
-(`30m`, `12h`, `7d`), labels that fit.
-
-**F-048. Empty tabs do not say how to fill them.** Not graded. Beatmaps and Scores show `no items`; say that
-beatmapsets are added by copying `.osz` files into the data directory or `POST /v1/beatmapsets`, and that scores come
-from players.
+*Still open (W17 triage, 2026-12-02):* W23c, owner question Q2. `logging.md:19` says there are no per-session log files, against D24.
 
 **F-049. Ctrl+C in the dashboard.** Blocker. Failed at 200×50 on 2026-11-17 and behaved as `console.md` says on
 2026-11-18; not reproduced, stays open until tried once more.
-
-**F-050. After the dashboard exits, its last frame stays on the terminal.** Blocker. The main screen is not restored
-and the shell prompt is drawn over the last frame; reproduced on 2026-11-18.
-
-**F-051. The dashboard's preferences have no place in Settings.** Requested by the owner. The theme is saved as plain
-text in `<configuration directory>/dashboard-theme.txt` (`Basil.Host.Cli/Dashboard/ThemeStore.cs`) and changed only
-with the `theme` command. The owner wants a Settings page for the dashboard's preferences, saved in
-`tuisettings.json`.
-
-**F-052. Configuration files, certificate and data live in three places.** Requested by the owner. The certificate part is overridden by D37 (no certificate in Basil). Changed: the
-`Basil:Storage:Location` key is gone and stored files always live in `Data` beside the executable. Still
-`Configurations/` (appsettings, schema, development certificate) beside the executable, with the theme file in it. The
-owner wants `Configurations/` under `Data/` (`Data/Configurations/appsettings.json` and `tuisettings.json`, the default
-certificate directly in `Data/`), with `configuration.md`, `docker.md` and `https.md`. It changes a surface frozen at
-1.0 (D2), so it lands before 1.0.
-
-**F-053. The console shows and takes numbers for enums and flag sets.** Requested by the owner. Options of kind
-`Mask` (`Basil.Host.Cli/Commands/CommandDef.cs`) take a number: `users create --privileges`, `users <id> privileges`,
-`channels ... --readPrivileges/--writePrivileges`, `users <id> sessions list --types`; output shows `5 (Player,
-Supporter)`. `console.md` documents numeric bitmasks (`--privileges 1048575`, which is not a valid "all"; `--admin`
-is). The owner wants every fixed set (themes, enums, flag sets) completed in the command box, flag sets written and
-read as names (`player,developer`), and no enum number shown anywhere in the dashboard.
-
-**F-069. `shutdown` inside the shipped compose file restarts the server.** Blocker. `docker-compose.yml` sets
-`restart: unless-stopped` for `basil`; `console.md` says only `on-failure` tells a shutdown (0) from a restart (75).
-
-**F-070. Noise at startup in a container, and an oversized image.** Blocker. The certificate warning goes with D37. Every `docker exec ... ./Basil <command>`
-prints the warning that Basil HTTPS uses the shipped certificate, even for `help`; the base image's
-`ASPNETCORE_HTTP_PORTS` produces an "Overriding address(es)" warning; the server answers multicast DNS for
-`basil.local` inside a container network where it reaches no player. The image tried on 2026-11-18 is 1.07 GB (ffmpeg
-and a self-contained publish with about 70 `.pdb` and `.xml` files and `createdump`); `Dockerfile` is unchanged.
-
-**F-071. A dialog left open while changing tab stays on screen and blocks the dashboard.** Blocker. Users › Privileges,
-then `F1`: the dialog stays painted over every tab, no key closes it and the command box takes no typing. Unchanged.
-
-**F-072. `restart` and `shutdown` in the dashboard wait for a confirmation that is not shown.** Blocker.
-`ConsoleTab.AskAsync` builds the question but the dialog does not appear; the next typed line is taken as the answer.
-
-**F-073. `--ascii` still draws box-drawing, braille and block characters.** Blocker. Inner frames, scroll bars and
-graphs keep `╭ ╮ ╰ ╯ ─ │ █ ░ ↑ ↓` (41 matching lines on F3); `console.md` says "ASCII characters only".
-
-**F-074. Keyboard use of the detail panels does not match the documentation.** Blocker. No key toggles a box of the
-Privileges dialog, so privileges cannot be changed by keyboard; arrows do not move between actions (only `Tab`, after
-passing the search and list); focus is invisible on red buttons; every panel has a `Close` button where `console.md`
-says there is none; Enter on a Chat member opens the account, not a direct message; the channel detail cannot be
-reached by keyboard; `Esc` on a menu also closes the detail behind it.
+*Still open (W17 triage, 2026-12-02):* W25 (deferred). Needs one run in a real terminal.
 
 **F-075. Dashboard answers that say too little or too much.** Blocker. Toasts `✓ Updated.` (`UserCommands.cs`,
 `ContentCommands.cs`, `ChannelRoomCommands.cs`), `✓ Done: lock.`, `✓ Silenced.` name neither the account nor the
 change; a missing avatar file shows the .NET text "Could not find a part of the path ..." and closes the dialog;
 the Ctrl+C toast is cut at 40 columns; Edit profile shows the away message and "Block PMs" empty although the account
 has values; Change password accepted a three-character password.
+*Still open (W17 triage, 2026-12-02):* W19. The password minimum length is enforced nowhere (ACC-7, with F-153).
 
-**F-076. Lists use a quarter of their frame and count wrongly.** Blocker. Users, Beatmaps and Lobby show about seven
-rows with 15 to 30 empty rows below, at 160×45 and at 80×24; the footer (`ListPage.cs`) says `show 1–6 in 9` with seven
-rows and keeps it after scrolling; a scroll thumb is drawn on a one-row list over the column header.
 
 ### Documentation
 
-Owner: F-061 to F-066 are blockers. Per-page verdicts of 2026-11-18, still true unless named below: `basil-bot.md`
+**E8.11. `basil-bot.md` and the client journeys.** Per-page verdicts of 2026-11-18, still true unless named below: `basil-bot.md`
 to rewrite (design content for developers, internal project names, no worked `!mp` session); `overview.md` has no
 login-and-call example; `docs/index.md` offers the osu! page as the only client journey. Pages marked ok then
 (`getting-started.md`, `sse.md`, `https.md`, `docker.md`, `architecture.md`) stay ok. Not reviewed: most developer
 pages, `for-agents/`, the live Scalar pages.
-
-**F-001 and F-004. `working-scopes.md` says the console and the hosts do not exist yet.**
-`docs/for-developers/working-scopes.md:123-127` ("it is not implemented yet", "The hosts have not been migrated") and
-`:233` ("integration remains planned for the Host phase") describe a state that no longer exists
-(`Basil.Host.Cli`, `console.md`).
-
-**F-003. The screenshot endpoint is documented as pending.** `working-scopes.md:174` says `osu-screenshot.php` "Still
-returns HTTP 400 with `not available`"; the route is implemented (`OsuWebRoutes.ScreenshotAsync`). Keep the true
-sentence at `:86`.
-
-**F-005. `irc.md` repeats a privilege and names an internal member in its public contract.**
-`docs/for-developers/irc.md:171` "a missing `Player`/`Player`", and `:154` names `ScopedChannel.PostAsync` under the
-public contract. Name the two privileges meant; move the member name to the design section.
-
-**F-061. The first-run commands for a contributor do not work as pasted.** `docs/for-developers/development.md:21`
-starts PostgreSQL with `POSTGRES_PASSWORD` and `POSTGRES_DB` but no `POSTGRES_USER=basil`, while the default connection
-string uses `Username=basil` (`docker-compose.yml` sets it).
-
-**F-062. Release archives are documented as `.zip` for every platform.** `docs/for-technicians/deployment.md:75`;
-`release.yml` makes `.zip` for `win-*` and `.tar.gz` elsewhere. Moot once P2 drops the archives; fix or delete with it.
-
-**F-064. Out-of-scope features documented as present.** `docs/for-client/osu-stable/authentication.md:119,147-153`
-describe a hardware-ban check and "established verified accounts"; `working-scopes.md` lists hardware bans and the
-`Verified` grant as out of scope and no such check exists.
-
-**F-065. Pages contradict each other.** Changed: the sessions contradiction is mostly gone (`authentication.md` now
-says what a restart does). Still: `docs/for-client/irc-client.md:18` names `irc.<domain>` while
-`docs/for-technicians/https.md:48` and `troubleshooting.md:226` say no `irc.<domain>` record is needed and the LAN
-name lists in `configuration.md`, `https.md` and `getting-started.md` omit it; `configuration.md:66,112,141` say
-`Multicast:Enabled` defaults to `false` while the shipped `appsettings.json` sets `true` and `deployment.md` and
-`getting-started.md` say the server advertises by default; `docs/for-technicians/logging.md` and `troubleshooting.md`
-disagree on whether a log-level change needs a restart; `protocol.md` still opens its code fences with stray
-`id="..."` attributes and repeats the generated reference.
-
-**F-066. Documented behaviour that does not exist, and dead links.** `deployment.md:45` and `troubleshooting.md:60`
-document `503 Service Unavailable` for audio previews without ffmpeg; the only 503 is `shuttingDown`.
-`response-envelope.md:109` links the removed ADR. `docs/for-developers/testing.md:56` hard-codes a personal Docker
-socket path. Links that no longer resolve (checked by script): `docs/for-developers/beatmap-ingestion.md`
-(`Basil.Infrastructure.Beatmaps/Adapters/OsuBeatmapAnalyser.cs`) and `docs/for-developers/privileges.md`
-(`src/Domain/Users/UserPrivileges.cs`, `src/Domain/Users/UserRecord.cs`,
-`Basil.Application.Users/Objects/UserActionResult.cs`). Also from the 2026-11-18 report, not re-checked: the
-`configuration.md` table omits `Data/Spool` and `Data/Quarantine`, and it keeps an "Upgrading from v1.0.0-alpha.1"
-table that D3 makes pointless.
+*Still open (W17 triage, 2026-12-02):* W23d. `docs/for-client/basil-bot.md:25` names `Basil.Infrastructure.Bot` and has no worked `!mp` session; the fit with `docs-guideline.md` is unchecked.
 
 ### Code
 
 Owner: F-078 to F-085 are all blockers.
-
-**F-068. A dependency with known high-severity vulnerabilities.** Blocker. `AutoMapper` 13.0.1 comes transitively
-with `ppy.osu.Rulesets`, so it cannot simply be removed; `Directory.Build.props` suppresses one of its advisories
-(`GHSA-rvv3-g6hj-g44x`) but not `GHSA-gpwp-5797-mjff` and `GHSA-6vhm-j9h7-f9gh`, which the build reports as `NU1903`.
-Ten advisories are suppressed in all (one AutoMapper, six ImageSharp 3.1.12 kept for licence reasons, three
-MessagePack/SignalR); each new one must be assessed before the release.
-Since W16 the AutoMapper that comes with `ppy.osu.Game` is in the image again (suppressed with its written reason);
-SignalR and MessagePack but `MessagePack.Annotations` are trimmed from it.
-
-**F-080. Text clients see is written outside the reply classes.** Blocker, `AGENTS.md` rule 9 and D12. Changed:
-BasilBot is clean, and `StableReplies` and `OsuWebReplies` exist, but about 30 `session.Numeric(..., "literal")`
-calls in `Basil.Host.Irc` still carry literals not in `IrcReplies` ("MOTD File is missing", "SASL authentication
-failed" three times, "End of /NAMES list.", "No nickname given", "Unknown MODE flag", "No text to send", ...), and in
-the Stable host `Basil.Host.Stable/Delivery/RoomDelivery.cs:137` writes `$"Come join my game: {...}"` and
-`OsuWebRoutes.cs:480,500` writes "Too many registrations.". Each surface owns its constants.
-
-**F-081. Handlers that serve several event types, one with state.** Blocker. `Basil.Infrastructure.Bot/Handlers/RoomAnnouncer.cs`
-handles seven event types and keeps `ConcurrentSet<Round> _awaitingScores` and `ConcurrentSet<Room> _closingRooms`;
-`Basil.Infrastructure.Chat/Handlers/ConnectionChannelHandler.cs` handles `SessionOpened` and `SessionClosed`. Every
-other handler serves one type.
 
 **F-083. Failures swallowed without a log or a counter.** Blocker. Changed: the analyser catch is gone. Still:
 `Basil.Infrastructure.Rulesets/Handlers/GetBeatmapStarsHandler.cs:16` returns null; `OsuBeatmapsetReader.cs:149`
@@ -525,6 +257,7 @@ other handler serves one type.
 `Basil.Infrastructure.Beatmaps/Storage/IncomingLeftovers.cs:25` has an empty IO catch;
 `Basil.Host.Cli/Dashboard/Shell/DetailPanel.cs:123` swallows ("The stale step stays."); `CommandActions.cs:41` shows
 the "cannot" toast when a check faulted.
+*Still open (W17 triage, 2026-12-02):* W23a. `CommandActions.cs:41-45` shows the "cannot" toast when a check faulted.
 
 **F-084. The migration is reported done where it is not.** Blocker. Changed: 11 `new Md5(` calls remain (was 27) and
 the sites that catch `ArgumentException`/`FormatException` are fewer, but `Basil.Domain/Content/ContentReference.cs:81`
@@ -536,6 +269,7 @@ Options binding is mixed: the hosts still read `configuration.GetValue("Basil:Se
 (`RestHost.cs:29`, `IrcHost.cs:30-31`). The 799-line `UserRegistry` became the 650-line `SessionRegistry`
 (`Basil.Application.Sessions/Registry/SessionRegistry.cs`), which still mixes login, registration, bot bootstrap,
 activity flushing and retention.
+*Still open (W17 triage, 2026-12-02):* W23a. Options read by single keys (`RestHost.cs:26`, `IrcHost.cs:27-29`, `TelemetrySetup.cs:20`); `ContentReference.cs:84` catches `FormatException`; `migration-status.md:24` says done; `SessionRegistry` is still 545 lines.
 
 **F-085. Smaller code leftovers.** Blocker. `SharpZipLib` and `Microsoft.Extensions.Configuration.Binder` are pinned in
 `Directory.Packages.props` and referenced by no project; members referenced by nothing remain
@@ -544,179 +278,18 @@ three `TODO` comments (`BasilBot.cs`, `ScoreFrame.cs`, `BeatmapsetStatus.cs`); t
 (`RoomMetrics`/`MultiplayerMeter` "Basil.Multiplayer", `SessionMetrics`/`SessionsMeter` "Basil.Sessions"); the
 envelope timestamp reads `DateTimeOffset.UtcNow` (`Basil.Host.Rest/Http/Api.cs:74`); `ScoreListResult` has no
 `Denied = 0`; `ControlSocket.cs:145` starts an unobserved `Task.Run`.
-
-**F-087. A forwarded client address can still be forged behind a trusted proxy.** Blocker, security.
-`TrustedProxiesMiddleware` (`Basil/Http/TrustedProxiesMiddleware.cs`) drops the forwarding headers of an untrusted peer,
-but the readers (`Basil.Host.Rest/Http/Caller.cs` `Ip()` and `Basil.Host.Stable/Support/ClientAddress.cs`, two copies of
-one rule) take the first `X-Forwarded-For` entry, which a client writes itself before nginx appends the real address,
-and prefer `CF-Connecting-IP` behind any proxy, which a proxy other than Cloudflare passes through. Every per-address
-limit (tier 1, the login guard, registration, anonymous REST) and the "open osu! session at this address" rule of D27
-depend on it. Fix (D29: nginx resolves the client address and Basil trusts only the nginx peer, so most of this goes): one resolver in `Basil.Host.Shared` that walks `X-Forwarded-For` from the right and stops at the
-first untrusted hop (ASP.NET's `ForwardedHeaders` does this), and reads `CF-Connecting-IP` only when configured. The
-default loopback list does not match a reverse proxy in another container (its address is on the Docker bridge): the
-compose file and `docker.md` must say so.
-
-**F-088. The load signal is never reported.** Blocker. Nothing calls `LoadSignal.Report`, so its value stays 0; the
-interactive, upload, live and poll classes are shed only from that value (`Admission.cs:29`), so they are never shed,
-and memory and CPU take no part. Report it from `RuntimeSampler`.
-
-**F-089. The rate limiter keeps every event and purges on the request path.** Blocker, abuse. `RateLimiter` stores one
-timestamp per counted request per key (up to 1200 per key for polls and assets, 100 000 keys, about 2 GB at worst) and,
-over its cap, sorts every entry under their locks on the caller's thread, again after each further 10 000 new keys.
-Use `System.Threading.RateLimiting` (sliding window or token bucket) with constant memory per key.
-
-**F-090. One allowance for every kind of work.** Blocker. Interactive, listing, upload and live requests share the
-`user:<id>` bucket of 120 a minute (`Admission.cs:38-43`): a listing burst or an SSE reconnect spends the allowance of
-ordinary actions, and uploads have no count or byte allowance of their own, which D27 needs.
-
-**F-091. IRC before sign-in is limited per connection, not per address.** Moot under D31 (nginx `limit_conn`). An IRC connection without a session
-is admitted under its random `Label` (`IrcListener.cs:170`, `IrcSocket.cs:33`), so each new connection has a fresh
-allowance. To verify: whether anything bounds connections per address.
-
-**F-092. Dead admission settings.** Blocker. `PollRequests` is not read from the settings (`SettingsGatewayLimits.cs`),
-and no subject is ever `AdmissionTier.Elevated` (`AdmissionRefusals.cs:18-26`), so `rateLimits.admission.elevatedMultiplier`
-is shown on the dashboard and does nothing. Decide the rule for `Elevated` or remove the tier. The inline rate rules
-and the three `RateLimiter` registrations are F-084; `Admission` also keeps a limiter of its own, so there are two key
-tables, each with its own cap.
-
-**F-093. The IRC wire is written in the IRC host.** Blocker, architecture (D35). `Basil.Protocol.Irc` holds only the
-models; `Basil.Host.Irc` holds the line framing (`Support/IrcLines.cs` reads CRLF lines up to 512 + 8191 tag bytes,
-`Clients/IrcSocket.cs:154` writes `\r\n`), the wire limits inside the reply class (`IrcReplies.MaxBodyBytes`,
-`MaxLineBytes`, `MaxChunkBytes`, `MaxMessageLength`, beside the texts, against rule 9), the splitting of a long text and
-of `NAMES` into lines (`Support/IrcText.cs`, `Support/IrcChannels.cs`), verbs built from strings (`new IrcMessage("JOIN"`
-four times, `PART`, `PING`, `PONG`, `NOTICE`, `KICK`, `NICK`...) although `IrcMessage` has builders that the repository
-calls twice, the hand-written `ISUPPORT` tokens (`Commands/IrcCommands.cs:196`; `LINELEN=512` is not tied to the limit
-it states), the SASL `PLAIN` decoding (`IrcCommands.cs:415`, base64, `\0`, 400-byte `AUTHENTICATE` chunks), the `CAP`
-encoding (`LS 302`, `sasl=PLAIN`) and the `nick!user@host` mask (`Support/IrcView.cs`). Move them into
-`Basil.Protocol.Irc` (a line reader and writer, the limits, a splitter, a builder per verb, the `ISUPPORT` and `CAP`
-encodings, a SASL decoder, the mask); the host keeps the policy values (which capabilities, `NICKLEN`), authentication,
-routing, and an `IrcReplies` that holds texts only.
-
-**F-094. The osu! room link is built in Application.** Blocker, architecture (D13, D35).
-`Basil.Application.Multiplayer/Objects/Rooms/Room.cs:59-61` builds `osump://{Id}/{Password}` and the osu! chat link
-`({name})[{url}]`; only `Basil.Host.Stable/Delivery/RoomDelivery.cs` uses them. Move both to `Basil.Protocol.Game.Stable`
-and remove them from `Room`. Of the same kind: `Basil.Domain/Chat/Message.cs:48` lets `\u0001` through for CTCP
-`ACTION`; Domain should carry an "action" flag and Protocol write it.
-
-**F-095. The osu-web answers are formatted in the Stable host.** Blocker, architecture (D35). `AGENTS.md` puts the
-delimited strings of the web endpoints in Protocol, but only the score submission is parsed there; the answers are
-built by hand in `Basil.Host.Stable/Web/OsuWebRoutes.cs` (the leaderboard header and rows and `-1|false`, the osu!direct
-lines, `osu-search-set.php`) and `Web/SubmissionCharts.cs` (`chartId:` and `|` joins). Move each into a writer in
-`Basil.Protocol.Game.Stable`.
-
-**F-096. `metadata.json` is decided, not designed.** Blocker (D26). Its format, the list of migration steps, when they
-run at start and what happens on a failed step are not written down.
-
-**F-097. The edge decisions have no owning document.** Blocker, documentation. nginx, Cloudflare, the `Data/` layout and
-the roles of the edge (D26 to D34) need an owner in `docs/index.md` (`docker.md`, `https.md`, `architecture.md`, a new
-page if none fits) before G7.
-
-**F-098. Secrets ship in the configuration file and the compose command line.** Blocker, security (D36).
-`Basil/Configurations/appsettings.json:13` holds the certificate password `basil` and lines 38-40 hold both connection
-strings with `Password=basil`; `docker-compose.yml:32-33` passes the connection strings, password included, as command
-line arguments (visible in `ps` and `docker inspect`), and line 7 asks the operator to keep two copies of the password
-in step. Fix: no secret in `appsettings.json` (the certificate leaves with D29); the connection strings come from
-environment variables built from one `.env` value shared with PostgreSQL; `configuration.md` and `docker.md` list them.
-
-**F-099. Hosts decide privilege rules.** Blocker, architecture. `Basil.Host.Stable/Web/WebAuthentication.cs:27`
-(`MayUseDirect`: osu!direct needs `Supporter`, checked in `OsuWebRoutes.cs:301,368,381`) and the IRC host's rule of who
-may see a room (`room.Involves(...) || Tournament` in `Commands/IrcCommands.Queries.cs:20` and `Support/IrcView.cs:31-32`)
-are permission rules in hosts. Move each to the object that owns it, so that reading a room is one rule for IRC, the API
-and BasilBot (F-006), and the hosts only map the outcome.
-
-**F-100. Hosts change state by calling registries directly.** Blocker, architecture. Decided (owner, 2026-11-24): a
-host may inject a registry to look things up (a session by token, who receives a delivery, a room by id), and every
-change of state goes through a Mediator message. Today the hosts call `SessionRegistry.LoginAsync`
-(`Login/StableLogin.cs:60`, `Rest/Routes/AuthRoutes.cs:60`, IRC), `Close` (`Packets/PacketHandlers.cs:50`,
-`Transport/IrcListener.cs:151`) and `MarkActive` directly (39 host files inject a registry).
-
-**F-101. Domain has references the architecture does not list.** Blocker. `Basil.Domain.csproj` references
-`Microsoft.Extensions.Logging.Abstractions` and `Microsoft.Extensions.Options`, which no Domain file uses; remove them.
-Domain also depends on `Basil.Shared` (`Md5Hash`, `Sha256Hash`, `ConcurrentSet`, `PathValidation`, string and enum
-helpers), a project missing from the graph in `AGENTS.md` and `architecture.md`; add it there with what it may hold.
+*Still open (W17 triage, 2026-12-02):* W23a. `Api.cs:74` uses `DateTimeOffset.UtcNow`; `DashboardModel.cs:58,110` keeps an output list nothing fills or reads.
 
 **F-102. HSTS with the self-signed default certificate locks browsers out.** Blocker, LAN (D1, D30). A browser that
 sees HSTS on `basil.local` refuses the "continue anyway" step for a certificate it does not trust, so `api.basil.local`
 (the generated references) cannot be opened before the certificate is installed. Send HSTS only with an operator's
 certificate.
-
-**F-103. Ctrl+C in an attached dashboard stops the server.** Blocker, operation (D24). `docker compose attach` forwards
-Ctrl+C as SIGINT to the server process; the way out is Ctrl+P Ctrl+Q. This contradicts the Ctrl+C behaviour of
-`console.md` (F-049); the dashboard and `docker.md` must say how to leave without stopping it.
-
-**F-104. `AGENTS.md` will describe the old edge.** Blocker, documentation. It still describes the two-tier Gateway, the
-IRC host as the outside port, `Configurations/Templates/replies.json` and `IUploadSpool`; agents reading it would undo
-D26 to D37. Update it in the same change as each decision lands.
-
-**F-105. Tuning is planned before anything is measured.** Blocker, process (D5, D6). P1 (indexes, compiled queries,
-pool settings) and batch 2 (event lanes, the 200 ms poll wait) change performance, but the load test sits at the end
-and has no harness or scenario (how many osu! polls, IRC clients and API callers, in what mix). Build the harness first
-and take a baseline; each tuning change is measured the same way before and after, kept only when it beats the
-run-to-run variance, otherwise reverted; every attempt, kept or reverted, goes in a `PERF.md` ledger.
-
-**F-106. Fire-and-forget tasks in the dashboard lose their failures.** Blocker. Eight `_ = Task.Run(async ...)` in
-`Basil.Host.Cli/Dashboard` (`DetailPanel.cs:116,137`, `ChatTab.cs:524`, `ListPage.cs:202`, `SettingsTab.cs:251`,
-`CommandActions.cs:55`, `AboutTab.cs:107`, `DashboardApp.cs:270`) drop any exception unlogged; see F-083 and the
-`ControlSocket` case in F-085.
-
-**F-107. Outgoing HTTP without a client factory.** Blocker. `Basil.Infrastructure.Rulesets/DependencyInjection.cs:23`
-creates its own `HttpClient`; the update check of D29 will call out too. Both use a named client from
-`IHttpClientFactory` with a timeout, and a failure turns the feature off without stopping the server (D23).
-
-**F-108. The osu! client's presence filter is ignored.** Blocker, osu! behaviour (D11). `ReceiveUpdates` (packet 79)
-has no handler, so every client receives the presence and stats of everyone; bancho.py keeps the filter (none, all,
-friends) on the player and sends accordingly. Decided (owner, 2026-11-24): do as bancho.py. The filter is kept on the
-osu! session (Core) and the deliveries follow it (Edge).
-
-**F-109. The client's `ErrorReport` packet is dropped.** Blocker. With `osu-error.php` (F-059) it is the only way the
-server learns why a client failed; log it.
-
-**F-110. The client opens pages Basil does not have.** Blocker. The submission chart points to
-`osu.<domain>/beatmapsets/{id}` and `/u/{id}` (`Web/SubmissionCharts.cs:25,36`) and the in-game buttons open the same
-kind of pages; no route answers them. Decided (owner, 2026-11-24): they stay 404 (no web pages, `working-scopes.md`),
-and the chart carries no `chartUrl`. To verify with the real client in E9 that a chart without `chartUrl` still shows.
-
-**F-112. Cached difficulty attributes live in `Data/`.** Blocker (D26). `Data/Rulesets/Attributes`
-(`Storage/AttributeStorage.cs:40`) is rebuilt on demand, so it moves to `Cache/`; the downloaded rulesets stay in
-`Data/Rulesets`.
-
-**F-114. Staged rulesets may not match the shipped `osu.Game`.** Resolved by design in D39 (the version is pinned to the shipped `osu.Game`). Was: blocker, to verify. Only the four ruleset libraries are
-downloaded; `osu.Game.dll` stays the shipped one, while each `ppy.osu.Game.Rulesets.*` package depends on `ppy.osu.Game`
-of the same version. A ruleset that calls an API the shipped `osu.Game` lacks fails at the first calculation
-(`MissingMethodException`, `TypeLoadException`), not when it is staged. Check the dependency at staging (refuse a version
-whose `ppy.osu.Game` differs from the shipped one, or download it too) and load it in a trial before staging.
-
-**F-115. Code loaded from a writable volume.** Blocker, security; under D39 the hashes the program carries are checked on every load. The staged libraries are loaded with full trust from
-`Data/Rulesets/<version>/`, which the process can write; the hash is checked only when downloading. Check the hashes
-again before loading, and keep the libraries where no upload can reach (a path that no upload or storage writes).
-
-**F-116. The container runs as root.** Blocker, security. `Dockerfile` has no `USER`, so the server, which will load
-downloaded code from `Data/` with full trust (P5), runs as root. Run as the image's `app` user, own `Data/` by it, and
-keep the stored files group-readable for the nginx container that serves them (D30).
-
-**F-117. The Dockerfile still describes the HTTPS server.** Blocker. It exposes 443 and 6667 and its `HEALTHCHECK` calls
-`curl -skf https://127.0.0.1/health`; after D29 and D37 Basil serves plain HTTP, so the check always fails and the
-container is reported unhealthy. Expose the internal HTTP and IRC ports only and check `/health` over HTTP.
-
-**F-118. Container logs are lost and invisible.** Blocker, operation. `Logs/` is outside the volume, so a new container
-loses every log, and `docker logs` shows nothing because the logs go only to files. Write the system log to standard
-output as well; the session logs (D24) go to `Logs/`, which the compose file may mount.
-
-**F-119. Upgrades are not safe.** Blocker, data. The database migrations (`Infrastructure.Shared/Persistence/DatabaseMigrator.cs`)
-and the `Data/` migrations (F-096) run at start with no backup, and an older program started on a database migrated by
-a newer one runs against a schema it does not know. Refuse to start when the database holds migrations the program does
-not know (as `metadata.json` does for `Data/`), and document a backup (`pg_dump` and the `Data/` volume) before
-`docker compose pull`.
+*Still open (W17 triage, 2026-12-02):* W23c, owner question Q4. `docker/nginx/nginx.conf:53` sends HSTS with the self-signed default certificate.
 
 **F-120. The release process is not in the roadmap.** Blocker. `release.yml` must build only the multi-architecture
 image and check the ruleset manifest (P5); `ci.yml` must also run on `develop` (D24); the release notes D38 asks for
 need a place (`CHANGELOG.md`) and a step in the release.
-
-**F-086. Domain and Application know the callers by name.** Architecture, decided by owner (D13), plan P3. Changed
-shape, same fact: Application names `StableSession` 122 times in 38 files and the other kinds through
-`Basil.Application.Sessions`; `Basil.Domain/Client/` still holds `OsuClient`, `OsuFlags` and `OsuFingerprint`;
-BasilBot is still the modules `Basil.Application.Bot` and `Basil.Infrastructure.Bot`. `AGENTS.md` now prescribes this
-placement, so P3 and `AGENTS.md` conflict (see the open question).
+*Still open (W17 triage, 2026-12-02):* W23c, owner question Q3. `CHANGELOG.md` was removed (`f8c75b63b`), but `release.yml` refuses a tag without its section.
 
 ### Found 2026-12-01 (owner's notes, load test W15, week 11 test report, sample re-check of W14)
 
@@ -1114,337 +687,41 @@ Typical paths:
 
 ## Open questions
 
-All answered on 2026-11-24 (D14 to D25). Deferred with the tests (D14): a checked-in OpenAPI document, its CI check
-and the Postman collection (F-021). Still not tried: a seated player seen from IRC, a bouncer, osu-ahr, WeeChat and
-Halloy.
+For the owner (2026-12-02, from the W17 triage). None blocks W18 to W22.
+
+* **Q1 (F-036).** `Basil/Data/appsettings.json` ships `Trace` for every source since `990d670c6`. Was that meant for
+  development only? Proposal: ship `Information` for Basil and `Warning` for the framework, as `logging.md` says.
+* **Q2 (F-037).** `logging.md` says there are no per-session log files, while D24 asked for one per connection session.
+  Which one holds now?
+* **Q3 (F-120).** `CHANGELOG.md` was removed in `f8c75b63b`, but `release.yml` refuses a tag without its section. Drop
+  the step and write the release notes another way, or bring the file back?
+* **Q4 (F-102).** nginx sends HSTS with the self-signed default certificate. Send it only when the operator mounts
+  their own certificate?
+* **A6 (TC-3 against "Effective power").** Every tourney client holds `Tournament`, and `Tournament` acts as the
+  creator in every tournament room, yet TC-3 makes the tourney client read-only in `#mp` unless the account is a
+  referee. W18 follows TC-3 literally: a tourney client session writes in `#mp` only when the account holds the
+  Referee or Creator role of that room; the same account writes from IRC or the osu! client as the creator.
 
 ## Roadmap
 
-Two groups: **Core** is the logic of the system (`Basil.Domain`, `Basil.Application.*`, `Basil.Infrastructure.*`,
-BasilBot included); **Edge** is everything that talks to the outside (nginx and Cloudflare, Docker, the composition
-root, `Basil.Gateway`, the hosts, `Basil.Host.Shared`, the Protocol projects, the console and the docs). Inside each
-subgroup the items run from the most severe down: security and data first, then correctness, contracts, architecture,
-experience, clean-up. A finding with a Core and an Edge half is listed once where its rule lives, with the other half
-named.
+Rewritten on 2026-12-02 after the W17 triage. Each phase is one commit on `develop`, pushed; its recipe is
+`plans/implementation/W<n>-*.md`. Implementers build only; the orchestrator reviews every diff against `AGENTS.md`
+"Final verification" and runs a Release build (and the container check when the composition changes). W25 is
+deferred by the owner; no `v1.0.0` tag is made by an agent.
 
-Order of execution: the load harness and its baseline first (F-105, E9 item 1 moves ahead of every tuning change),
-the core tests that hold today's behaviour (plan P6) before the refactors they guard, then E1 and E2 (they change the layout, the configuration and the trust boundary every later
-change builds on), then C1 and C2, then the rest of Core before the Edge subgroups that show its results, E9 last.
-Each subgroup ends with a Release build; the protocol tests wait until after 1.0 (D35).
+| Phase | Content | Findings |
+|---|---|---|
+| W17 | Triage of F-001 to F-120, this rewrite, the old plans removed | done |
+| W18 | The two kinds of room: kind, no match for normal rooms, tournament password, referees, managers per kind, host controls of the osu! client, `Tournament` power only in tournament rooms, viewing and `#mp`, entry and `!mp join`, round lock, `Rooms` lock and tournament room limit, a round where nobody loads ends | F-032, F-060, F-134 to F-145, F-160, W6 `MatchQuery.LimitTo` |
+| W19 | Authority over users ("under"), Moderator manages users, `Player` kept, no implied privilege, fixed default privileges, password rule, session times, API sessions not exclusive, bcrypt cost 10 with remembered checks, content and settings privileges, `--admin` | F-075, F-127, F-146 to F-153, F-156, C1 |
+| W20 | Beatmapset privileges, download open to players, osu!direct status and stars against `main` and bancho.py, leaderboard statuses and the five tabs, the host's mods from the game | F-121 to F-123, F-132, F-154, F-155, F-158 |
+| W21 | Spectating without the block check, the API spectate route through `SessionAuthResult`, one SSE route per live resource, the match stream fed by room events, `mods` as named values | F-041, F-082, F-124, F-157, R2, stories decision 7 |
+| W22 | BasilBot: `!silence`, `!unsilence`, no remote control, `!mp help` in private, where each command may be typed, chains, `listbans`, name lookups after the privilege check, `!help` as one answer, strict mod parsing, humanizer pass | F-009, F-026 (bot half), stories decisions 12 to 14 |
+| W23 | Capacity and Gateway (stories decision 15) and every leftover: a) Core: F-083, F-084, F-085; b) hosts: F-026 (routes), F-067, the IRC multi-line action; c) operation: F-036, F-037, F-102, F-120 (after Q1 to Q4); d) documentation: E8.11 and the "Documents to update" rows of the stories no other phase took | F-026, F-036, F-037, F-067, F-083 to F-085, F-102, F-120, F-126, E8.11 |
+| W24 | Spec audit Pass 2 and Pass 3 (`spec-audit.md`) on the new code, then one batch of fixes | F-161 on |
+| W25 | Deferred. The seven test projects (below), the OpenAPI check (F-021), the load test to the ceiling and P1's remaining tuning, F-125 and F-129, real clients behind nginx on a LAN and behind Cloudflare, the dashboard in a real terminal (F-038, F-046, F-047, F-049, F-071 to F-074, F-076), F-054 and F-058, F-128, F-131, the release criteria | |
 
-### Core
-
-**C1. Security and privacy**
-
-1. F-006 with F-099: one rule for reading a room, owned by the room, used by `!mp in`, `!mp settings`, IRC and the API;
-   osu!direct's `Supporter` rule moves from `WebAuthentication` to its owner.
-2. F-026: authorize before looking up the target or its state, in every operation (the 422-before-403 body half is E5).
-3. F-011: an API session is not a chat presence; the reason a session leaves is true; `!mp host` agrees with `NAMES`.
-
-**C2. Multiplayer and osu! rules**
-
-1. F-057: a room never stays without a host.
-2. F-060: a round whose players cannot load or have left ends by itself.
-3. F-019 (D17): the match id is the one number of a room; the runtime room id is kept only for the osu! wire (E3).
-4. F-041: spectating oneself and a player who is not playing; ended only when the player goes offline.
-5. F-027 with F-032 (core half): refuse what cannot happen when it is asked (a countdown with no beatmap, an empty
-   update); a room command answers the room as it now is; a room rule is never reported as a missing privilege
-   (`kick` of a referee).
-6. F-030: `GET /v1/matches` lists the matches the caller may view (rule here, route in E5).
-7. F-017 (D21): idle limits per kind in `SessionRules` (osu! 60 s, IRC 300 s, API 8 h), expiry still lazy.
-8. F-108 (core half): the osu! session keeps its presence filter (none, all, friends).
-
-**C3. BasilBot**
-
-1. F-008 (D20): an unknown command answers with a pointer to `!help` in a private message and `#mp_<n>`; `!mp timer`,
-   `!mp aborttimer` and `!mp close` answer where the typist is.
-2. F-009: every reply says what happened.
-3. F-010: one situation, one wording; `Denied` names the role that can act (D4).
-4. F-012: the creator is told to join `#mp_<n>`.
-5. F-014: `!mp settings` shows what its help promises.
-6. F-013: `!channel list` shows privilege names and yes/no.
-7. F-016 (BasilBot half): `!mp help` is one answer, not one message per command.
-8. D26 and D32: replies read from `Data/Localizations/<surface>.json` with named placeholders; `Templates/` goes.
-
-**C4. Architecture**
-
-1. F-100: every change of state a host asks for is a Mediator message (login, close, mark active, logout); the hosts
-   keep only lookups (Edge half: the hosts send them).
-2. F-094: the osu! room link leaves `Application.Room`; Domain gets an "action" flag instead of letting `\u0001` in.
-3. F-081: one handler per event type, no state in handlers (`RoomAnnouncer`, `ConnectionChannelHandler`).
-4. F-084 (core half): `SessionRegistry` split by responsibility; the remaining `new Md5(` and bare `catch` around
-   `Parse`; `migration-status.md` made true; options bound by the project that defines them.
-5. F-086 (D16): neutral names for `OsuClient`, `OsuFlags`, `OsuFingerprint`.
-6. F-101: Domain loses its unused package references; `Basil.Shared` enters the graph of `AGENTS.md`.
-
-**C5. Data and storage**
-
-1. Plan P5 (D39 to D41) with F-115: the whole calculation stack (rulesets, `osu.Game`, `osu.Framework`, the managed assemblies the
-   path loads) only in `Data/Rulesets/`, resolved at run time; the update downloads the packages of the build manifest
-   from nuget.org at the compiled version, hashes checked on download and on load; the analyser counts objects without
-   ruleset types; a missing stack leaves star ratings and pp `null`.
-2. D27 (core half, plan P4 steps 1 and 3): early authorization messages; ports check content from the unread stream;
-   storage writes into its own temporary file; `IUploadSpool`, `FileUploadSpool`, `Quarantine` removed.
-3. F-096 with D26: `Data/metadata.json` designed and implemented (format, steps, start-up order, failure).
-4. D26 and D32: `DataPaths` holds persistent data only; covers to `Cache/Covers/`; `Cache/`, `Logs/`, `Temp/` beside
-   `Data/`.
-5. P1 remaining: drop `IDatabaseProvider`; indexes from the real queries; compiled queries and
-   `ExecuteUpdate` where the harness shows a gain (F-105; no tracking is already the default); pool settings; docs.
-6. D21: last-seen flushed every 30 s.
-7. F-112: cached difficulty attributes to `Cache/`.
-8. Moot under W16 (the ruleset update is gone).
-
-**C6. Clean-up**
-
-1. F-068: the advisories that remain once the calculation stack leaves the image (D40) assessed; every suppression
-   justified.
-2. F-083: no failure swallowed without a log or a counter (core sites).
-3. F-085 (core half): unused members and packages, `TODO`s, two meters sharing a name, `ScoreListResult` without
-   `Denied = 0`.
-4. F-107: outgoing HTTP through `IHttpClientFactory` with timeouts (rulesets download, update check).
-
-### Edge
-
-**E1. Trust boundary and secrets**
-
-1. F-098 (D36): no secret in `appsettings.json` or on a command line; one `.env` value for the database password.
-2. F-087 (D29, D30): Basil trusts only the nginx peer; one client-address resolver in `Host.Shared`; `X-Forwarded-Proto`
-   read for absolute URLs.
-3. D27 (edge half, plan P4 steps 2, 4 and 5): upload routes declare their kind and limit; streaming reader with the
-   byte counter, minimum rate and `Abort`; osu! uploads only from an address with an open osu! session.
-4. F-034: an unknown shell argument is refused before anything starts; `--help` prints help.
-5. F-116: the container runs as the `app` user; stored files readable by nginx.
-
-**E2. Deployment: Docker, nginx, Cloudflare (plan P2)**
-
-1. F-119: refuse to start on an unknown database migration; backup before upgrading, documented.
-2. F-117: the Dockerfile exposes the internal ports and checks `/health` over HTTP.
-3. D29, D37: Docker only; Kestrel plain HTTP; no certificate in Basil; native builds, Velopack, `restart`, exit code
-   75, `Restarter` and mDNS removed; the update check only reports.
-4. D30, D34: nginx configuration (TLS for every subdomain and IRC 6697, `X-Accel` locations, per-address limits, SSE
-   without buffering, PROXY protocol, default certificate covering `irc.basil.local`); the Cloudflare variant.
-5. F-069: `restart: on-failure`; only nginx publishes ports; healthchecks to `/health`.
-6. F-052 with D26: the `Data/` volume layout; `Configurations/` merged; `appsettings.json` without secrets.
-7. F-070: image without `.pdb`, `.xml`, `createdump`; ffmpeg in its own stage; no start-up noise.
-8. F-036, F-037 (D24): shipped log levels; one log per connection session kept 7 days.
-9. F-035: a control socket message that says the server could not be reached.
-10. F-102: HSTS only with an operator's certificate.
-11. nginx's upstream `keepalive_timeout` below Kestrel's `KeepAliveTimeout` (130 s by default), so nginx never reuses a
-   connection Kestrel has just closed (random 502s on the bancho poll).
-12. F-118: the system log also to standard output; session logs in `Logs/`.
-13. F-120: `release.yml` for the image only with the manifest check; `ci.yml` on `develop`; `CHANGELOG.md`.
-
-**E3. osu! (stable) wire**
-
-1. F-044 and F-033: convert slot numbers at the host boundary in both directions (bancho.py's 0-based ids).
-2. F-058 and F-054: capture and decode the start answer after the slot fix.
-3. F-040 (D19): forward every spectating action; one frames-and-score pair per bundle.
-4. F-059: accept `osu-error.php` and log it.
-5. F-109: log the `ErrorReport` packet.
-6. F-108 (edge half): presence and stats deliveries follow the filter.
-7. F-110: no `chartUrl` in the submission chart; the pages stay 404.
-8. F-095 (D35): the osu-web answers written by `Protocol.Game.Stable`.
-9. F-094 (edge half): the room link written by Protocol.
-
-**E4. IRC**
-
-1. D34: public port 6697 shown in the guide; PROXY header required; no plaintext path.
-2. F-093 (D35): the IRC wire moves into `Protocol.Irc`; `IrcReplies` holds texts only.
-3. F-043: a failed command is answered.
-4. F-018: answer a client's housekeeping (`221`, `368`) and keep `482` for a real change.
-5. F-015 (D20): `404` and `473` name the reason.
-6. F-016 (IRC half): `QUIT` without a reason, `002` with the release version, no `422` when no message of the day.
-7. F-080 (IRC and Stable literals): every client text in its surface's reply class, through the humanizer (D12).
-
-**E5. HTTP API and SSE**
-
-1. F-026 (edge half) and F-023 (D22): authorize before reading the body; a missing or mistyped field is a 422 that names
-   it.
-2. F-024: every refusal has a sentence and names the role that can act.
-3. F-025 and F-082: privileges and enums are named values in and out (the Cli's `DashboardModel` too).
-4. F-028: say which thing is missing.
-5. F-042: the spectate stream sends `replay` and `activity` events; heartbeats below the idle timeouts (D30).
-6. F-022 and F-067: every route's body, answers and errors in the OpenAPI document; descriptions in the order of rule 5.
-7. F-029 (D18): `AGENTS.md`, `sse.md` and the client SSE page say the stream routes need not end in `/live`.
-8. F-021: deferred with the tests (D14).
-
-**E6. Gateway (D31, D33)**
-
-1. F-089: `System.Threading.RateLimiting`, constant memory per key.
-2. F-088: `RuntimeSampler` reports the load signal; shedding works for every class.
-3. F-090: an allowance per work class; upload count and bytes per user.
-4. F-084 (edge half): the inline rate rules (`chat:`, `rest-mutation:`, `register:server`, `diagnostics:gc-collect`)
-   move into the Gateway; one `RateLimiter` registration; the per-address rules removed (nginx holds them).
-5. F-092 (D33): `Elevated` for `Tournament`; `PollRequests` read from the settings.
-6. F-091: moot (D31).
-
-**E7. Console and dashboard**
-
-1. F-071: a dialog left open never blocks the dashboard.
-2. F-072: the `shutdown` confirmation is shown (`restart` is gone).
-3. F-049 and F-050: Ctrl+C as documented; the terminal restored on exit.
-4. F-074: keyboard use as documented.
-5. F-075: toasts name the account and the change; file errors in plain words; password rules enforced.
-6. F-053: names instead of numbers for enums and flag sets, with completion.
-7. F-076: lists fill their frame and count right.
-8. F-073: `--ascii` draws ASCII only.
-9. F-046 and F-047: effective configuration with its source; sizes and durations in the console's units.
-10. F-051: the dashboard's preferences in Settings, saved in `tuisettings.json`.
-11. F-048: empty tabs say how to fill them.
-12. F-038: the smaller operator findings.
-13. F-106: no fire-and-forget task drops its failure.
-14. F-103: leaving an attached dashboard without stopping the server (Ctrl+P Ctrl+Q), shown on screen and in `docker.md`.
-
-**E8. Documentation**
-
-1. F-097: an owner in `docs/index.md` for every edge decision (D26 to D37).
-2. F-104: `AGENTS.md` updated with each decision as it lands (Gateway, IRC, layout, uploads, configuration).
-3. F-064: out-of-scope features removed from the docs.
-4. F-066: no documented behaviour that does not exist; dead links fixed.
-5. F-065: contradicting pages reconciled (the `irc.` record is now required, D34).
-6. F-031: `response-envelope.md` corrected.
-7. F-015 (doc half), F-005: `irc.md` true and public.
-8. F-061: contributor first-run commands that work (`dotnet run` behind the compose nginx).
-9. F-001, F-004, F-003: `working-scopes.md` up to date.
-10. F-062: moot with D29.
-11. D24: `docs-guideline.md` follows the owner's principles; client starter material (sample IRC configuration, the
-    osu! client guide).
-
-**E9. Release**
-
-0. F-105: the load harness, its scenario and the baseline, built before P1 tuning; `PERF.md` ledger kept from then on.
-1. The load test to the ceiling with memory and CPU at each step (D5, D6), after C5 and E6.
-2. The released image with real clients behind nginx: osu! stable (a full multiplayer round), Irssi, WeeChat, Halloy
-   over TLS, the API; once on a LAN and once behind Cloudflare.
-3. Every release criterion checked, then the tag `v1.0.0` (D7).
-
-### Plan P1: PostgreSQL only, through EF Core, tuned for PostgreSQL (in progress 2026-11-24)
-
-Owner (2026-11-18): persistence is EF Core on PostgreSQL only and the database is optimised for PostgreSQL.
-
-Done: MySQL is gone (`refactor(persistence): support PostgreSQL only`, the `Provider` keys dropped, the MySQL test
-fixture and the neutral-migration rule gone with the tests); each module's migrations are squashed into one
-(`e07290f71`). The `IDatabaseProvider` seam still exists in `Basil.Infrastructure.Shared/Persistence/DatabaseProvider.cs`
-with only `PostgresDatabaseProvider` behind it.
-
-Committed (batch 1, `58202abb4`, 2026-11-24; to be verified by the load test): step 2 (native types: `timestamptz`, `citext` names instead of shadow columns,
-`jsonb`, trigram indexes) and the N+1 and query-shape parts of step 4, with the migrations regenerated.
-
-Remaining:
-
-1. Decide whether the `IDatabaseProvider` seam earns its place with one engine; drop it if nothing else needs it.
-2. Indexes from the real queries: list every repository query, take `EXPLAIN (ANALYZE, BUFFERS)` on a seeded database,
-   add the missing ones (partial indexes for "open match" and "active session", covering indexes for leaderboards),
-   remove unused ones (`pg_stat_user_indexes`).
-3. Compiled queries for the hot paths (login, presence, score submission, leaderboard), `AsNoTracking` on reads,
-   `ExecuteUpdate`/`ExecuteDelete` for bulk changes.
-4. Connection settings: Npgsql pool sizes per endpoint, multiplexing decided by measurement, prepared statements,
-   one `NpgsqlDataSource` per endpoint.
-5. Update `database.md`, `persistence.md`, `configuration.md`, `diagnostics.md` (batch 1 rewrites the neutrality
-   sections).
-6. Verify with the load test (D5): queries per second, p95 latency and pool use before and after.
-
-### Plan P2: Docker only, behind nginx (D29, not started)
-
-Owner (2026-11-24): Basil runs only as a Docker container, behind nginx, with Cloudflare as an option.
-
-1. Release: drop the six-RID matrix, the archives and Velopack (package, `UpdateChecker`'s update path, `Program.cs`);
-   one multi-architecture image (`linux/amd64`, `linux/arm64`) with version tags, without `.pdb`, `.xml` and
-   `createdump`, with ffmpeg in a separate stage (F-070); F-062 is moot.
-2. Server (D30): remove mDNS, the per-address limits, and the plaintext IRC exposure; add `X-Accel-Redirect` to every
-   file route, PROXY protocol in `IrcListener`, `X-Forwarded-Proto`, `X-Accel-Buffering: no` on SSE. Remove the `restart` command, exit code 75 and `Restarter`; the update check reads the latest image tag
-   and only reports it, and never stops the server when it fails (D23). Kestrel serves plain HTTP; remove the HTTPS
-   setup, the shipped certificate and its warning; trust only the nginx peer (F-087).
-3. Layout in the image: the program, `Data/` as the one volume (`appsettings.json`, `tuisettings.json`,
-   `metadata.json`, `Localizations/`, the stored files), `Cache/`, `Logs/` and `Temp/` beside it; `Templates/` goes
-   (D26).
-4. nginx (D30): an image or a mounted configuration with TLS for every subdomain, the IRC `stream` block on 6697 with
-   `proxy_protocol`, `X-Accel` `internal` locations over the read-only `Data/` volume, upstream keepalive, `client_max_body_size`
-   per upload route, body and header timeouts, `limit_req` and `limit_conn`, `real_ip_header`, the self-signed
-   `basil.local` certificate by default and a real one by mount; a Cloudflare variant (trusted ranges, the
-   `CF-Connecting-IP` header).
-5. Compose: nginx, Basil and PostgreSQL (health check); only nginx publishes ports; `restart: on-failure` (F-069);
-   `tty` and `stdin_open` for the dashboard; mDNS off; secrets from an `.env` file.
-6. Docs: one deployment path (`docker.md`, `deployment.md` merged), `https.md` rewritten for nginx, a Cloudflare
-   section, `configuration.md`, `console.md` (no `restart`), `development.md` (how a contributor runs `dotnet run`
-   behind the compose nginx).
-7. Verify: a clean machine with only Docker reaches a working server (osu! client, IRC, API) from the docs alone, on a
-   LAN and once behind Cloudflare.
-
-### Plan P4: uploads checked before they are received (D27, not started)
-
-1. Each upload route declares its kind and limit; the shared `UploadLimit` that raises every REST upload to the `.osz`
-   limit goes. An early authorization message per upload (answered by the object that owns the privilege) runs before
-   the body is read.
-2. A streaming multipart reader in `Host.Shared` replaces `ReadFormAsync`: declared length check, first-bytes check per
-   kind, a byte counter, a minimum data rate, `Abort` on any failure.
-3. Storage writes the accepted stream into its own temporary file and moves it atomically; `IUploadSpool`,
-   `FileUploadSpool`, `Quarantine` and their folders are removed; refusals are logged.
-4. Gateway: one upload at a time per user, a server-wide ceiling, a byte allowance per user and hour.
-5. Stable: `osu-screenshot.php` and `osu-submit-modular-selector.php` accept only an address with an open osu!
-   session (a very tight allowance otherwise) and keep checking the form credentials, with no change to what the
-   client sends or receives (bancho.py's behaviour).
-6. Docs: `AGENTS.md` "Streaming", `persistence.md`, `gateway.md`, `configuration.md` (the `Spool` and `Quarantine`
-   rows of F-066 go with them).
-
-### Plan P5: the calculation stack in `Data/` (D39 to D41, not started)
-
-**Contract.** The image carries no osu! library. `Data/Rulesets/<version>/` holds the calculation stack: the four
-rulesets, `osu.Game`, `osu.Framework` and the managed assemblies the calculation path loads, at the version Basil was
-compiled against. Installed means every file of the build manifest is there with its hash. Not installed: the server
-runs, imports are refused with a reason (D41), star ratings and pp stay `null`. Only the operator's ruleset update
-downloads anything.
-
-**Build time.**
-
-1. `Infrastructure.Rulesets` and `Infrastructure.Beatmaps` reference the `ppy.*` packages with
-   `ExcludeAssets="runtime"`: they compile against them and publish none of them.
-2. A manifest tool restores the pinned version, runs the calculation and the `.osu` decoder over sample beatmaps of the
-   four modes with a spread of mods, records every assembly loaded (`AppDomain.AssemblyLoad`), maps each to its package
-   and path in the package, and writes `rulesets.manifest.json` (package id, version, file path, SHA-256). The manifest is
-   embedded in the program.
-3. CI regenerates the manifest when the `ppy.*` version changes and fails when the committed one differs; the image
-   check fails when any `osu.*`, `ppy.*` or other manifest file is in it.
-
-**Start-up.**
-
-1. Before any osu! type is touched, the store registers `AssemblyLoadContext.Default.Resolving` for the manifest's
-   assembly names, pointing at `Data/Rulesets/<version>/`.
-2. The store checks the folder against the manifest (presence and SHA-256): `Installed`, `Missing` or `Damaged`. Only
-   `Installed` enables the calculation and the import; any other state is logged once, shown in the dashboard and in
-   `GET /v1/version`, and turns the feature off without stopping the server (D23).
-
-**Update (`POST /v1/settings/ruleset/update`, the console command).**
-
-1. Authorized as today (`ScopedRulesets`).
-2. For each manifest package: download the `.nupkg` from nuget.org at the pinned version, check the package hash the
-   feed publishes, extract only the listed files into a staging folder inside `Data/Rulesets/`, check each file's
-   SHA-256.
-3. Move the staging folder into `<version>/` in one rename; nothing is kept when any step fails (the answer names the
-   package and the reason; an unreachable feed is 502).
-4. If no osu! type was loaded yet, enable the feature at once; if the stack was already loaded (a repair), the answer
-   says to restart the container.
-5. Then run the incoming scan (pending `.osz` files, D41) and answer with what to do next: reload the beatmapsets for
-   star ratings, recalculate pp for stored scores.
-
-**Code changes.**
-
-1. Spike first: one pp calculation with the stack resolved from a folder in the container; list the loaded assemblies.
-   Stop and report if the path needs a native library.
-2. Manifest tool and the embedded manifest.
-3. `RulesetStore`: install state, hash checks on load, the `Resolving` handler; `Attributes` cache to `Cache/` (F-112).
-4. `RulesetUpdater`: manifest-driven download; `RulesetRoutes` and the console texts through the humanizer (D12; the update is gone under W16).
-5. Feature-off paths: the analyser, calculator and reader ports answer "not available" instead of throwing; import
-   refusal and the queued `.osz` (D41).
-6. `OsuBeatmapAnalyser` counts objects without ruleset types (D39).
-7. Docs: `configuration.md`, `docker.md`, the operator's first-run steps (run the ruleset update; copying
-   `Data/Rulesets/` from another install works offline).
-
-**Verify (E9).** A fresh container without the stack starts, refuses an import with the reason, and shows the state;
-after the update the queued `.osz` is imported and star ratings and pp appear; a damaged file turns the feature off
-without a crash; the image contains no osu! library.
-
-### Plan P6: core tests (D42, not started)
+### W25 detail: the core tests (plan P6, D42)
 
 **Scope.** Only contracts frozen at 1.0 and rules of the domain; each expected value written by hand from bancho.py,
 the protocol or `AGENTS.md`, never pasted from the code under test. bancho.py's own suite is the model: packet byte
@@ -1478,9 +755,6 @@ Architecture before C4; Hosts after E1 and E2 (they run behind the new trust bou
 Infrastructure with F-119 and F-096. `docs/for-developers/testing.md` and `AGENTS.md`
 ("Commands", "Final verification") change in the same work.
 
-### Plan P3: withdrawn (D16)
-
-Only the rename of the osu! client types in `Basil.Domain/Client/` remains, tracked as F-086.
 
 ## Progress
 
@@ -1509,3 +783,4 @@ Only the rename of the osu! client types in `Basil.Domain/Client/` remains, trac
 | 2026-12-01 | Spec audit, Pass 1 (Domain and the `Scoped*` capabilities) against `docs/user-stories.md`: F-134 to F-159, four marked security, five ambiguous stories (A1 to A5) for the owner. Pass 2 and Pass 3 still to do. |
 | 2026-12-01 | Owner answered A1 to A5: the host of a tournament room keeps the client's host controls (`!mp clearhost` stops them); a round locks gameplay and slots only; Moderators may message past blocks; Moderator and above pass the `Profiles` lock; spectate switching is an osu! client behaviour and an API stream keeps its player. F-141 and F-157 narrowed, F-159 not a defect, F-160 added. Pass 1 deviations are expected until the new Domain is built. |
 | 2026-12-01 | Owner: a block does not touch spectating (SPEC-6, decision 6). F-157 now asks to remove the block check from spectating. |
+| 2026-12-02 | W17: triage of F-001 to F-120 and the roadmap lines against the code (two read-only agents, verdicts spot-checked): 88 findings closed or superseded and deleted, 20 still open with a phase; Roadmap rewritten as W18 to W25; questions Q1 to Q4 and A6 for the owner; D46, D47; `plans/implementation/` W1 to W16 removed (done). |

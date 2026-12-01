@@ -452,6 +452,7 @@ earlier threshold of 0.7 for listings and assets. `owner`
 | Upload sizes | `.osz` 100 MiB; screenshot 10 MiB (8 192 px); menu image 10 MiB; avatar 5 MiB (4 096 px) | Settings |
 | Sessions | osu! client and IRC: replaceable after 10 s silent, expired after 300 s; tourney client: many at once, expired after 300 s; API: never replaced, expired after 8 h | Domain |
 | Rooms | 2 to 16 players, slots numbered 1 to 16; normal: one per person, closed when empty; tournament: at most 32 open per account (people setting), closed after 15 minutes empty; 60 s to load | Domain, Application |
+| `Rooms` lock | when on, nobody opens a room of either kind, `Tournament` included; open rooms are not touched | Settings |
 | Countdown | 1 s to 1 h | BasilBot |
 | Command chain | 32 commands, 8 levels of parentheses | BasilBot |
 | Chat message | 2 000 characters (osu! wire 450, IRC line 512 bytes) | Domain, hosts |
@@ -493,12 +494,14 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
 16. Slots are numbered 1 to 16 everywhere, the osu! wire excepted.
 17. The rulesets are fixed per Basil version and ship with it as ordinary dependencies, trimmed to the thirteen
     assemblies the calculation loads (issue #5); no `Data/Rulesets/`, no ruleset management (replaces D39 to D41;
-    `plans/implementation/W16-bundled-rulesets.md`, the first plan to carry out).
+    done in commit `4d6c58d4a`).
 18. In a tournament room the host keeps the osu! client's host controls; the `!mp` and API room commands are the
     referees'; `!mp clearhost` takes the host away.
 19. A running round locks only gameplay (beatmap, mode, mods, freemod, team type, win condition, size) and the slots,
     teams included; name, password and privacy can change.
 20. Moderator and above pass the `Profiles` lock and may send private messages past blocks and friends-only settings.
+21. The `Rooms` lock stays and stops the opening of every room, of either kind, with no exemption (`Tournament`
+    included). `owner`, 2026-12-02
 
 ## Documents to update
 

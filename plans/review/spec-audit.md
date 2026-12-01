@@ -28,7 +28,7 @@ records every deviation, so that one batch of fixes can follow.
   the end); a build is allowed to check a doubt.
 * Every finding is checked in the code before it is written: quote the file and line. "Probably" is not a finding; an
   unverified suspicion goes under "To check" with what would settle it.
-* Do not duplicate: F-001 to F-133 and the layer audit ids (`plans/review/layer-audit.md`) already exist. A known
+* Do not duplicate: F-001 to F-133 and the layer audit ids (W14, closed) already exist. A known
   finding that turns out still open gets a line in its own entry, not a new id. Known open: R2, C1 (W14 marked done
   but they are not), F-121 to F-133.
 * One finding per behaviour. Name the story it breaks (for example `TR-6`, `SPEC-2`).
@@ -137,8 +137,8 @@ finds the F-122 kind of defect (a text or a number the client shows wrongly).
 
 ## Order and size
 
-W16 (`plans/implementation/W16-bundled-rulesets.md`: the rulesets ship with Basil, the ruleset management goes) is
-carried out first; audit the code after it is merged, so the removed ruleset paths are not audited.
+W16 (the rulesets ship with Basil, the ruleset management goes) is done (`4d6c58d4a`), so the removed ruleset paths
+are not audited. Pass 2 and Pass 3 run after the Domain rebuild of W18 to W23, on the new code.
 
 Do the passes in order; Pass 1 first because Pass 2 and 3 judge flows against its rules. Within a pass, Multiplayer
 first: most of the new decisions are there. The audit is large (about 50 packets, 20 web endpoints, 21 IRC commands,
