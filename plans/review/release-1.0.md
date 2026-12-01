@@ -799,6 +799,19 @@ answers written by hand (for example `DirectSearchServiceTests.cs` pins the osu!
 answer changed without anyone noticing. Use `main`'s expected values, checked against bancho.py, as the first
 regression cases of P6, and compare each Stable answer of `develop` with `main` while tracing the flows.
 
+**F-132. A player who is not a supporter cannot download a map.** Confirmed in code, against bancho.py.
+`OpenBeatmapsetArchiveDirectHandler.cs:13` refuses `/d/{id}` without `MayUseDirect` (Supporter), as it refuses the two
+search endpoints (`OsuWebRoutes.cs:351,380,393`). bancho.py checks nothing on `/d/{id}` and only a signed-in online
+player on `osu-search.php` and `osu-search-set.php` (`app/api/domains/osu.py:378,418,1113`); browsing is gated by the
+client from the `SUPPORTER` bit sent at sign-in (`app/objects/player.py:338`). On a tournament server this keeps
+players from fetching the room's map. Story MAP-4, MAP-5 in `docs/user-stories.md`.
+
+**F-133. The interview of 2026-12-01 changes the specification.** `docs/user-stories.md` records it; its "Decisions
+that change current behaviour" (twelve items: two kinds of room, tournament entry by link and password, `makeprivate`,
+referees, tourney client, spectating limits, one SSE route per live resource, default privileges, no restriction, the
+Moderator and Developer branches, download open to players, `!silence`) and "Documents to update" are the work list.
+Each deviation found while tracing goes here as its own finding.
+
 ## Committed batches (2026-11-24)
 
 Both batches are committed; their findings are not listed as open above and wait for the load test to be verified.

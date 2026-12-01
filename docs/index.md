@@ -61,6 +61,11 @@ It contains guidance for navigating the repository, respecting architectural bou
 
 The authoritative agent instructions remain in [`AGENTS.md`](../AGENTS.md). `for-agents/guidelines.md` explains how those instructions relate to the documentation layout.
 
+## System specification
+
+[`user-stories.md`](user-stories.md) is the specification of the whole system as user stories: the roles, the two
+kinds of room, what each actor may do, and the permission tables. Where another document disagrees with it, it wins.
+
 ## API and command reference
 
 The references are generated from the running application, each by the part of the server it describes. A running
