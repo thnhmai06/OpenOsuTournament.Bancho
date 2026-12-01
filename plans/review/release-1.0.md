@@ -810,7 +810,10 @@ Audit of `develop` at `38cc1d032` against [`docs/user-stories.md`](../../docs/us
 
 **Summary.** Pass 1 (Domain, with the `Scoped*` capabilities where the who-may rules live) is done: 26 findings,
 F-134 to F-159. Pass 2 (client to server) and Pass 3 (server to client) are still to do; F-158 already reaches into
-Pass 2.
+Pass 2. The owner answered A1 to A5 the same day, which added F-160.
+
+The Pass 1 deviations are expected: the Domain of the stories (two kinds of room, the three branches of authority,
+the new session times) has not been built yet. They are the work list for building it, not regressions.
 
 | Area | Findings |
 | --- | --- |
@@ -820,30 +823,40 @@ Pass 2.
 | Users and authority | F-148, F-149, F-150, F-151, F-152, F-153 |
 | Content, beatmaps and settings | F-154, F-155, F-156 |
 | Spectating, scores, chat | F-157, F-158, F-159 |
+| Rounds | F-160 |
 
-* **Security:** F-136 (a player opens tournament rooms), F-141 (the host of a tournament room acts as a referee),
-  F-148 (authority over users is a privilege-subset test), F-154 (any player uploads `.osz` archives).
+* **Security:** F-136 (a player opens tournament rooms), F-141 (the host of a tournament room runs referee
+  commands), F-148 (authority over users is a privilege-subset test), F-154 (any player uploads `.osz` archives).
 * **Regressions from `main`:** none in Pass 1. F-158 is not one either, because `main` also ignored the leaderboard
   type.
 * **To check:** whether a silenced player may still join rooms and play. TR-14 says yes, and no Domain rule blocks
   it, but Pass 2 must confirm that no host path refuses them. The `Rooms` lock (`Locks.Rooms`) is in no story: decide
   whether it stays, because `Tournament` bypasses it today (`ScopedLobby.cs:58-60`).
 
-**Stories that turned out ambiguous (for the owner, not decided here):**
+**Stories that turned out ambiguous.** The owner answered each on 2026-12-01. `docs/user-stories.md` still has to
+be brought in line with the answers.
 
 * **A1.** Can the host of a tournament room still change the map, mods and settings from the osu! client? The room
   table lists `Referee` for "Gameplay and settings commands", but the client's host controls are the only way to pick
-  a map in game. F-141 assumes they cannot.
+  a map in game. **Answer: yes.** That is why `!mp clearhost` exists: a referee who does not want the host to
+  change the room takes the host away. F-141 is narrowed to the `!mp` and API commands.
 * **A2.** Which room settings are frozen during a round? The stories only say that `set` works "any time outside a
   running round". Today `RoomSettings.Configure` (`Basil.Domain/Multiplayer/Room/RoomSettings.cs:56`) also refuses
-  `name`, `password`, `size` and `private` while a round runs.
+  `name`, `password`, `size` and `private` while a round runs. **Answer:** a round locks only what touches gameplay
+  (beatmap, mode, mods, freemod, team type, win condition) and the slots, teams included; everything else (name,
+  password, privacy) can change. See F-160.
 * **A3.** May a Moderator send a private message past a block or a friends-only setting? CHAT-3 names only BasilBot
-  as an exception; the code lets Moderators through (F-159).
+  as an exception; the code lets Moderators through (F-159). **Answer: yes.** F-159 is not a defect; CHAT-3 must
+  name Moderators as an exception.
 * **A4.** Who may change a profile while the `Profiles` lock is on? USR-2 says the lock refuses the change. The code
   exempts `Owner` (F-156) and the stories do not say whether a Moderator acting on a user under them is exempt.
+  **Answer:** Moderator and above (Moderator, Owner, the console) are exempt. F-156 stands: today only `Owner` is.
 * **A5.** SPEC-2 refuses a second spectate, but bancho.py moves the spectator from the old host to the new one
   (`app/api/domains/cho.py:1055-1075`), and the osu! client relies on that when the player clicks another user while
   already spectating. Should the refusal apply to the osu! client, or only when the client and the API are mixed?
+  **Answer:** the switch is an osu! client behaviour, as bancho.py does it: a second spectate from the client moves
+  the spectator to the new player. An API spectate stream keeps the player it was opened on, and a client switch
+  does not touch it. F-157 is narrowed accordingly; SPEC-2 must be reworded.
 
 **F-134. Nothing tells a normal room from a tournament room.** Pass 1, Rooms. Story "The two kinds of room", NR-8,
 NR-9, API-3, decision 1. `MatchData.IsTournament` (`Basil.Domain/Multiplayer/Report/Matches/MatchRecord.cs:69`) is
@@ -896,14 +909,17 @@ also after they leave it. The following require `Moderators`: `close` (`ScopedRo
 use them, while the opener who left still can. Fix direction: in a normal room the host holds all room management,
 and nobody holds a creator role.
 
-**F-141. The host of a tournament room manages it like a referee.** Pass 1, Rooms. **Security.** Story TR-9, "Actions in
-rooms" (gameplay, settings and people commands: `Referee`). `RoomPrivileges.Staff` (`Host | Moderators`,
+**F-141. The host of a tournament room runs referee commands.** Pass 1, Rooms. **Security.** Story TR-9, "Actions in
+rooms" (gameplay, settings and people commands: `Referee`), narrowed by A1: the host keeps the osu! client's host
+controls, but not the `!mp` and API commands. `RoomPrivileges.Staff` (`Host | Moderators`,
 `Basil.Domain/Multiplayer/Room/RoomPrivileges.cs:26`) is what these require: `kick` (`ScopedRoomMembers.cs:36`),
 `start`, `abort` and timers (`ScopedRoomRounds.cs:17,23,28`), every setting except privacy
 (`ScopedRoomSettings.cs:17,27`), slot locks (`ScopedRoomSlots.cs:77`) and the host transfer
 (`ScopedRoomAuthority.cs:35`). A player given the host with `!mp host` can kick the others, change the map, start a
-round and pass the host on. Fix direction: in a tournament room these require `Moderators`; the host keeps them only
-in a normal room. See A1.
+round and pass the host on, by `!mp` or the API. Fix direction: in a tournament room the `!mp` and API room commands
+require `Moderators`, while the changes the osu! client sends as host (`MatchChangeSettings`, `MatchChangeMods`,
+`MatchLock`, `MatchTransferHost`, `MatchStart`) stay with the host; `!mp clearhost` is the referee's way to stop
+them. In a normal room the host keeps everything.
 
 **F-142. `Tournament` acts with creator power in normal rooms too.** Pass 1, Rooms. Story TC-2, NR-9, "Effective power
 in a room". `ScopedRoom.Snapshot` (`ScopedRoom.cs:50-51`) turns `Tournament` into `Creator` in every room.
@@ -1001,17 +1017,17 @@ backgrounds (`ScopedServerSeasonals.cs:18`), the icon (`ScopedServerIcon.cs:17`)
 require `Owner`; the story gives them to `Moderator`. `ScopedServerSettings` (`ScopedServerSettings.cs:19,27`) gives
 every section to `Developer`, although the people sections (registration, the `Profiles` lock, the room limit of
 F-137) belong to `Moderator`. Only `Owner` is exempt from the `Profiles` lock (`ScopedUserProfile.cs:60`,
-`ScopedUserCredentials.cs:14,22`; see A4). Fix direction: privileges per section as in the table.
+`ScopedUserCredentials.cs:14,22`); per A4, Moderator and above must be exempt. Fix direction: privileges per
+section as in the table; the `Profiles` lock exempts `Moderator` and above.
 
-**F-157. A second spectate moves the spectator, and `Tournament` ignores blocks.** Pass 1, Spectating. Story SPEC-2,
-SPEC-3, SPEC-6, decision 6. `Session.Spectate` (`Basil.Application.Sessions/Objects/Session.cs:175-176`) stops
-spectating the previous player and starts on the new one. `SessionRegistry.FindSpectating` (`SessionRegistry.cs:92-98`)
-looks per connection, so an account's osu! client and its API stream count apart.
-`ScopedStableSession.SpectateAsync` (`Basil.Application.Sessions/Capabilities/ScopedStableSession.cs:38`) lets
-`Tournament` watch a player who blocked them. The story refuses a second spectate for an ordinary user, counting the
-client and the API together, lets `Tournament` watch without limit, and refuses a blocked spectator. bancho.py moves
-the spectator (`app/api/domains/cho.py:1055-1075`); see A5. Fix direction: a per-account rule in the spectating
-object.
+**F-157. `Tournament` spectates a player who blocked them.** Pass 1, Spectating. Story SPEC-6, narrowed by A5.
+`ScopedStableSession.SpectateAsync` (`Basil.Application.Sessions/Capabilities/ScopedStableSession.cs:38`) skips the
+block check for `Tournament`; the story refuses a blocked spectator. Per A5, the rest of this finding as first written
+is the wanted behaviour: `Session.Spectate` (`Basil.Application.Sessions/Objects/Session.cs:175-176`) moves an osu!
+client's spectate to the new player, as bancho.py does (`app/api/domains/cho.py:1055-1075`), and
+`SessionRegistry.FindSpectating` (`SessionRegistry.cs:92-98`) works per connection, so an API stream keeps its player.
+Pass 2 must check that `/v1/users/{id}/spectate` neither moves nor ends when the same account's client switches.
+Fix direction: drop the `Tournament` exemption from the block check.
 
 **F-158. The in-game leaderboard ignores the status, and its tabs are mixed up.** Pass 1 and Pass 2, Scores. Story
 SCORE-2. `ScoreQueries.LeaderboardAsync` (`Basil.Application.Scores/Logic/ScoreQueries.cs:16-30`) lists scores whatever
@@ -1026,8 +1042,18 @@ leaderboard types as bancho.py has them.
 **F-159. Moderators message past blocks and friends-only settings.** Pass 1, Chat. Story CHAT-3. `Channel.PostAsync`
 (`Basil.Application.Chat/Objects/Channel.cs:143-146`, with `PrivateMessageRefusalAsync` at `:154-168`) skips both
 checks for `Moderator`, which the privilege's summary also promises ("message anyone",
-`Basil.Domain/Users/UserPrivileges.cs:13`). The story names only BasilBot as always accepting. Fix direction: depends
-on A3.
+`Basil.Domain/Users/UserPrivileges.cs:13`). The story names only BasilBot as always accepting. **Not a defect** (A3):
+the code is right and CHAT-3 must name Moderators as an exception.
+
+**F-160. A round freezes the room's name and password, but leaves slots and teams open to referees.** Pass 1,
+Rounds. Story "Room commands" (`set` outside a running round) with A2: a round locks gameplay and the slots, teams
+included, and nothing else. `RoomSettings.Configure` (`Basil.Domain/Multiplayer/Room/RoomSettings.cs:56`) refuses
+every change while a round runs, `name`, `password` and `private` included. At the same time, three slot changes
+skip the round check: `RoomSlots.MovePlayer` (`Basil.Domain/Multiplayer/Room/RoomSlots.cs:76`, documented as
+"regardless of a round in progress"), `SetTeam` (`:188`) and `LockSlot` (`:236`, which also evicts a playing player).
+`ChangeSlot` and `ToggleTeam` do check (`:63`, `:177`). Fix direction: `Configure` refuses only the gameplay fields
+(beatmap, mode, mods, freemod, team type, win condition) and `size` during a round; `MovePlayer`, `SetTeam` and
+`LockSlot` answer `InProgress` like the player's own slot and team changes.
 
 ## Committed batches (2026-11-24)
 
@@ -1480,3 +1506,4 @@ Only the rename of the osu! client types in `Basil.Domain/Client/` remains, trac
 | 2026-11-25 | W13 (E8) and the first load runs: docs aligned with W1 to W12 (`edge.md` owns the edge; envelope, IRC guide, first-run, scopes, migration status; links resolve). The load harness found two defects, fixed: the compose network had IPv6 (nginx reached Basil over IPv6, refused by Kestrel and untrusted by IRC: half the IRC clients dropped), now IPv4 only; the load signal read the thread pool queue at one instant and shed polls at a tenth of the CPU, now CPU and memory only. Domain from `.env` (`BASIL_DOMAIN`, D36). Baseline in `PERF.md` (ramp 60 s: a 20 s ramp saturates 4 cores with sign-ins). Open: no counter of admission denials by reason; sign-in CPU cost; one-off `./Basil` commands print log lines on stdout; Irssi/WeeChat samples unchecked; candidate indexes not yet measured. |
 | 2026-12-01 | W16 (replaces D39 to D41): the osu! calculation stack is an ordinary runtime dependency, trimmed in `Basil.csproj` to 13 assemblies; ruleset management removed (store, manifest, update, routes, `ruleset` commands, `Data/Rulesets/`, `tools/RulesetManifest`); no keep-list check (owner). linux-musl-x64 publish 142,139,413 bytes / 416 files to 167,155,389 / 429. Container check clean; container smoke on an empty `Data/`: four modes imported with stars, pp recalculated, 13 osu! assemblies loaded |
 | 2026-12-01 | Spec audit, Pass 1 (Domain and the `Scoped*` capabilities) against `docs/user-stories.md`: F-134 to F-159, four marked security, five ambiguous stories (A1 to A5) for the owner. Pass 2 and Pass 3 still to do. |
+| 2026-12-01 | Owner answered A1 to A5: the host of a tournament room keeps the client's host controls (`!mp clearhost` stops them); a round locks gameplay and slots only; Moderators may message past blocks; Moderator and above pass the `Profiles` lock; spectate switching is an osu! client behaviour and an API stream keeps its player. F-141 and F-157 narrowed, F-159 not a defect, F-160 added. Pass 1 deviations are expected until the new Domain is built. |
