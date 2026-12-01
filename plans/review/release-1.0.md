@@ -803,6 +803,232 @@ referees, tourney client, spectating limits, one SSE route per live resource, de
 Moderator and Developer branches, download open to players, `!silence`) and "Documents to update" are the work list.
 Each deviation found while tracing goes here as its own finding.
 
+### Found by the spec audit (2026-12-01)
+
+Audit of `develop` at `38cc1d032` against [`docs/user-stories.md`](../../docs/user-stories.md), following
+[`spec-audit.md`](spec-audit.md). Read-only; nothing was built or run.
+
+**Summary.** Pass 1 (Domain, with the `Scoped*` capabilities where the who-may rules live) is done: 26 findings,
+F-134 to F-159. Pass 2 (client to server) and Pass 3 (server to client) are still to do; F-158 already reaches into
+Pass 2.
+
+| Area | Findings |
+| --- | --- |
+| Rooms: the two kinds of room | F-134, F-135, F-136, F-137, F-138, F-139 |
+| Rooms: authority and visibility | F-140, F-141, F-142, F-143, F-144, F-145 |
+| Sessions | F-146, F-147 |
+| Users and authority | F-148, F-149, F-150, F-151, F-152, F-153 |
+| Content, beatmaps and settings | F-154, F-155, F-156 |
+| Spectating, scores, chat | F-157, F-158, F-159 |
+
+* **Security:** F-136 (a player opens tournament rooms), F-141 (the host of a tournament room acts as a referee),
+  F-148 (authority over users is a privilege-subset test), F-154 (any player uploads `.osz` archives).
+* **Regressions from `main`:** none in Pass 1. F-158 is not one either, because `main` also ignored the leaderboard
+  type.
+* **To check:** whether a silenced player may still join rooms and play. TR-14 says yes, and no Domain rule blocks
+  it, but Pass 2 must confirm that no host path refuses them. The `Rooms` lock (`Locks.Rooms`) is in no story: decide
+  whether it stays, because `Tournament` bypasses it today (`ScopedLobby.cs:58-60`).
+
+**Stories that turned out ambiguous (for the owner, not decided here):**
+
+* **A1.** Can the host of a tournament room still change the map, mods and settings from the osu! client? The room
+  table lists `Referee` for "Gameplay and settings commands", but the client's host controls are the only way to pick
+  a map in game. F-141 assumes they cannot.
+* **A2.** Which room settings are frozen during a round? The stories only say that `set` works "any time outside a
+  running round". Today `RoomSettings.Configure` (`Basil.Domain/Multiplayer/Room/RoomSettings.cs:56`) also refuses
+  `name`, `password`, `size` and `private` while a round runs.
+* **A3.** May a Moderator send a private message past a block or a friends-only setting? CHAT-3 names only BasilBot
+  as an exception; the code lets Moderators through (F-159).
+* **A4.** Who may change a profile while the `Profiles` lock is on? USR-2 says the lock refuses the change. The code
+  exempts `Owner` (F-156) and the stories do not say whether a Moderator acting on a user under them is exempt.
+* **A5.** SPEC-2 refuses a second spectate, but bancho.py moves the spectator from the old host to the new one
+  (`app/api/domains/cho.py:1055-1075`), and the osu! client relies on that when the player clicks another user while
+  already spectating. Should the refusal apply to the osu! client, or only when the client and the API are mixed?
+
+**F-134. Nothing tells a normal room from a tournament room.** Pass 1, Rooms. Story "The two kinds of room", NR-8,
+NR-9, API-3, decision 1. `MatchData.IsTournament` (`Basil.Domain/Multiplayer/Report/Matches/MatchRecord.cs:69`) is
+declared, but nothing sets it, reads it or stores it. Every room, including one opened in game, creates a stored
+match (`Lobby.OpenRoomAsync` and `CreateMatchAsync`, `Basil.Application.Multiplayer/Registry/Lobby.cs:269,277-289`).
+So a normal room gets a MatchId, a `#mp_<MatchId>` channel and a match report. Fix direction: the Domain `Room`
+gets a kind fixed at creation from its source (game: normal; `!mp make`, `makeprivate`, API: tournament), and the
+rules below read it; a normal room stores no match.
+
+**F-135. An empty normal room stays open for 15 minutes.** Pass 1, Rooms. Story NR-8, "When empty".
+`Room.Seating.cs:79` calls `Lobby.Emptied` for every room. That starts the empty clock (`Lobby.cs:27,214-220`), which
+announces the close and closes the room 15 minutes later. The story closes a normal room as soon as it is empty.
+Fix direction: the room's kind decides; a normal room closes when its last player leaves.
+
+**F-136. A player without `Tournament` can open tournament rooms.** Pass 1, Rooms. **Security.** Story TR-1, TR-3,
+decision 1. `ScopedLobby.OpenRefusalAsync`
+(`Basil.Application.Multiplayer/Capabilities/ScopedLobby.cs:53-56`) requires only `Player` for `RoomSource.Api`. The
+other branch is `Player | Player`, the same flag twice. `!mp make` and `!mp makeprivate`
+(`Basil.Infrastructure.Bot/Handlers/Commands/Mp/MpCommands.Lifecycle.cs:24`), `POST /v1/rooms`
+(`Basil.Host.Rest/Routes/RoomRoutes.cs:111`) and the console (`Basil.Host.Cli/Commands/ChannelRoomCommands.cs:207`)
+all open rooms with `RoomSource.Api`. Fix direction: opening from any source other than the game requires
+`Tournament`.
+
+**F-137. The room limit is 4 for everyone, and `Tournament` has none.** Pass 1, Rooms. Story TR-1, NR-1, "Capacity and
+limits: Rooms". `Lobby.MaxRoomsPerCreator = 4` (`Lobby.cs:25`, used at `:248-251`) counts every room a user opened.
+`Tournament` skips that count and the `Rooms` lock (`ScopedLobby.cs:58-63`). The story allows one normal room per
+person (the opener sits in it) and at most 32 open tournament rooms per account, as a people setting. Fix
+direction: the seat limits normal rooms; tournament rooms are limited to 32 per account, read from the settings, with
+no exemption for `Tournament`.
+
+**F-138. A tournament room can have no password.** Pass 1, Rooms. Story TR-5, TR-6, decision 2. The Domain `Room`
+takes `password = ""` as "none" (`Basil.Domain/Multiplayer/Room/Room.cs:13`). `PasswordMatches` lets anyone in when
+the password is empty (`RoomSettings.cs:177-180`). `Configure` treats `Password = ""` as "remove the password"
+(`RoomSettings.cs:68`; `RoomSettingsChange.cs:14`). `!mp make` opens with `""` (`MpCommands.Lifecycle.cs:24`). Fix
+direction: the Domain gives a tournament room a random password whenever none or an empty one is given, at creation
+and on change; a normal room's password stays optional.
+
+**F-139. A room has no referee limit, and normal rooms accept referees.** Pass 1, Rooms. Story TR-8, NR-5, "Referees,
+separate creator". `RoomMembers.AddReferee` (`Basil.Domain/Multiplayer/Room/RoomMembers.cs:70-79`) does not count
+referees, and `RoomActionResult` has no member for the limit. `ScopedRoomAuthority.AddRefereeAsync`
+(`Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomAuthority.cs:19`) checks only `Creator`, a role the opener
+of a normal room holds. Fix direction: refuse a ninth referee with a new outcome, and refuse referees in normal rooms.
+
+**F-140. The opener of a normal room keeps creator power, and its host lacks part of the room management.** Pass 1,
+Rooms. Story NR-5, NR-6, "Referees, separate creator: No" for normal rooms. `ScopedRoom.RoleGroups`
+(`Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoom.cs:76-77`) gives `Creator` to whoever opened the room,
+also after they leave it. The following require `Moderators`: `close` (`ScopedRoom.cs:107`), `ban` and `unban`
+(`ScopedRoomMembers.cs:44,52`), `move` (`ScopedRoomSlots.cs:27`), `team` (`:62`), slot arrangement (`:35`), room
+`lock` and `unlock` (`ScopedRoomSettings.cs:33`) and `private` (`:17`). A player who receives the host therefore cannot
+use them, while the opener who left still can. Fix direction: in a normal room the host holds all room management,
+and nobody holds a creator role.
+
+**F-141. The host of a tournament room manages it like a referee.** Pass 1, Rooms. **Security.** Story TR-9, "Actions in
+rooms" (gameplay, settings and people commands: `Referee`). `RoomPrivileges.Staff` (`Host | Moderators`,
+`Basil.Domain/Multiplayer/Room/RoomPrivileges.cs:26`) is what these require: `kick` (`ScopedRoomMembers.cs:36`),
+`start`, `abort` and timers (`ScopedRoomRounds.cs:17,23,28`), every setting except privacy
+(`ScopedRoomSettings.cs:17,27`), slot locks (`ScopedRoomSlots.cs:77`) and the host transfer
+(`ScopedRoomAuthority.cs:35`). A player given the host with `!mp host` can kick the others, change the map, start a
+round and pass the host on. Fix direction: in a tournament room these require `Moderators`; the host keeps them only
+in a normal room. See A1.
+
+**F-142. `Tournament` acts with creator power in normal rooms too.** Pass 1, Rooms. Story TC-2, NR-9, "Effective power
+in a room". `ScopedRoom.Snapshot` (`ScopedRoom.cs:50-51`) turns `Tournament` into `Creator` in every room.
+`Room.Involves` (`Basil.Domain/Multiplayer/Room/Room.cs:45`) counts a `Tournament` account as taking part in every
+room, which gives it chat access and visibility. `Room.JoinRefusal`
+(`Basil.Application.Multiplayer/Objects/Rooms/Room.Members.cs:48`) skips the password check for them in every room.
+Fix direction: `Tournament` has creator power only in tournament rooms.
+
+**F-143. Viewers cannot read a `make` room's chat, and everybody sees a normal room.** Pass 1, Rooms. Story TR-12,
+NR-9, API-3, "Actions in rooms" (see and read). `Room.CanBeViewedBy` (`Room.cs:54-57`) allows "not private, or taking
+part", whatever the kind, so a normal room is public on every surface that uses it (the API, `!mp settings` from
+outside). The `#mp` channel of a `make` room is readable only by those taking part (`RoomChannel.CanRead`,
+`Basil.Application.Chat/Objects/RoomChannel.cs:36-39`), so its Viewers cannot read it. Fix direction: only
+tournament rooms are viewable, `makeprivate` rooms only by those taking part; the `#mp` channel of a `make` room is
+readable by every Viewer; a normal room's chat is for its people only.
+
+**F-144. A tourney client writes in `#mp` without being a referee.** Pass 1, Chat. Story TC-3, decision 5.
+`RoomChannel.CanWrite` (`RoomChannel.cs:41-44`) is `Room.Involves`, which is true for every `Tournament` account
+(F-142). Fix direction: in a tournament room, write needs a seat or the referee or creator role.
+
+**F-145. The creator and referees cannot re-enter without the password, and `Tournament` skips it everywhere.** Pass 1,
+Rooms. Story TR-7, TR-7a. `Room.JoinRefusal` (`Room.Members.cs:48`) skips the password only for `managesAnyRoom`
+(`Tournament`, `ScopedRoomMembers.cs:22`), on every join path including the game's `MatchJoin`, and never for the
+creator or the referees. Fix direction: only `!mp join <MatchId>` re-enters without the password, for the creator, the
+referees and `Tournament`, in tournament rooms only; every other join checks it.
+
+**F-146. Session times do not follow the stories.** Pass 1, Sessions. Story ACC-4, ACC-5, ACC-6, "Capacity and limits:
+Sessions". `SessionRules.ReplaceableAfter` is 30 s (`Basil.Domain/Sessions/SessionRules.cs:7`); the story says 10 s.
+osu! and tourney sessions expire after 60 s (`:16`); the story says 300 s. F-017 (D21) chose 60 s; the stories now
+supersede it. Fix direction: 10 s replaceable; 300 s expiry for osu!, tourney and IRC sessions; 8 h for the API.
+
+**F-147. A second API sign-in is refused while the first is in use.** Pass 1, Sessions. Story ACC-6.
+`SessionRules.IsExclusive` is true for `Api` (`SessionRules.cs:20`). `SessionRegistry.TakeOver`
+(`Basil.Application.Sessions/Registry/SessionRegistry.cs:391-410`) therefore answers `AlreadyOnline` to a second API
+sign-in while the first is active, and ends the first once it is silent. Fix direction: API sessions are not
+exclusive, like tourney sessions.
+
+**F-148. Authority over users is a privilege-subset test, not the three branches.** Pass 1, Users. **Security.** Story
+"Authority over users", USR-6 to USR-12. `IActor.Outranks` (`Basil.Application.Shared/Actors/IActor.cs:12-15`) lets an
+actor act when its privileges include all of the target's and are not equal to them. A Moderator who also holds
+`Developer` can therefore act on a Developer. A Moderator without `Supporter` can act on no ordinary account, since
+those hold `Supporter` by default. An Owner without `Supporter` or `Tournament` cannot act on an account that holds
+them. Fix direction: a Domain rule for "under". Owner acts on every account that is not an Owner. Moderator acts only
+on targets holding none of Moderator, Developer, Tournament and Owner. Developer and Tournament act on no account.
+
+**F-149. A Moderator cannot manage the users under them.** Pass 1, Users. Story USR-6, USR-8, USR-9, "Actions on
+accounts". All of these require `Owner`: another user's name, country and avatar
+(`Basil.Application.Users/Capabilities/ScopedUserProfile.cs:62`), their password
+(`Basil.Application.Sessions/Capabilities/ScopedUserCredentials.cs:16,24`), signing them out
+(`Basil.Application.Sessions/Capabilities/ScopedUserSessions.cs:38,44`), and any privilege change, `Supporter`
+included (`ScopedUserPrivileges.cs:10`, `ScopedUser.cs:115`). Fix direction: Moderator, with the "under" rule of
+F-148; a Moderator may grant or remove `Supporter` only; every other privilege stays with Owner.
+
+**F-150. `Player` can be removed.** Pass 1, Users. Story USR-10, "Account privileges", decision 9.
+`ScopedUserPrivileges.SetAsync` (`Basil.Application.Users/Capabilities/ScopedUserPrivileges.cs:7-16`) and
+`ScopedUser.UpdateAsync` (`ScopedUser.cs:112-131`) accept a set without `Player`. `UserData.Privileges`
+(`Basil.Domain/Users/UserRecord.cs:100-104`) checks only that the bits are defined. Fix direction: the Domain refuses
+any privilege set that lacks `Player`.
+
+**F-151. `Tournament` brings `Supporter` with it.** Pass 1, Users. Story "Account privileges" (each privilege is its
+own); `AGENTS.md` final verification 7 rejects "a privilege that implies another". `UserPrivilegesExtensions.Completed`
+(`Basil.Domain/Users/UserPrivileges.cs:51-54`) adds `Supporter` whenever `Tournament` is set (`ScopedUser.cs:112`,
+`ScopedUserPrivileges.cs:9`), against its own summary (`:3`: "nothing implies another flag"). Fix direction: remove
+`Completed`; every account holds `Supporter` by default anyway (ACC-1).
+
+**F-152. The privileges given at registration are a setting.** Pass 1, Users. Story ACC-1, decision 8.
+`AccountRules.CreateAsync` (`Basil.Application.Sessions/Logic/AccountRules.cs:38`) and
+`ScopedSessionRegistry.CreateAccountAsync` (`Basil.Application.Sessions/Capabilities/ScopedSessionRegistry.cs:39-41`)
+read `Accounts.DefaultPrivileges` from the settings (`Basil.Application.Shared/Settings/ServerSettings.cs:79-83`).
+A Developer can change that setting (`Basil.Application.Servers/Capabilities/ScopedServerSettings.cs:27-33`). The
+story gives every new account `Player` and `Supporter`. Fix direction: a fixed default in Domain, and the setting
+removed before 1.0 freezes the settings keys (D2).
+
+**F-153. Nothing checks that a password has at least 8 characters.** Pass 1, Users. Story ACC-7, "Capacity and limits:
+Password", decision 8. No rule in Domain, Application or the hosts looks at a password's length. Registration hashes
+the plain text at once (`Basil.Host.Stable/Web/OsuWebRoutes.cs:477-484`), and Application sees only the md5 from then
+on. bancho.py refuses anything outside 8 to 32 characters (`app/services/accounts.py:55-65`). Fix direction: a Domain
+rule on the plain text, applied at registration and at every change of the password before it is hashed.
+
+**F-154. Moderators cannot edit beatmapsets, and any player can upload one.** Pass 1, Beatmaps. **Security** (upload).
+Story MAP-1, MAP-2, MAP-3, "Content and system: Beatmaps". Deleting, hiding, locking and setting the status require
+`Tournament` (`Basil.Application.Beatmaps/Capabilities/ScopedBeatmapset.cs:52,61,70,79`).
+`ScopedServerBeatmapsets.MayUploadAsync` (`Basil.Application.Servers/Capabilities/ScopedServerBeatmapsets.cs:17-23`)
+lets every `Player` upload while the `Beatmapsets` lock is off, and `Tournament` even when it is on. Fix direction:
+`Moderator` for all of them.
+
+**F-155. Only `Tournament` sees hidden beatmapsets.** Pass 1, Beatmaps. Story MAP-3. `BeatmapsetRecord.MayViewHidden`
+(`Basil.Domain/Beatmaps/BeatmapsetRecord.cs:50-53`) checks only `Tournament`. Fix direction: `Tournament` or
+`Moderator`.
+
+**F-156. The menu and the FAQ need `Owner`, and every settings section needs `Developer`.** Pass 1, Content and
+settings. Story CONTENT-2, BOT-2, SYS-3, "Content and system". The menu (`ScopedServer.MayChangeMenu`,
+`Basil.Application.Servers/Capabilities/ScopedServer.cs:46`), banners (`ScopedServerBanners.cs:18`), seasonal
+backgrounds (`ScopedServerSeasonals.cs:18`), the icon (`ScopedServerIcon.cs:17`) and the FAQ (`ScopedServerFaq.cs:17`)
+require `Owner`; the story gives them to `Moderator`. `ScopedServerSettings` (`ScopedServerSettings.cs:19,27`) gives
+every section to `Developer`, although the people sections (registration, the `Profiles` lock, the room limit of
+F-137) belong to `Moderator`. Only `Owner` is exempt from the `Profiles` lock (`ScopedUserProfile.cs:60`,
+`ScopedUserCredentials.cs:14,22`; see A4). Fix direction: privileges per section as in the table.
+
+**F-157. A second spectate moves the spectator, and `Tournament` ignores blocks.** Pass 1, Spectating. Story SPEC-2,
+SPEC-3, SPEC-6, decision 6. `Session.Spectate` (`Basil.Application.Sessions/Objects/Session.cs:175-176`) stops
+spectating the previous player and starts on the new one. `SessionRegistry.FindSpectating` (`SessionRegistry.cs:92-98`)
+looks per connection, so an account's osu! client and its API stream count apart.
+`ScopedStableSession.SpectateAsync` (`Basil.Application.Sessions/Capabilities/ScopedStableSession.cs:38`) lets
+`Tournament` watch a player who blocked them. The story refuses a second spectate for an ordinary user, counting the
+client and the API together, lets `Tournament` watch without limit, and refuses a blocked spectator. bancho.py moves
+the spectator (`app/api/domains/cho.py:1055-1075`); see A5. Fix direction: a per-account rule in the spectating
+object.
+
+**F-158. The in-game leaderboard ignores the status, and its tabs are mixed up.** Pass 1 and Pass 2, Scores. Story
+SCORE-2. `ScoreQueries.LeaderboardAsync` (`Basil.Application.Scores/Logic/ScoreQueries.cs:16-30`) lists scores whatever
+the set's status. bancho.py shows a leaderboard only for Ranked, Approved and Loved sets (`Beatmap.has_leaderboard`,
+`app/objects/beatmap.py:248-254`) and otherwise answers `<status>|false`. `GetScoresAsync`
+(`Basil.Host.Stable/Web/OsuWebRoutes.cs:144-145`) filters by mods when `v` is 3, which is the Friends tab (bancho.py
+`LeaderboardType`: Mods 2, Friends 3, Country 4, `app/constants/leaderboard_types.py:12-17`, used in
+`app/services/score_leaderboards.py:51-59`). Friends and country leaderboards do not exist. `main` ignored `v` too, so
+this is not a regression. Fix direction: a Domain rule naming the statuses that have a leaderboard, and the five
+leaderboard types as bancho.py has them.
+
+**F-159. Moderators message past blocks and friends-only settings.** Pass 1, Chat. Story CHAT-3. `Channel.PostAsync`
+(`Basil.Application.Chat/Objects/Channel.cs:143-146`, with `PrivateMessageRefusalAsync` at `:154-168`) skips both
+checks for `Moderator`, which the privilege's summary also promises ("message anyone",
+`Basil.Domain/Users/UserPrivileges.cs:13`). The story names only BasilBot as always accepting. Fix direction: depends
+on A3.
+
 ## Committed batches (2026-11-24)
 
 Both batches are committed; their findings are not listed as open above and wait for the load test to be verified.
@@ -1253,3 +1479,4 @@ Only the rename of the osu! client types in `Basil.Domain/Client/` remains, trac
 | 2026-11-25 | W12 (E9.0 harness, C5.5 part, E2.13): `tools/LoadHarness` (osu! poll, IRC over TLS, API reads; latency percentiles, container CPU and memory, JSON output) and `PERF.md` with the fixed scenario and an empty ledger; `IDatabaseProvider` removed, Npgsql set up in `Database` directly; pool settings documented as connection-string keys; `ci.yml` on `develop` with `nginx -t` for both configurations; `CHANGELOG.md` with `Unreleased`; `release.yml` takes the tag's section as release notes and refuses a tag without one. Open: baseline run (coordinator); candidate indexes (sessions active/expiry, matches open and newest, scores newest-first and per user) to be measured against the baseline. |
 | 2026-11-25 | W13 (E8) and the first load runs: docs aligned with W1 to W12 (`edge.md` owns the edge; envelope, IRC guide, first-run, scopes, migration status; links resolve). The load harness found two defects, fixed: the compose network had IPv6 (nginx reached Basil over IPv6, refused by Kestrel and untrusted by IRC: half the IRC clients dropped), now IPv4 only; the load signal read the thread pool queue at one instant and shed polls at a tenth of the CPU, now CPU and memory only. Domain from `.env` (`BASIL_DOMAIN`, D36). Baseline in `PERF.md` (ramp 60 s: a 20 s ramp saturates 4 cores with sign-ins). Open: no counter of admission denials by reason; sign-in CPU cost; one-off `./Basil` commands print log lines on stdout; Irssi/WeeChat samples unchecked; candidate indexes not yet measured. |
 | 2026-12-01 | W16 (replaces D39 to D41): the osu! calculation stack is an ordinary runtime dependency, trimmed in `Basil.csproj` to 13 assemblies; ruleset management removed (store, manifest, update, routes, `ruleset` commands, `Data/Rulesets/`, `tools/RulesetManifest`); no keep-list check (owner). linux-musl-x64 publish 142,139,413 bytes / 416 files to 167,155,389 / 429. Container check clean; container smoke on an empty `Data/`: four modes imported with stars, pp recalculated, 13 osu! assemblies loaded |
+| 2026-12-01 | Spec audit, Pass 1 (Domain and the `Scoped*` capabilities) against `docs/user-stories.md`: F-134 to F-159, four marked security, five ambiguous stories (A1 to A5) for the owner. Pass 2 and Pass 3 still to do. |
