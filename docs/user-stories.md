@@ -18,6 +18,9 @@ interview with the owner on 2026-12-01. It is the reference for:
 Where this page and older documentation or code disagree, this page wins. Where this page says nothing, the osu!
 (stable) behaviour of [bancho.py](https://github.com/osuAkatsuki/bancho.py) applies, inside Basil's rules (`AGENTS.md`).
 
+The code does not follow this page yet: the Domain has not been rebuilt around it. Each deviation is a finding in
+`plans/review/release-1.0.md`, and the findings are the work list for that rebuild.
+
 ## How to read it
 
 Each story has an id, the actor, what they do, the rule that must hold, and the source of the rule:
@@ -75,7 +78,7 @@ There is no audience role: someone outside a room is a Viewer of it (below).
 | --- | --- | --- |
 | Viewer | Anyone not in the room | Sees what the room allows (tournament rooms only, and not `makeprivate` ones). |
 | Player | Seated in the room | Plays. |
-| Host | The player holding the host | Manages the room at the multiplayer level. |
+| Host | The player holding the host | Manages the room at the multiplayer level. In a tournament room, only through the osu! client's host controls (map, mods, settings, slot locks, start, host transfer); a referee takes the host away with `!mp clearhost`. |
 | Referee | Added by the creator (tournament rooms) | Manages the room at the tournament level, like the creator, except the referee list. |
 | Creator | Opened the tournament room | Everything in the room, including the referees. |
 
@@ -132,7 +135,7 @@ only on users who hold none of Moderator, Developer, Tournament and Owner.
 | Id | Actor | Story | Rule | Source |
 | --- | --- | --- | --- | --- |
 | USR-1 | Signed in | Reads a public profile (name, country, avatar, statistics, online). | Open to every signed-in user. | owner |
-| USR-2 | Player | Changes their own name and country. | Refused while the `Profiles` lock is on (the owner of the settings may keep it on during a tournament). | owner |
+| USR-2 | Player | Changes their own name and country. | Refused while the `Profiles` lock is on (the owner of the settings may keep it on during a tournament). Moderator and above are not held by the lock. | owner |
 | USR-3 | Player | Sets or removes their own avatar. | Upload limits apply. | owner |
 | USR-4 | Player | Sets their away message and friends-only messages. | Only the user (and the console). | owner |
 | USR-5 | Player | Adds and removes friends and blocks, reads their lists. | Only the user; the console may read the lists. | owner |
@@ -184,6 +187,13 @@ There is no remote control: a command that acts on a room is typed in that room'
 `#multiplayer` in the osu! client). There is no `!mp in`, `!mp out` or `@<MatchId>(…)`. To manage a room, join its
 channel. `owner`
 
+A running round locks what the round is played with: the beatmap, mode, mods, freemod, team type, win condition and
+size, and the slots, teams included. Everything else (name, password, privacy) can change during a round. `owner`
+
+In a tournament room the host keeps the host controls of the osu! client: map, mods, settings, slot locks, start and
+host transfer. The `!mp` and API room commands are the referees'. A referee who does not want the host to change the
+room takes the host away with `!mp clearhost`. `owner`
+
 Where each command may be typed:
 
 | Command | Where | Reply |
@@ -201,7 +211,7 @@ tournament room (Tournament acts as the creator).
 | `join <MatchId>` | — (the lobby is the way in) | Creator, Referee, `Tournament`: re-enter without the password after being out. Others use the link. |
 | `start [seconds]`, `abort`, `timer`, `aborttimer` | ✓ | Referee |
 | `map`, `mods`, `name`, `password`, `size` | ✓ | Referee |
-| `set` (team mode, win condition, size) | ✓ | Referee; any time outside a running round |
+| `set` (team mode, win condition, size) | ✓ | Referee; outside a running round |
 | `settings`, `listbans` | ✓ | Viewer |
 | `host`, `clearhost` | ✓ | Referee |
 | `invite`, `kick`, `ban`, `unban` | ✓ | Referee |
@@ -257,8 +267,8 @@ Spectating is one concept, whether through the osu! client or the API.
 | Id | Actor | Story | Rule | Source |
 | --- | --- | --- | --- | --- |
 | SPEC-1 | Signed in | Spectates a player in the osu! client or with `/v1/users/{id}/spectate`. | Allowed even when the player is in a `makeprivate` room. | owner |
-| SPEC-2 | Player | Spectates a second player while already spectating one, by either route. | Refused: one at a time, client and API counted together. | owner |
-| SPEC-3 | Tournament | Spectates many players at once. | No limit. | owner |
+| SPEC-2 | Player | Spectates a second player while already spectating one. | In the osu! client, the spectator moves to the new player, as bancho.py does. An API stream keeps the player it was opened on: a switch in the client does not move or end it. | bancho, owner |
+| SPEC-3 | Tournament | Spectates many players at once. | No limit beyond the stream limit (API-4). | owner |
 | SPEC-4 | Signed in | Opens the API stream of an offline player. | Refused. | owner |
 | SPEC-5 | Player | Spectates themselves through the API. | Allowed; their client does not show that spectator. | owner |
 | SPEC-6 | Player | Is blocked by the player they want to watch. | Refused. | owner |
@@ -282,7 +292,7 @@ object sends a snapshot, then events, until it ends with `closed`. Static resour
 | API-1 | Viewer | Reads `/v1/matches/{MatchId}`, the match report: results, gameplay, people. | SSE. Finished match: snapshot, then close. Running: snapshot, then events. Tournament rooms only; `makeprivate` by role. | owner |
 | API-2 | Viewer | Reads `/v1/rooms/{MatchId}`, the room record: everything to watch and manage the room. | SSE, live while the room is open; a closed room is not found (its report is under `/v1/matches`). Tournament rooms only. | owner |
 | API-3 | Viewer | Asks for a normal room on either route. | Not found: a normal room has no MatchId. | owner |
-| API-4 | Signed in | Opens any stream. | A token is required. The per-user stream limit applies, spectating has its own (SPEC-2, SPEC-3). | owner |
+| API-4 | Signed in | Opens any stream. | A token is required. The per-user stream limit applies, spectate streams included. | owner |
 | API-5 | System | Feeds the streams. | From the room's events, never by re-reading the report or the room on a timer. | owner |
 | API-6 | Signed in | Reads `/v1/users/{id}`. | Plain JSON. | owner |
 
@@ -292,7 +302,7 @@ object sends a snapshot, then events, until it ends with `closed`. Static resour
 | --- | --- | --- | --- | --- |
 | CHAT-1 | Moderator | Creates, configures and deletes general channels with `!channel` or the API. | Each has a read privilege, a write privilege, autojoin and visibility. | owner |
 | CHAT-2 | Player | Is joined to the autojoin channels at sign-in. | Defaults: `#osu` (players read and write), `#announce` (all read, Moderators write), `#lobby`. API sessions hold no chat presence. | owner, bancho |
-| CHAT-3 | Player | Sends a private message. | Refused when the recipient blocks them or accepts friends only. BasilBot always accepts. | bancho |
+| CHAT-3 | Player | Sends a private message. | Refused when the recipient blocks them or accepts friends only, unless the sender is a Moderator or above. BasilBot always accepts. | bancho, owner |
 | CHAT-4 | Silenced user | Sends a message anywhere. | Refused; reading still works. | osu |
 | CHAT-5 | Player | Joins a channel late. | Sees no earlier messages: no history is kept. | owner |
 | CHAT-6 | Player | Chats in `#spectator`. | The spectated player and their spectators only. | bancho |
@@ -386,7 +396,7 @@ tournament rooms).
 | Read the room record and the report | — | Viewer | Player |
 | Tourney client | — | `Tournament` | `Tournament` |
 | Change own slot, team, mods (freemod), ready | Player | Player | Player |
-| Gameplay and settings commands | Host | Referee | Referee |
+| Gameplay and settings commands | Host | Referee (the host from the osu! client) | Referee (the host from the osu! client) |
 | People commands (kick, ban, move, host, invite, lock) | Host | Referee | Referee |
 | Close | Host | Referee | Referee |
 | Referee list | — | Creator | Creator |
@@ -438,7 +448,7 @@ earlier threshold of 0.7 for listings and assets. `owner`
 | Password | bcrypt cost 10 of the client's md5; successful checks remembered in memory until the password changes; at least 8 characters | Sessions |
 | Registrations | 100 per hour per server; open registration on or off | Settings |
 | REST mutations | 60 per minute | Settings |
-| Streams per user | 20 (spectating has its own rule, SPEC-2, SPEC-3) | Settings |
+| Streams per user | 20, spectate streams included | Settings |
 | Upload sizes | `.osz` 100 MiB; screenshot 10 MiB (8 192 px); menu image 10 MiB; avatar 5 MiB (4 096 px) | Settings |
 | Sessions | osu! client and IRC: replaceable after 10 s silent, expired after 300 s; tourney client: many at once, expired after 300 s; API: never replaced, expired after 8 h | Domain |
 | Rooms | 2 to 16 players, slots numbered 1 to 16; normal: one per person, closed when empty; tournament: at most 32 open per account (people setting), closed after 15 minutes empty; 60 s to load | Domain, Application |
@@ -462,8 +472,9 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
 4. Referees: only the creator manages the list, at most 8.
 5. The tourney client needs `Tournament`, watches tournament rooms only, and reads `#mp` without writing unless the
    account is a referee.
-6. Spectating: one player at a time for a normal user, client and API counted together; a second one is refused;
-   `Tournament` unlimited; an offline player is refused on the API.
+6. Spectating: in the osu! client a second spectate moves the spectator to the new player (bancho.py); an API
+   stream keeps the player it was opened on; a blocked spectator is refused, `Tournament` included; an offline
+   player is refused on the API.
 7. A live resource is one SSE route (`/v1/rooms/{id}/live` merges into `/v1/rooms/{id}`); this replaces the rule of
    `AGENTS.md` that a live stream is a route of its own.
 8. Registration gives `Player` and `Supporter`; passwords of at least 8 characters.
@@ -483,6 +494,11 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
 17. The rulesets are fixed per Basil version and ship with it as ordinary dependencies, trimmed to the thirteen
     assemblies the calculation loads (issue #5); no `Data/Rulesets/`, no ruleset management (replaces D39 to D41;
     `plans/implementation/W16-bundled-rulesets.md`, the first plan to carry out).
+18. In a tournament room the host keeps the osu! client's host controls; the `!mp` and API room commands are the
+    referees'; `!mp clearhost` takes the host away.
+19. A running round locks only gameplay (beatmap, mode, mods, freemod, team type, win condition, size) and the slots,
+    teams included; name, password and privacy can change.
+20. Moderator and above pass the `Profiles` lock and may send private messages past blocks and friends-only settings.
 
 ## Documents to update
 

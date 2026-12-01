@@ -833,8 +833,8 @@ the new session times) has not been built yet. They are the work list for buildi
   it, but Pass 2 must confirm that no host path refuses them. The `Rooms` lock (`Locks.Rooms`) is in no story: decide
   whether it stays, because `Tournament` bypasses it today (`ScopedLobby.cs:58-60`).
 
-**Stories that turned out ambiguous.** The owner answered each on 2026-12-01. `docs/user-stories.md` still has to
-be brought in line with the answers.
+**Stories that turned out ambiguous.** The owner answered each on 2026-12-01; `docs/user-stories.md` now carries the
+answers (decisions 18 to 20, CHAT-3, USR-2, SPEC-2, the room roles and the round lock).
 
 * **A1.** Can the host of a tournament room still change the map, mods and settings from the osu! client? The room
   table lists `Referee` for "Gameplay and settings commands", but the client's host controls are the only way to pick
