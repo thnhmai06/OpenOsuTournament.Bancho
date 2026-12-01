@@ -132,7 +132,7 @@ A failed login does not create an authenticated session.
 Normally, an account can have only one active game session.
 
 Logging in again with the same account is refused while the previous session is still in use ("User already logged
-in."); once the previous session has been silent for 30 seconds, the new login ends it and takes its place.
+in."); once the previous session has been silent for 10 seconds, the new login ends it and takes its place.
 
 Tourney spectator clients are an exception and may run alongside the player's normal game session.
 

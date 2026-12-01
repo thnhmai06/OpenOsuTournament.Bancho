@@ -26,7 +26,7 @@ on a running instance.
 * Clients with SASL: choose **PLAIN**, with your username as the login and your password as the password.
 
 Each sign-in is a new session, and an account holds one IRC session at a time. While another IRC session of the
-account is in use, a new sign-in is refused; once that session has been silent for 30 seconds, the new sign-in ends it.
+account is in use, a new sign-in is refused; once that session has been silent for 10 seconds, the new sign-in ends it.
 
 The connection is TLS only. A client or bot that can only speak plain text IRC (port `6667`) cannot connect to Basil.
 The client must trust the server's certificate: a server on the Internet uses a certificate from a public authority, and

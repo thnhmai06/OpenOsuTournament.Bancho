@@ -1,3 +1,4 @@
+using System.Text;
 using Basil.Application.Sessions.Objects;
 using Basil.Application.Sessions.Registry;
 using Basil.Application.Shared.Settings;
@@ -11,20 +12,21 @@ public readonly struct ScopedUserCredentials(SessionRegistry registry, ScopedUse
 {
 	public async Task<UserActionResult> MayChangePasswordAsync()
 	{
-		if (await scoped.IsLockedAsync(Locks.Profiles, UserPrivileges.Owner))
+		if (await scoped.IsProfilesLockedAsync())
 			return UserActionResult.Locked;
-		return !scoped.IsSelf && scoped.Deny(UserPrivileges.Owner) is { } denied ? denied : UserActionResult.Ok;
+		return !scoped.IsSelf && !scoped.ManagesPeople ? UserActionResult.Denied : UserActionResult.Ok;
 	}
 
-	public async Task<UserActionResult> ChangePasswordAsync(Md5Hash newPasswordHash, Md5Hash? currentPasswordHash,
+	public async Task<UserActionResult> ChangePasswordAsync(string newPassword, Md5Hash? currentPasswordHash,
 		bool includeCurrent = false)
 	{
-		if (await scoped.IsLockedAsync(Locks.Profiles, UserPrivileges.Owner))
+		if (await scoped.IsProfilesLockedAsync())
 			return UserActionResult.Locked;
-		if (!scoped.IsSelf && scoped.Deny(UserPrivileges.Owner) is { } denied) return denied;
+		if (!scoped.IsSelf && !scoped.ManagesPeople) return UserActionResult.Denied;
 		if (await scoped.ResolveAsync() is not { } user) return UserActionResult.NotFound;
 		if (scoped.Guard(user, true) is { } refused) return refused;
-		return await registry.Of(user.Record).Credentials.ChangeAsync(newPasswordHash,
+		if (!PasswordRules.IsValid(newPassword)) return UserActionResult.PasswordTooShort;
+		return await registry.Of(user.Record).Credentials.ChangeAsync(new Md5Hash(Encoding.UTF8.GetBytes(newPassword)),
 			currentPasswordHash, actor, includeCurrent);
 	}
 }

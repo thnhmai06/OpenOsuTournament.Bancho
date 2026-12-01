@@ -9,7 +9,7 @@ public enum UserActionResult : byte
 	/// <summary>The action was carried out.</summary>
 	Ok = 1,
 
-	/// <summary>The target's granted privileges are not a strict subset of the caller's, so the caller may not act on that user.</summary>
+	/// <summary>The target is not under the caller's authority.</summary>
 	NotOutranking,
 
 	/// <summary>The target is BasilBot, which cannot be the object of the action.</summary>
@@ -34,5 +34,11 @@ public enum UserActionResult : byte
 	Locked,
 
 	/// <summary>The action may only be aimed at the caller's own account.</summary>
-	NotSelf
+	NotSelf,
+
+	/// <summary>The privileges asked for lack <see cref="UserPrivileges.Player" />, which every account holds.</summary>
+	PlayerRequired,
+
+	/// <summary>The password is shorter than <see cref="PasswordRules.MinLength" /> or longer than <see cref="PasswordRules.MaxLength" />.</summary>
+	PasswordTooShort
 }

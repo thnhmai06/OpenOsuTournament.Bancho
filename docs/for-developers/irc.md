@@ -69,7 +69,7 @@ A failed registration is answered with `464` and the connection is closed with `
 address is limited by the reverse proxy.
 
 An account holds one IRC session at a time. While its IRC session is in use, a second sign-in is refused with `464`
-and `ERROR`; once that session has been silent for 30 seconds, the new sign-in ends it (`Replaced`) and takes its
+and `ERROR`; once that session has been silent for 10 seconds, the new sign-in ends it (`Replaced`) and takes its
 place.
 
 On success the server sends `001`-`004`, `005` (ISUPPORT, enough lines for the tokens below) and the message of the day

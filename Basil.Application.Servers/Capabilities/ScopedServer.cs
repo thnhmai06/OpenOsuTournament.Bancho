@@ -16,6 +16,12 @@ public readonly struct ScopedServer
 		return ScopedPrivileges.Lacks(Privileges, required);
 	}
 
+	/// <summary>Whether the actor holds Moderator or Owner, the people and content side of the server.</summary>
+	internal bool ManagesPeople => !Lacks(UserPrivileges.Moderator) || !Lacks(UserPrivileges.Owner);
+
+	/// <summary>Whether the actor holds Developer or Owner, the technical side of the server.</summary>
+	internal bool ManagesSystem => !Lacks(UserPrivileges.Developer) || !Lacks(UserPrivileges.Owner);
+
 	internal ScopedServer(Server server, Session actor)
 	{
 		Actor = actor;
@@ -43,7 +49,7 @@ public readonly struct ScopedServer
 
 	public ServerActionResult MayChangeMenu()
 	{
-		return Lacks(UserPrivileges.Owner) ? ServerActionResult.Denied : ServerActionResult.Ok;
+		return !ManagesPeople ? ServerActionResult.Denied : ServerActionResult.Ok;
 	}
 
 	public ServerActionResult MayAnnounce()

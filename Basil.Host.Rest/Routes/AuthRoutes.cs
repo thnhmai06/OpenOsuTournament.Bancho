@@ -21,7 +21,7 @@ internal static class AuthRoutes
 			.WithDescription("""
 			                 Signs in with `username` and `password` and returns a Bearer token, which is shown only in this response. To learn the id of the signed-in user later, call `GET /v1/auth/session`.
 
-			                 The account may hold one API session at a time. While another API session of the account is in use, signing in is answered with 409; once that session has been silent for 30 seconds, signing in ends it and returns a new token.
+			                 Every sign-in creates a new session; it never replaces another API session of the account, and it expires after 8 hours without a request.
 
 			                 A wrong username or password, or an account that cannot sign in, is answered with 401. Repeated wrong passwords for the same address and account, or from one address, are answered with 429.
 			                 """);

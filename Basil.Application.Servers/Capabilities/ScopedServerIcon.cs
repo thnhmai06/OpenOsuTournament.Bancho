@@ -14,7 +14,7 @@ public readonly struct ScopedServerIcon
 
 	private ServerActionResult? Denied()
 	{
-		return _scoped.Lacks(UserPrivileges.Owner)
+		return !_scoped.ManagesPeople
 			? ServerActionResult.Denied
 			: null;
 	}

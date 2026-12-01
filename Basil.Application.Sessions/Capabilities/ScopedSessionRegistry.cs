@@ -1,3 +1,4 @@
+using System.Text;
 using Basil.Application.Sessions.Registry;
 using Basil.Application.Shared.Privileges;
 using Basil.Application.Sessions.Objects;
@@ -34,14 +35,18 @@ public readonly struct ScopedSessionRegistry
 	}
 
 	public async Task<(UserRecord? User, UserActionResult Result)> CreateAccountAsync(UserData data,
-		Md5Hash passwordHash, UserPrivileges? privileges)
+		string password, UserPrivileges? privileges)
 	{
-		var granted = privileges ??
-		              (await _context.Settings.GetAsync()).Accounts.DefaultPrivileges;
+		var granted = privileges ?? UserPrivilegesExtensions.Default;
 		if (Lacks(UserPrivileges.Owner | granted))
 			return (null, UserActionResult.Denied);
+		if (!granted.Allows(UserPrivileges.Player))
+			return (null, UserActionResult.PlayerRequired);
+		if (!PasswordRules.IsValid(password))
+			return (null, UserActionResult.PasswordTooShort);
 
-		var (user, outcome) = await _registration.CreateAsync(data, passwordHash, granted);
+		var (user, outcome) = await _registration.CreateAsync(data,
+			new Md5Hash(Encoding.UTF8.GetBytes(password)), granted);
 		return (user, outcome);
 	}
 }

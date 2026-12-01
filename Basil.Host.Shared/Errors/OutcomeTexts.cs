@@ -20,7 +20,7 @@ public static class OutcomeTexts
 	private const string PlayerOnly = "Only a user with the Player privilege can create or join rooms.";
 
 	private const string ServerRoles =
-		"This needs a staff privilege: Moderator for announcements and channels, Owner for the menu and help entries, Developer for settings, Tournament for beatmapsets.";
+		"This needs a staff privilege: Moderator for announcements, channels, the menu, help entries and the people settings, Developer for the technical settings, Tournament for beatmapsets.";
 
 	private static readonly Dictionary<string, string> Texts = new()
 	{
@@ -48,13 +48,15 @@ public static class OutcomeTexts
 		["isPlayer"] = "That user is a player in the room.",
 		["tagNotAvailable"] = "The room cannot use tag mode.",
 		["playerReady"] = "A player is ready.",
-		["notOutranking"] = "That account has a privilege rank equal to or above yours.",
+		["notOutranking"] = "That account is not under your authority.",
 		["systemAccount"] = "That is a system account and cannot be changed.",
 		["self"] = "This cannot be done to your own account.",
 		["deleted"] = "That account was deleted.",
 		["wrongPassword"] = "The password is wrong.",
 		["nameTaken"] = "That name is already in use.",
-		["locked"] = "That area is locked; only the Owner can change it.",
+		["locked"] = "That area is locked; only a Moderator or the Owner can change it.",
+		["playerRequired"] = "Every account holds the Player privilege; it cannot be left out.",
+		["passwordTooShort"] = $"The password must be {PasswordRules.MinLength} to {PasswordRules.MaxLength} characters long.",
 		["notSelf"] = "Only the account itself can do this.",
 		["notMember"] = "The user is not a member of the channel.",
 		["closed"] = "The channel or session is closed.",

@@ -8,9 +8,9 @@ public interface IActor
 
 	UserPrivileges EffectivePrivileges(DateTimeOffset now);
 
-	/// <summary>Whether privileges <paramref name="granted"/> may act on an account that holds <paramref name="target"/>: a strict superset.</summary>
+	/// <summary>Whether an account that holds <paramref name="target"/> is under an actor that holds <paramref name="granted"/>.</summary>
 	bool Outranks(UserPrivileges granted, UserPrivileges target)
 	{
-		return granted.Allows(target) && granted != target;
+		return UserAuthority.Covers(granted, target);
 	}
 }

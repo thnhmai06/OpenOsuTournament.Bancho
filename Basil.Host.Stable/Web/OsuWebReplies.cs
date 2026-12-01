@@ -1,3 +1,5 @@
+using Basil.Domain.Users;
+
 namespace Basil.Host.Stable.Web;
 
 internal static class OsuWebReplies
@@ -13,6 +15,9 @@ internal static class OsuWebReplies
 	public const string OverallChartName = "Overall Ranking";
 
 	public const string TooManyRegistrations = "Too many registrations.";
+
+	public static readonly string PasswordLength =
+		$"Must be {PasswordRules.MinLength}-{PasswordRules.MaxLength} characters in length.";
 
 	public const string NotRanked = "not ranked";
 

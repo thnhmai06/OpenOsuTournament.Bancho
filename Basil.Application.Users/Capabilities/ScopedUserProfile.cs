@@ -57,9 +57,9 @@ public readonly struct ScopedUserProfile(ScopedUser scoped)
 	// BasilBot's metadata changes like any user's; only its privileges, password and sessions are fixed.
 	internal async Task<(User? User, UserActionResult Refusal)> GuardAsync()
 	{
-		if (await scoped.IsLockedAsync(Locks.Profiles, UserPrivileges.Owner))
+		if (await scoped.IsProfilesLockedAsync())
 			return (null, UserActionResult.Locked);
-		if (!scoped.IsSelf && scoped.Deny(UserPrivileges.Owner) is { } denied) return (null, denied);
+		if (!scoped.IsSelf && !scoped.ManagesPeople) return (null, UserActionResult.Denied);
 		if (await scoped.ResolveAsync() is not { } user) return (null, UserActionResult.NotFound);
 
 		return scoped.IsSelf || scoped.Outranks(user) ? (user, default) : (null, UserActionResult.NotOutranking);

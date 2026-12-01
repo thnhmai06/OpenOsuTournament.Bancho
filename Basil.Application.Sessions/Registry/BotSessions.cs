@@ -13,6 +13,8 @@ public sealed class BotSessions
 {
 	private const string BotName = "BasilBot";
 
+	private const UserPrivileges BotPrivileges = UserPrivileges.Player | UserPrivileges.Moderator;
+
 	private static readonly ClientBuild ServerClient =
 		new(new OsuVersion(default, null, OsuVersionStream.Stable), default);
 
@@ -31,7 +33,7 @@ public sealed class BotSessions
 	public async Task<UserRecord> EnsureBotAsync(CancellationToken ct = default)
 	{
 		var stored = await _context.Users.GetAsync(BasilBot.Id, ct);
-		var isBot = stored is { Value: { DeletedAt: null, Privileges: UserPrivileges.Moderator, SilencedEnd: null } };
+		var isBot = stored is { Value: { DeletedAt: null, Privileges: BotPrivileges, SilencedEnd: null } };
 
 		if (!isBot && stored is not null) _registry.CloseAll(stored, SessionEndReason.Revoked);
 
@@ -39,8 +41,8 @@ public sealed class BotSessions
 			? stored!
 			: await _context.Users.ReplaceAsync(BasilBot.Id, stored is { Value.DeletedAt: null }
 				? new UserData
-					{ Name = stored.Value.Name, Country = stored.Value.Country, Privileges = UserPrivileges.Moderator }
-				: new UserData { Name = BotName, Country = Country.Vn, Privileges = UserPrivileges.Moderator });
+					{ Name = stored.Value.Name, Country = stored.Value.Country, Privileges = BotPrivileges }
+				: new UserData { Name = BotName, Country = Country.Vn, Privileges = BotPrivileges });
 
 		await _context.Credentials.DeleteAsync(bot);
 		return bot;

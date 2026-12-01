@@ -76,12 +76,12 @@ public sealed class User
 		await StoreChangeAsync(data =>
 		{
 			data.DeletedAt = now;
-			data.Privileges = UserPrivileges.None;
+			data.Privileges = UserPrivileges.Player;
 		});
 		Apply(data =>
 		{
 			data.DeletedAt = now;
-			data.Privileges = UserPrivileges.None;
+			data.Privileges = UserPrivileges.Player;
 		});
 		Context.Events.Publish(new UserDeleted(Record));
 		return UserActionResult.Ok;

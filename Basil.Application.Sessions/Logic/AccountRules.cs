@@ -26,6 +26,9 @@ internal sealed class AccountRules(
 
 		_ = new UserData { Name = attempt.Username };
 
+		if (!PasswordRules.IsValid(attempt.Password))
+			return RegistrationFailure.PasswordTooShort;
+
 		return await users.GetByNameAsync(attempt.Username, ct) is not null
 			? RegistrationFailure.NameTaken
 			: null;
@@ -35,7 +38,7 @@ internal sealed class AccountRules(
 	public async Task<(UserRecord? User, RegistrationFailure? Failure)> CreateAsync(UserData data, Md5Hash passwordHash,
 		UserPrivileges? privileges)
 	{
-		data.Privileges = privileges ?? (await settings.GetAsync()).Accounts.DefaultPrivileges;
+		data.Privileges = privileges ?? UserPrivilegesExtensions.Default;
 		UserRecord user;
 		try
 		{

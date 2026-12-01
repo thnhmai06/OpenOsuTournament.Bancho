@@ -8,6 +8,6 @@ namespace Basil.Application.Sessions.Messages;
 public sealed record ChangeUserPassword(
 	Session Actor,
 	int TargetId,
-	Md5Hash NewPasswordHash,
+	string NewPassword,
 	Md5Hash? CurrentPasswordHash,
 	bool IncludeCurrent) : IRequest<UserActionResult>;

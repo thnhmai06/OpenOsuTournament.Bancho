@@ -1,7 +1,5 @@
 using Basil.Application.Users;
-using System.Text;
 using Basil.Application.Shared.Paging;
-using Basil.Shared.Structures.Cryptography;
 
 namespace Basil.Host.Cli.Commands;
 
@@ -53,10 +51,5 @@ internal static class CommandHelpers
 		{
 			throw CommandException.Invalid($"The file {path} cannot be read.");
 		}
-	}
-
-	public static Md5Hash Md5Of(string password)
-	{
-		return new Md5Hash(Encoding.UTF8.GetBytes(password));
 	}
 }

@@ -14,8 +14,6 @@ public static class SettingsDescriptions
 			"Restricts beatmapset upload and deletion to beatmapset managers. On or off. Default: on.",
 		["locks.profiles"] =
 			"Restricts profile and password changes to account managers. On or off. Default: off.",
-		["accounts.defaultPrivileges"] =
-			"Privileges a new account holds when none are asked for. Comma-separated names from player, moderator, supporter, owner, developer, tournament. Default: player, supporter.",
 		["sessions.retentionPeriod"] =
 			"How long ended sessions are kept before they are deleted. Duration as [d.]hh:mm:ss. Default: 90.00:00:00 (90 days).",
 		["rateLimits.login.maxAttempts"] =

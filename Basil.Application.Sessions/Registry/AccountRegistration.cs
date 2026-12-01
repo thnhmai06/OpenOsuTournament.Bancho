@@ -1,3 +1,4 @@
+using System.Text;
 using Basil.Application.Sessions.Persistence;
 using Basil.Application.Sessions.Logic;
 using Basil.Domain.Users;
@@ -28,7 +29,8 @@ public sealed class AccountRegistration
 		var failure = await CheckAsync(attempt, ct);
 		if (failure is not null) return (null, failure);
 
-		return await _accounts.CreateAsync(new UserData { Name = attempt.Username }, attempt.PasswordHash, null);
+		return await _accounts.CreateAsync(new UserData { Name = attempt.Username },
+			new Md5Hash(Encoding.UTF8.GetBytes(attempt.Password)), null);
 	}
 
 	internal async Task<(UserRecord? User, UserActionResult Outcome)> CreateAsync(UserData data, Md5Hash passwordHash,

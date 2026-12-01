@@ -7,22 +7,22 @@ public enum UserPrivileges : byte
 	/// <summary>No privilege.</summary>
 	None = 0,
 
-	/// <summary>Lets the holder play, chat, create and join rooms, spectate, and submit scores and uploads.</summary>
+	/// <summary>Every account holds it and it can never be removed: plays, chats, spectates, joins and creates rooms, submits scores and uploads. Manages nothing.</summary>
 	Player = 1 << 0,
 
-	/// <summary>Lets the holder silence accounts, add notes, read sessions and login history, message anyone, send announcements and manage chat channels.</summary>
+	/// <summary>People management: acts on accounts under it, silences, manages content (beatmaps, channels, announcements, menu, FAQ, screenshots) and the people sections of the settings.</summary>
 	Moderator = 1 << 1,
 
-	/// <summary>Lets the holder download beatmapsets from the game client.</summary>
+	/// <summary>The osu! supporter perks, such as osu!direct browsing; the holder is still an ordinary player.</summary>
 	Supporter = 1 << 2,
 
-	/// <summary>Lets the holder manage accounts, set privileges and manage server content.</summary>
+	/// <summary>The owner: everything the console does; manages Moderators, Developers and Tournament staff.</summary>
 	Owner = 1 << 3,
 
-	/// <summary>Lets the holder change the server settings, read diagnostics, reload beatmaps and calculate the pp of stored scores.</summary>
+	/// <summary>System management: diagnostics, recalculation and the technical sections of the settings. No power over people.</summary>
 	Developer = 1 << 4,
 
-	/// <summary>Lets the holder manage and watch any room and create rooms past the creation limit.</summary>
+	/// <summary>Tournament management: manages tournament rooms and the people in them, uses the tourney client and sees hidden beatmapsets. No power over accounts.</summary>
 	Tournament = 1 << 5
 }
 
@@ -44,13 +44,6 @@ public static class UserPrivilegesExtensions
 		public bool Allows(UserPrivileges required)
 		{
 			return (held & required) == required;
-		}
-
-		/// <summary>Gets the held privileges with the ones that always come with them added: <see cref="UserPrivileges.Tournament" /> brings <see cref="UserPrivileges.Supporter" />.</summary>
-		/// <returns>The completed privileges.</returns>
-		public UserPrivileges Completed()
-		{
-			return held.Allows(UserPrivileges.Tournament) ? held | UserPrivileges.Supporter : held;
 		}
 	}
 }

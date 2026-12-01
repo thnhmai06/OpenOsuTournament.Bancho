@@ -11,7 +11,6 @@ public static class SettingsLabels
 		["locks.rooms"] = "Lock room creation",
 		["locks.beatmapsets"] = "Lock beatmapset uploads",
 		["locks.profiles"] = "Lock profile changes",
-		["accounts.defaultPrivileges"] = "Default privileges of new accounts",
 		["sessions.retentionPeriod"] = "Ended session retention",
 		["rateLimits.login.maxAttempts"] = "Login: failed attempts allowed",
 		["rateLimits.login.window"] = "Login: attempt window",

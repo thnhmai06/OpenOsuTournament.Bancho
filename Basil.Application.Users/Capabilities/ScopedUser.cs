@@ -86,11 +86,31 @@ public readonly struct ScopedUser
 		return (IsSelf && selfAllowed) || Outranks(target) ? null : UserActionResult.NotOutranking;
 	}
 
-	public async Task<bool> IsLockedAsync(Locks area, UserPrivileges manager,
-		CancellationToken ct = default)
+	/// <summary>Whether the actor holds Moderator or Owner, the people side of the server that may act on accounts under it.</summary>
+	public bool ManagesPeople => !Lacks(UserPrivileges.Moderator) || !Lacks(UserPrivileges.Owner);
+
+	/// <summary>Whether the profiles are locked against the actor: the lock holds everyone but Moderator and above.</summary>
+	public async Task<bool> IsProfilesLockedAsync(CancellationToken ct = default)
 	{
-		return (await _registry.Context.Settings.GetAsync(ct)).Locks.HasFlag(area) &&
-		       Lacks(manager);
+		return (await _registry.Context.Settings.GetAsync(ct)).Locks.HasFlag(Locks.Profiles) && !ManagesPeople;
+	}
+
+	/// <summary>Checks a change of the target's privileges before it is made: the actor may manage people, the target is under the actor, the change needs only the privileges its bits ask for and the result keeps <see cref="UserPrivileges.Player" />.</summary>
+	/// <param name="privileges">The privileges the target would hold.</param>
+	/// <returns>The target when the change is allowed; otherwise the reason it is not.</returns>
+	internal async Task<(User? Target, UserActionResult Refusal)> GuardPrivilegesAsync(UserPrivileges privileges)
+	{
+		if (!ManagesPeople) return (null, UserActionResult.Denied);
+		if (await ResolveAsync() is not { } target) return (null, UserActionResult.NotFound);
+		if (Guard(target, true) is { } refused) return (null, refused);
+
+		// Supporter is the only privilege a Moderator may grant or remove; every other bit is the Owner's.
+		var changed = target.Record.Value.Privileges ^ privileges;
+		if (changed != UserPrivileges.Supporter && changed != UserPrivileges.None && Lacks(UserPrivileges.Owner))
+			return (null, UserActionResult.Denied);
+		if (!privileges.Allows(UserPrivileges.Player)) return (null, UserActionResult.PlayerRequired);
+
+		return (target, default);
 	}
 
 	/// <summary>Applies a change to the account: every refusal known beforehand is answered before anything changes, then the name, country, away message, private-message setting and privileges are set in that order.</summary>
@@ -109,13 +129,11 @@ public readonly struct ScopedUser
 		if ((change.Away is not null || change.PmPrivate is not null) && this is { IsSelf: false, IsOperator: false })
 			return UserActionResult.NotSelf;
 
-		var privileges = change.Privileges?.Completed();
-		if (privileges is not null)
+		var privileges = change.Privileges;
+		if (privileges is { } asked)
 		{
-			if (Deny(UserPrivileges.Owner) is { } denied) return denied;
-			if (await ResolveAsync() is not { } target) return UserActionResult.NotFound;
-			if (Guard(target, true) is { } refused) return refused;
-			if (Deny(target.Record.Value.Privileges ^ privileges.Value) is { } cannotGrant) return cannotGrant;
+			var (target, refusal) = await GuardPrivilegesAsync(asked);
+			if (target is null) return refusal;
 
 			user ??= target;
 		}

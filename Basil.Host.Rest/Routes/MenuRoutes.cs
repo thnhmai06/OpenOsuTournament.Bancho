@@ -28,7 +28,7 @@ internal static class MenuRoutes
 		faqs.MapPut("/{entry}", SaveFaqAsync).RequireToken().Takes<FaqRequest>().WithSummary("Replace a FAQ entry.")
 			.WithDescription("Creates the entry when no entry has the name.");
 		faqs.MapDelete("/{entry}", DeleteFaqAsync).RequireToken().WithSummary("Delete a FAQ entry.")
-			.WithDescription("Needs the Owner privilege; a caller without it is refused with 403 whether or not the entry exists. A missing entry is answered with 404.");
+			.WithDescription("Needs the Moderator or Owner privilege; a caller without it is refused with 403 whether or not the entry exists. A missing entry is answered with 404.");
 
 		var menu = v1.MapGroup("/menu").WithTags("Menu");
 		menu.MapGet("/banners", ListBannersAsync).Admitted(WorkClass.Listing)
@@ -75,7 +75,7 @@ internal static class MenuRoutes
 		menu.MapDelete("/icon", async (HttpContext context, ISender sender) =>
 				(await sender.Send(new ClearMenuIcon(context.Session()), context.RequestAborted)).Answer())
 			.RequireToken().WithSummary("Delete the main-menu icon.")
-			.WithDescription("Needs the Owner privilege; the icon loses its picture and its link.");
+			.WithDescription("Needs the Moderator or Owner privilege; the icon loses its picture and its link.");
 	}
 
 	private static async Task<IResult> GetFaqAsync(string entry, ISender sender, CancellationToken ct)

@@ -11,7 +11,7 @@ internal sealed class CreateAccountHandler(SessionRegistry registry)
 	public async ValueTask<(UserRecord? User, UserActionResult Result)> Handle(CreateAccount request,
 		CancellationToken ct)
 	{
-		return await registry.ScopeTo(request.Actor).CreateAccountAsync(request.Data, request.PasswordHash,
+		return await registry.ScopeTo(request.Actor).CreateAccountAsync(request.Data, request.Password,
 			request.Privileges);
 	}
 }

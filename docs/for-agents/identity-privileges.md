@@ -5,11 +5,13 @@ touching users, connections, privileges, silences or the bot.
 
 * **Privileges are the only authority.** What an account may do is its `UserPrivileges` (Domain, on `UserData`): the
   flags Player, Moderator, Supporter, Owner, Developer and Tournament, whose values are the privilege bits the osu!
-  client knows and are sent to it as they are. They are stored on the account and granted by an owner. There are no
+  client knows and are sent to it as they are. They are stored on the account. There are no
   finer privileges beneath them and nothing is derived: a check asks for the privilege that owns the action. A new
-  account holds `Player | Supporter`; granting `Tournament` also grants `Supporter`. Nothing implies another privilege,
-  so an owner who must act on everyone is granted every privilege. Which privilege owns which action is the table in
-  [`privileges.md`](../for-developers/privileges.md).
+  account holds `Player | Supporter` (fixed, not a setting). `Player` is never removed: Domain refuses a set of
+  privileges without it. Nothing implies another privilege (granting `Tournament` does not add `Supporter`), so an
+  owner who must act on everyone is granted every privilege. Moderator, Developer and Tournament are three separate
+  branches under Owner. Which privilege owns which action is [`privileges.md`](../for-developers/privileges.md); the
+  specification is [`user-stories.md`](../user-stories.md).
 * **Room privileges are a separate concept.** `RoomPrivileges` (Domain) is the set of roles a user holds in one room (creator, referee, host, seated player). It is derived per room, never stored, and no account privilege is derived from it. A room scope only starts from the account's effective `UserPrivileges` (`Tournament` holds the creator role in every room, a missing `Player` holds no role). See [`multiplayer.md`](../for-developers/multiplayer.md).
 * **Privilege checks require every bit** (`UserPrivileges.Allows`); an empty requirement is satisfied. A refusal is the
   outcome `Denied` and does not name the privileges.
@@ -20,21 +22,25 @@ touching users, connections, privileges, silences or the bot.
 * **A block yields to a higher privilege.** A limit a user sets on others (a block, friends-only messages) does not bind
   someone who holds the matching privilege (`Moderator` for messages, `Tournament` for invitations and spectating). Every "prevent unless a higher privilege" rule follows this pattern.
 * **Chat administration is a privilege, not an IRC mode.** Creating, configuring and deleting a general channel
-  (through the API or `!channel`) needs `Moderator`; sending an announcement needs `Moderator`.
+  (through the API or `!channel`) needs `Moderator`; sending an announcement needs `Moderator`. The menu, banners, seasonal
+  backgrounds, icon and FAQ need `Moderator` or `Owner`; the settings are split into people sections (`Moderator`) and
+  technical sections (`Developer`), `Owner` holds both.
   Nobody manages a channel with `TOPIC`/`MODE`, and an IRC operator prefix grants nothing.
 * **Moderation history is a log.** Silencing, lifting a silence, adding a note and viewing a user's sessions append a `ModerationLog` entry (action, `actor`, target, reason, timestamp). The log is for
   people; it never affects a privilege.
-* **Hierarchy.** A staff action aimed at another user (silence, unsilence, set privileges, set password, revoke
-  sessions) requires the actor's **granted** privileges to be a strict superset of the target's. Equals cannot act on
-  each other; acting on oneself is exempt, except that nobody silences or unsilences themselves. Granting
-  gives only privileges the actor holds.
+* **Hierarchy ("under").** An action aimed at another user (silence, unsilence, set privileges, set password,
+  revoke sessions) requires the target to be **under** the actor, a Domain rule (`UserAuthority.Covers`): an Owner
+  covers every account that is not an Owner; a Moderator covers an account that holds none of Moderator, Developer,
+  Tournament and Owner; every other holder covers nobody. Acting on oneself is exempt, except that nobody silences or
+  unsilences themselves. A Moderator grants or removes only `Supporter`; every other bit is the Owner's, who may grant
+  every privilege except that `Player` is never removed. Account creation keeps "only privileges the actor holds".
 * **Changing an account closes its sessions.** Deleting a user publishes `UserDeleted`; changing a user's privileges
   publishes `UserPrivilegesChanged`. The Sessions module reacts by closing all of that user's sessions, or only those the
   new privileges no longer allow. The effective privileges change at once, because a session reads the live `User`; the
   connection closes one event-queue step later.
 * **BasilBot is the server's voice.** The server has one fixed user, id 1. At startup it makes sure id 1 is the bot: it
   takes over an existing id (restoring a deleted account under the default name, keeping a live one's name and country,
-  setting its privileges to `Moderator`, removing its password and silence and closing its sessions) or creates it
+  setting its privileges to `Player | Moderator`, removing its password and silence and closing its sessions) or creates it
   with the Vietnam flag. This is the one
   account the server creates and the one id it chooses. The bot is a friend of everybody. Nobody can sign in as it or
   act for it (no login, no presentable token, no delegation); its record is fixed (not deleted, silenced, given
@@ -70,7 +76,7 @@ touching users, connections, privileges, silences or the bot.
 * **Locks freeze an area for everyone but its manager.** `ServerSettings.Locks` is one flags enum: `Accounts`
   (registration; `Owner`), `Rooms` (creation; `Tournament`), `Beatmapsets` (upload and delete on every entry
   point; `Tournament`, while the file watcher keeps running) and `Profiles` (a user changing their own username,
-  country, avatar or password; `Owner` may change another account's). A lock covers create, change and delete. It
+  country, avatar or password; a Moderator or Owner is not held by the lock and may change an account under them). A lock covers create, change and delete. It
   is checked in Application, never in a transport, and refuses with a `Locked` outcome.
 * **Sessions and tokens.** One concept covers a sign-in, its token and its connection: the `Session`, one row in
   `sessions` with the auth data and the connection data together. There is no separate connection table, no connection
@@ -84,8 +90,8 @@ touching users, connections, privileges, silences or the bot.
 
   Every heartbeat moves the last one on: every osu! request or ping (as bancho.py does), every IRC command including
   `PING` and `PONG`, every API request and every open SSE stream. The status comes from how long the session has been
-  silent, with thresholds fixed in Domain (`SessionRules`, not settings): under 30 s it is `Active`; from 30 s it is
-  `Replaceable`; from its `ExpiresAfter` (60 s for Stable and StableTourney, 300 s for Irc, 8 h for Api) it is `Expired`; once
+  silent, with thresholds fixed in Domain (`SessionRules`, not settings): under 10 s it is `Active`; from 10 s it is
+  `Replaceable`; from its `ExpiresAfter` (300 s for every type but Api, 8 h for Api) it is `Expired`; once
   closed it is `Ended`. Expiry is lazy: no timer closes a session. It is decided when something looks at it: a
   heartbeat on an `Expired` session ends it `TimedOut` instead of reviving it, a lookup of an online user or a token
   closes it on the spot, and a new login applies the rule below. A background pass only flushes activity to the store
@@ -101,7 +107,8 @@ touching users, connections, privileges, silences or the bot.
   default). `Sessions.MaxPerUser` and `Sessions.ApiToken.Lifetime` no longer exist.
 * **One active session per user and type.** Why: a second sign-in of the same kind is either a mistake (a client still
   running) or a takeover, and the silence of the old one tells which. The Sessions module enforces it in
-  `SessionRegistry.Open`, under the account gate, for every type except StableTourney (no check, no count). It applies
+  `SessionRegistry.Open`, under the account gate, for every type except StableTourney and Api (no check, no count; every
+  API sign-in is a new session that replaces nothing). It applies
   to the user's session in memory or, after a restart, only in the store. The decision when a new login finds an old
   session of the same type:
 
@@ -114,7 +121,7 @@ touching users, connections, privileges, silences or the bot.
   ```
 
   A refusal is `LoginFailure.AlreadyOnline`: the osu! client gets bancho.py's "User already logged in." notice, IRC a
-  `464` plus `ERROR`, the API a `409`. BasilBot's sessions are fixed at one Stable and one Irc. Refusals are counted in
+  `464` plus `ERROR`. BasilBot's sessions are fixed at one Stable and one Irc. Refusals are counted in
   diagnostics (`basil.connections.rejected`, tags `type` and `reason=already_online`). Open live streams (SSE) have a
   per-user ceiling (`rateLimits.connections.streamsPerUser`) and answer `429`. This is a business rule of Sessions, not an admission
   policy of the gateway. An API session is no chat presence: it joins no channel, and an account that holds only API sessions is neither in `NAMES` nor in the osu! presence. In a channel, a new session of an exclusive type takes the place of the user's closed one of

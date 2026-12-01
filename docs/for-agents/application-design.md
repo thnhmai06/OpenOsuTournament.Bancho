@@ -46,8 +46,8 @@ Rules for Domain and Application objects, capabilities, events and naming. Moved
     `InvalidCountryException`, `InvalidModsException`, `InvalidRoomSettingsException`, `InvalidMessageException`,
     `EmptyMessageException`, `InvalidImageException`, `UploadTooLargeException`, `ImageDimensionsTooLargeException`,
     `InvalidSilenceException`).
-* **Granting uses the actor's privileges, ranking uses the granted ones.** An actor can grant only privileges they hold;
-  the strict-superset hierarchy test compares the privileges the two accounts were granted.
+* **Account creation uses the actor's privileges, authority is the "under" rule.** An actor creates an account with
+  only privileges they hold; whether a target is under the actor is `UserAuthority.Covers`, a Domain rule.
 * **`ConfigureAwait` is not used** anywhere in the project's source (a server has no synchronization context). Review rejects
   `ConfigureAwait(` in any project. This overrides the `code-principles` skill until the skill
   is changed.

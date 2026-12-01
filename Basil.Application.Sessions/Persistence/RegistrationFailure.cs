@@ -4,5 +4,7 @@ public enum RegistrationFailure : byte
 {
 	NameTaken,
 
-	Locked
+	Locked,
+
+	PasswordTooShort
 }

@@ -1,9 +1,8 @@
 using Basil.Application.Sessions.Objects;
 using Basil.Domain.Users;
-using Basil.Shared.Structures.Cryptography;
 using Mediator;
 
 namespace Basil.Application.Sessions.Messages;
 
-public sealed record CreateAccount(Session Actor, UserData Data, Md5Hash PasswordHash, UserPrivileges? Privileges)
+public sealed record CreateAccount(Session Actor, UserData Data, string Password, UserPrivileges? Privileges)
 	: IRequest<(UserRecord? User, UserActionResult Result)>;

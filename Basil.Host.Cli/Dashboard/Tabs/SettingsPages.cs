@@ -9,7 +9,7 @@ internal static class SettingsPages
 	public static IReadOnlyList<(string Name, string[] Categories)> All { get; } =
 	[
 		("Server", ["general", "cors", "uploads"]),
-		("Accounts", ["accounts", "locks", "sessions", "rateLimits"]),
+		("Accounts", ["locks", "sessions", "rateLimits"]),
 		("Gameplay", ["beatmaps", "multiplayer", "bot"]),
 		(Dashboard, ["dashboard"]),
 		(Configuration, [])

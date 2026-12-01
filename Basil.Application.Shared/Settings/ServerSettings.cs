@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Basil.Domain.Content;
-using Basil.Domain.Users;
 using Basil.Shared.Utilities;
 
 namespace Basil.Application.Shared.Settings;
@@ -14,8 +13,6 @@ public sealed record ServerSettings
 		get;
 		init => field = value.ThrowIfInvalid();
 	} = Locks.Beatmapsets;
-
-	public AccountSettings Accounts { get; init; } = new();
 
 	public SessionSettings Sessions { get; init; } = new();
 
@@ -72,15 +69,6 @@ public sealed record ServerSettings
 			get;
 			init => field = value?.ThrowIfHasNul();
 		}
-	}
-
-	public sealed record AccountSettings
-	{
-		public UserPrivileges DefaultPrivileges
-		{
-			get;
-			init => field = value.ThrowIfInvalid();
-		} = UserPrivilegesExtensions.Default;
 	}
 
 	public sealed record SessionSettings

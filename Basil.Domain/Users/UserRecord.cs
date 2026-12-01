@@ -96,11 +96,16 @@ public sealed partial class UserData
 	} = Country.Xx;
 
 	/// <summary>The privileges the account holds; a new account holds <see cref="UserPrivilegesExtensions.Default" />.</summary>
-	/// <exception cref="ArgumentOutOfRangeException">The value holds a bit that is not a defined privilege.</exception>
+	/// <exception cref="ArgumentOutOfRangeException">The value holds a bit that is not a defined privilege, or lacks <see cref="UserPrivileges.Player" />.</exception>
 	public UserPrivileges Privileges
 	{
 		get;
-		set => field = value.ThrowIfInvalid();
+		set
+		{
+			if (!value.Allows(UserPrivileges.Player))
+				throw new ArgumentOutOfRangeException(nameof(value), value, "Every account holds Player.");
+			field = value.ThrowIfInvalid();
+		}
 	} = UserPrivilegesExtensions.Default;
 
 	/// <summary>The moment the account's silence ends, or <see langword="null" /> when it was never silenced.</summary>

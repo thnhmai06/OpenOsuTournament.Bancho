@@ -11,6 +11,6 @@ internal sealed class ChangeUserPasswordHandler(SessionRegistry registry)
 	public async ValueTask<UserActionResult> Handle(ChangeUserPassword request, CancellationToken ct)
 	{
 		return await registry.ScopeCredentials(request.Actor, request.TargetId)
-			.ChangePasswordAsync(request.NewPasswordHash, request.CurrentPasswordHash, request.IncludeCurrent);
+			.ChangePasswordAsync(request.NewPassword, request.CurrentPasswordHash, request.IncludeCurrent);
 	}
 }

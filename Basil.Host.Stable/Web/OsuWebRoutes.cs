@@ -480,26 +480,30 @@ internal static class OsuWebRoutes
 		try
 		{
 			failure = await sender.Send(
-				new CheckRegistration(new RegisterAttempt(name, new Md5Hash(Encoding.UTF8.GetBytes(password)))), ct);
+				new CheckRegistration(new RegisterAttempt(name, password)), ct);
 		}
 		catch (InvalidUserNameException)
 		{
 			return Results.Json(new { form_error = new { user = new { username = new[] { "InvalidName" } } } },
 				statusCode: 400);
 		}
-		if (failure is not null)
-			return Results.Json(new { form_error = new { user = new { username = new[] { failure.ToString() } } } },
-				statusCode: 400);
+		if (failure is { } refusal) return RegistrationRefusal(refusal);
 		if (checkOnly) return Text("ok");
 		if (!admission.Admit(RateRule.Registration).Allowed)
 			return Results.Json(
 				new { form_error = new { user = new { username = new[] { OsuWebReplies.TooManyRegistrations } } } },
 				statusCode: 429);
 		var (_, error) = await sender.Send(
-			new RegisterAccount(new RegisterAttempt(name, new Md5Hash(Encoding.UTF8.GetBytes(password)))), ct);
-		return error is null
-			? Text("ok")
-			: Results.Json(new { form_error = new { user = new { username = new[] { error.ToString() } } } },
+			new RegisterAccount(new RegisterAttempt(name, password)), ct);
+		return error is { } refused ? RegistrationRefusal(refused) : Text("ok");
+	}
+
+	private static IResult RegistrationRefusal(RegistrationFailure failure)
+	{
+		return failure == RegistrationFailure.PasswordTooShort
+			? Results.Json(new { form_error = new { user = new { password = new[] { OsuWebReplies.PasswordLength } } } },
+				statusCode: 400)
+			: Results.Json(new { form_error = new { user = new { username = new[] { failure.ToString() } } } },
 				statusCode: 400);
 	}
 

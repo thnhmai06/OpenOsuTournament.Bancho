@@ -35,13 +35,13 @@ internal static class UserRoutes
 		token.MapGet("/", SearchAsync).Admitted(WorkClass.Listing).ReturnsList<UserView>().WithSummary("Search accounts.")
 			.WithDescription("`query` uses the user search syntax.");
 		token.MapPost("/", CreateAsync).Takes<CreateUserRequest>().Returns<UserView>(201).WithSummary("Create an account.")
-			.WithDescription("Needs the Owner privilege, and the new account can only be given privileges the caller holds. Accounts do not sign themselves up through this API.");
+			.WithDescription("Needs the Owner privilege, and the new account can only be given privileges the caller holds, always including Player. The password has 8 to 128 characters. Accounts do not sign themselves up through this API.");
 		token.MapPatch("/{id:int}", PatchAsync).Takes<PatchUserRequest>().Returns<UserView>().WithSummary("Update an account.")
 			.WithDescription(
 				"Only the fields sent change. `away` and `pmPrivate` can be changed by the account itself only, and an empty `away` clears the away message.");
 		token.MapPut("/{id:int}/password", PasswordAsync).Takes<PasswordRequest>().WithSummary("Update the password of an account.")
 			.WithDescription("""
-			                 For one's own account the current password is required and every other session is closed; with `includeCurrent` the calling session is closed too. Staff change another account's password without the current one, and every session of that account is closed.
+			                 For one's own account the current password is required and every other session is closed; with `includeCurrent` the calling session is closed too. A Moderator or Owner changes the password of an account under them without the current one, and every session of that account is closed. The new password has 8 to 128 characters.
 
 			                 Signing an osu! client out only disconnects it, and it can sign in again with its password; changing the password is what keeps the client out. While the profiles area is locked, only staff can change a password.
 			                 """);
@@ -56,7 +56,7 @@ internal static class UserRoutes
 			                 While the profiles area is locked only staff can change an avatar.
 			                 """);
 		token.MapDelete("/{id:int}/avatar", DeleteAvatarAsync).WithSummary("Delete the avatar of an account.")
-			.WithDescription("The account falls back to the default picture. Only the account itself, or the Owner privilege for an account of lower rank, can do this; while the profiles area is locked only the Owner can.");
+			.WithDescription("The account falls back to the default picture. Only the account itself, or a caller with the Moderator or Owner privilege for an account under them, can do this; while the profiles area is locked only a caller with the Moderator or Owner privilege can.");
 
 		token.MapGet("/{id:int}/sessions", ListSessionsAsync).Admitted(WorkClass.Listing)
 			.ReturnsList<SessionView>().WithSummary("List sessions of an account.")
@@ -140,7 +140,7 @@ internal static class UserRoutes
 		if (Targets.ParseCountry(request.Country) is { } country) data.Country = country;
 
 		var (record, result) = await context.Sender().Send(new CreateAccount(context.Session(), data,
-			new Md5Hash(Encoding.UTF8.GetBytes(request.Password)), request.Privileges), context.RequestAborted);
+			request.Password, request.Privileges), context.RequestAborted);
 		return result == UserActionResult.Ok
 			? Api.Created((await UserView.OfAsync(sender, [record!], context.RequestAborted))[0])
 			: result.Refusal();
@@ -184,7 +184,7 @@ internal static class UserRoutes
 
 		var current = request.Current is null ? (Md5Hash?)null : new Md5Hash(Encoding.UTF8.GetBytes(request.Current));
 		return (await context.Sender().Send(new ChangeUserPassword(context.Session(), target,
-				new Md5Hash(Encoding.UTF8.GetBytes(request.New)), current, request.IncludeCurrent ?? false),
+				request.New, current, request.IncludeCurrent ?? false),
 			context.RequestAborted)).Answer();
 	}
 

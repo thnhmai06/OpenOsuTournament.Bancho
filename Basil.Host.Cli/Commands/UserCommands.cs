@@ -149,7 +149,8 @@ internal static class UserCommands
 			Name = call.Required("username")
 		};
 		var privileges = call.Bool("admin") == true
-			? UserPrivilegesExtensions.All
+			? UserPrivileges.Player | UserPrivileges.Supporter | UserPrivileges.Moderator |
+			  UserPrivileges.Developer | UserPrivileges.Tournament | UserPrivileges.Owner
 			: call.Flags<UserPrivileges>("privileges");
 		if (call.Text("country") is { } code)
 			data.Country = Enum.TryParse<Country>(code, true, out var country) && code.Length == 2 &&
@@ -159,7 +160,7 @@ internal static class UserCommands
 
 		var actor = await call.ByAsync();
 		var (record, result) = await call.Get<ISender>().Send(new CreateAccount(actor, data,
-			CommandHelpers.Md5Of(call.Required("password")), privileges), call.CancellationToken);
+			call.Required("password"), privileges), call.CancellationToken);
 		return result == UserActionResult.Ok
 			? Created(call, record!)
 			: call.Refuse(result);
@@ -219,7 +220,7 @@ internal static class UserCommands
 	{
 		if (call.Text("password") is { } password &&
 		    await call.Get<ISender>().Send(
-			    new ChangeUserPassword(await call.ByAsync(), target, CommandHelpers.Md5Of(password), null, false),
+			    new ChangeUserPassword(await call.ByAsync(), target, password, null, false),
 			    call.CancellationToken) is var changedPassword and not UserActionResult.Ok)
 			return call.Refuse(changedPassword);
 

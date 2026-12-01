@@ -14,7 +14,7 @@ public readonly struct ScopedServerFaq
 
 	private ServerActionResult? Denied()
 	{
-		return _scoped.Lacks(UserPrivileges.Owner)
+		return !_scoped.ManagesPeople
 			? ServerActionResult.Denied
 			: null;
 	}
