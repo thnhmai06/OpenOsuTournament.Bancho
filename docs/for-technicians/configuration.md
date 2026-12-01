@@ -171,7 +171,7 @@ Basil creates these beside the executable (in the container, under `/app`). Only
 `Data/metadata.json` holds `{ "layout": 1 }`. At start, before the settings are read, Basil reads it. A `Data/` without
 the file is taken as layout 0 and brought forward by the steps in order; each step can run again without harm, and the
 version is written only after the steps succeed. A failed step stops the start and names the step; the file keeps the old
-version. Layout 0 to 1 deletes what moved to `Cache/` (the covers in the set folders, `Data/Rulesets/Attributes`,
+version. Layout 0 to 1 deletes what moved to `Cache/` (the covers in the set folders and
 `Data/Cache`), because it is rebuilt.
 
 Basil refuses to start, with one sentence saying why, when `Data/` has a layout newer than the program knows, or when the

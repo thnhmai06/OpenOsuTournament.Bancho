@@ -54,6 +54,11 @@ internal static class BeatmapRoutes
 
 			                 While the beatmapsets area is locked only managers can upload.
 			                 """);
+		sets.MapPost("/reload", ReloadAsync).RequireToken()
+			.Returns<object>(202).WithSummary("Update the stored beatmaps.")
+			.WithDescription("""
+			                 Recomputes every stored beatmap, star rating included, with the rulesets in use. The call answers 202 at once and the work goes on; only one reload runs at a time, and a second request is refused with 409.
+			                 """);
 		sets.MapDelete("/{id:int}", DeleteAsync).RequireToken().WithSummary("Delete a beatmapset.")
 			.WithDescription("Needs the Tournament privilege; a caller without it is refused with 403 whether or not the set exists. A set that does not exist is answered with 404.");
 		sets.MapPatch("/{id:int}", PatchAsync).RequireToken()
@@ -174,6 +179,12 @@ internal static class BeatmapRoutes
 				_ => Api.Invalid("The archive is not a readable beatmapset.", "unreadable")
 			};
 		});
+	}
+
+	private static async Task<IResult> ReloadAsync(HttpContext context, ISender sender)
+	{
+		var result = await sender.Send(new ReloadBeatmaps(context.Session()), context.RequestAborted);
+		return result == BeatmapReloadResult.Ok ? Api.Accepted("Reload started") : result.Refusal();
 	}
 
 	private static async Task<IResult> DeleteAsync(HttpContext context, int id, ISender sender)

@@ -54,7 +54,7 @@ Each story has an id, the actor, what they do, the rule that must hold, and the 
 | `Supporter` | Every account by default | The osu! supporter perks (osu!direct browsing). Still an ordinary player. |
 | `Tournament` | Tournament management | Manages tournament rooms and the people in them: makes tournament rooms, acts as the creator in every tournament room, uses the tourney client, sees hidden beatmapsets. No power over accounts. |
 | `Moderator` | People management | Acts on accounts under them, silences, manages content (beatmaps, channels, announcements, menu, FAQ, screenshots) and the people sections of the settings. |
-| `Developer` | System management | Diagnostics, the calculation stack, the technical sections of the settings. No power over people. |
+| `Developer` | System management | Diagnostics, the technical sections of the settings. No power over people. |
 | `Owner` | The owner | Everything, equal to the console. Manages Moderators, Developers and Tournament staff. |
 
 Moderator, Developer and Tournament are three separate branches under Owner; none is under another:

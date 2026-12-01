@@ -17,6 +17,11 @@ public static class ScoreReplies
 	public const string RecalculationStarted = "Calculating the pp of scores in the background.";
 }
 
+public static class BeatmapReplies
+{
+	public const string ReloadStarted = "Reloading beatmaps in the background.";
+}
+
 internal static class BeatmapScoreCommands
 {
 	public static IEnumerable<CommandDef> Create()
@@ -163,7 +168,7 @@ internal static class BeatmapScoreCommands
 	{
 		return call.Report(
 			await call.Get<ISender>().Send(new ReloadBeatmaps(await call.ByAsync()), call.CancellationToken),
-			RulesetReplies.ReloadStarted);
+			BeatmapReplies.ReloadStarted);
 	}
 
 	private static async Task<int> DeleteSetAsync(CommandCall call)

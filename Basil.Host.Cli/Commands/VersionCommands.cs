@@ -4,12 +4,7 @@ using Mediator;
 
 namespace Basil.Host.Cli.Commands;
 
-public static class RulesetReplies
-{
-	public const string ReloadStarted = "Reloading beatmaps in the background.";
-}
-
-internal static class RulesetCommands
+internal static class VersionCommands
 {
 	public static IEnumerable<CommandDef> Create()
 	{

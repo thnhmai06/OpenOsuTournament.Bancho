@@ -70,10 +70,9 @@ public static class DataLayout
 		File.Move(temporary, file, true);
 	}
 
-	// Covers, difficulty attributes and previews are rebuilt on demand, so the old copies are dropped.
+	// Covers and previews are rebuilt on demand, so the old copies are dropped.
 	private static void MoveRebuiltToCache(string data)
 	{
-		Delete(Path.Combine(data, "Rulesets", "Attributes"));
 		Delete(Path.Combine(data, "Cache"));
 		var sets = Path.Combine(data, "Beatmapsets");
 		if (!Directory.Exists(sets)) return;
