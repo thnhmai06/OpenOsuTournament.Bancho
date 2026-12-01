@@ -1020,14 +1020,15 @@ F-137) belong to `Moderator`. Only `Owner` is exempt from the `Profiles` lock (`
 `ScopedUserCredentials.cs:14,22`); per A4, Moderator and above must be exempt. Fix direction: privileges per
 section as in the table; the `Profiles` lock exempts `Moderator` and above.
 
-**F-157. `Tournament` spectates a player who blocked them.** Pass 1, Spectating. Story SPEC-6, narrowed by A5.
-`ScopedStableSession.SpectateAsync` (`Basil.Application.Sessions/Capabilities/ScopedStableSession.cs:38`) skips the
-block check for `Tournament`; the story refuses a blocked spectator. Per A5, the rest of this finding as first written
+**F-157. A block stops spectating.** Pass 1, Spectating. Story SPEC-6 (owner, 2026-12-01: a block does not touch
+spectating), narrowed by A5. `ScopedStableSession.SpectateAsync`
+(`Basil.Application.Sessions/Capabilities/ScopedStableSession.cs:38`) answers `Blocked` to a spectator the player has
+blocked, unless they hold `Tournament`. Per A5, the rest of this finding as first written
 is the wanted behaviour: `Session.Spectate` (`Basil.Application.Sessions/Objects/Session.cs:175-176`) moves an osu!
 client's spectate to the new player, as bancho.py does (`app/api/domains/cho.py:1055-1075`), and
 `SessionRegistry.FindSpectating` (`SessionRegistry.cs:92-98`) works per connection, so an API stream keeps its player.
 Pass 2 must check that `/v1/users/{id}/spectate` neither moves nor ends when the same account's client switches.
-Fix direction: drop the `Tournament` exemption from the block check.
+Fix direction: remove the block check from spectating.
 
 **F-158. The in-game leaderboard ignores the status, and its tabs are mixed up.** Pass 1 and Pass 2, Scores. Story
 SCORE-2. `ScoreQueries.LeaderboardAsync` (`Basil.Application.Scores/Logic/ScoreQueries.cs:16-30`) lists scores whatever
@@ -1507,3 +1508,4 @@ Only the rename of the osu! client types in `Basil.Domain/Client/` remains, trac
 | 2026-12-01 | W16 (replaces D39 to D41): the osu! calculation stack is an ordinary runtime dependency, trimmed in `Basil.csproj` to 13 assemblies; ruleset management removed (store, manifest, update, routes, `ruleset` commands, `Data/Rulesets/`, `tools/RulesetManifest`); no keep-list check (owner). linux-musl-x64 publish 142,139,413 bytes / 416 files to 167,155,389 / 429. Container check clean; container smoke on an empty `Data/`: four modes imported with stars, pp recalculated, 13 osu! assemblies loaded |
 | 2026-12-01 | Spec audit, Pass 1 (Domain and the `Scoped*` capabilities) against `docs/user-stories.md`: F-134 to F-159, four marked security, five ambiguous stories (A1 to A5) for the owner. Pass 2 and Pass 3 still to do. |
 | 2026-12-01 | Owner answered A1 to A5: the host of a tournament room keeps the client's host controls (`!mp clearhost` stops them); a round locks gameplay and slots only; Moderators may message past blocks; Moderator and above pass the `Profiles` lock; spectate switching is an osu! client behaviour and an API stream keeps its player. F-141 and F-157 narrowed, F-159 not a defect, F-160 added. Pass 1 deviations are expected until the new Domain is built. |
+| 2026-12-01 | Owner: a block does not touch spectating (SPEC-6, decision 6). F-157 now asks to remove the block check from spectating. |

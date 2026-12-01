@@ -271,7 +271,7 @@ Spectating is one concept, whether through the osu! client or the API.
 | SPEC-3 | Tournament | Spectates many players at once. | No limit beyond the stream limit (API-4). | owner |
 | SPEC-4 | Signed in | Opens the API stream of an offline player. | Refused. | owner |
 | SPEC-5 | Player | Spectates themselves through the API. | Allowed; their client does not show that spectator. | owner |
-| SPEC-6 | Player | Is blocked by the player they want to watch. | Refused. | owner |
+| SPEC-6 | Player | Is blocked by the player they want to watch. | Allowed: a block does not touch spectating. | owner |
 | SPEC-7 | System | Forwards every spectating bundle, whatever its action. | | bancho |
 
 ### Tourney client (TC)
@@ -473,7 +473,7 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
 5. The tourney client needs `Tournament`, watches tournament rooms only, and reads `#mp` without writing unless the
    account is a referee.
 6. Spectating: in the osu! client a second spectate moves the spectator to the new player (bancho.py); an API
-   stream keeps the player it was opened on; a blocked spectator is refused, `Tournament` included; an offline
+   stream keeps the player it was opened on; a block does not stop a spectator; an offline
    player is refused on the API.
 7. A live resource is one SSE route (`/v1/rooms/{id}/live` merges into `/v1/rooms/{id}`); this replaces the rule of
    `AGENTS.md` that a live stream is a route of its own.
