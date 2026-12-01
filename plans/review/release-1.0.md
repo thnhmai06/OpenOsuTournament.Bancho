@@ -727,6 +727,78 @@ shape, same fact: Application names `StableSession` 122 times in 38 files and th
 BasilBot is still the modules `Basil.Application.Bot` and `Basil.Infrastructure.Bot`. `AGENTS.md` now prescribes this
 placement, so P3 and `AGENTS.md` conflict (see the open question).
 
+### Found 2026-12-01 (owner's notes, load test W15, week 11 test report, sample re-check of W14)
+
+Sources: the owner's notes from playing on `develop`, the W15 load campaign (`.load/03-findings-and-hypotheses.md`),
+the week 11 test report, and a sample of the layer-audit ids checked in the code. Each item was checked against
+`develop`, `main` and bancho.py where it applies. Not graded yet (proposed: blocker for F-121 to F-124 and F-130).
+
+**F-121. The host cannot change the room's mods from the game.** Confirmed in code. `MatchChangeMods` reaches
+`RoomSlots.SetMods` (`Basil.Domain/Multiplayer/Room/RoomSlots.cs:204`), which answers `NotFreemod` when freemod is
+off, so only `!mp mods` changes the room's mods and the room UI shows none. With freemod on, a speed-changing mod is
+refused (`SpeedModNotAllowed`) instead of being split. bancho.py (`app/api/domains/cho.py:1766`, `MatchChangeMods`):
+freemod off, the host sets the room's mods and anyone else is ignored; freemod on, the host's speed-changing mods go to
+the room and the rest to the host's slot, and every other player's go to their slot.
+
+**F-122. osu!direct shows each beatmapset with the wrong status, and diverges from `main`.** Confirmed in code,
+regression from `main`. `DirectSetOf` (`Basil.Host.Stable/Web/OsuWebRoutes.cs`) writes `(int)set.Status`, Basil's own
+numbering (`Ranked = 2`); `main` wrote `Beatmapset.Status.ToOsuApi()` (`Ranked = 1`), and bancho.py writes the osu!api
+number the mirror returns. `ToOsuApi` is commented out in `Basil.Domain/Beatmaps/BeatmapsetStatus.cs:49`. Other
+differences from `main` in the same answer: `cs:`/`od:` in lower case and a forced `.0` (`4.0`, where `main` wrote
+`CS: 4`); the mode comes from `map.Metadata.Mode` where `main` took the difficulty's mode. The lower case and `.0`
+match bancho.py, so they are not suspects by themselves.
+
+**F-123. osu!direct shows unrounded stars and standard for every mode.** Owner's report on `develop`; cause not found.
+`OsuWebWriter.Difficulty` writes `{Stars:0.00}` under the invariant culture and `@{Mode}` from the stored metadata,
+which looks right on paper. To do: capture the `osu-search.php` and `osu-search-set.php` answers for the same set on
+`main` and on `develop` and diff them byte for byte; check the stored `Mode` of imported non-standard beatmaps; note
+that `osu-search-set.php` sends no difficulties at all (`DirectSetOf(set)` without detail), so a panel opened from it
+has no star or mode to show.
+
+**F-124. The live match stream re-reads the whole match report every second.** Confirmed in code, suspected cause of
+the soak slowdown (not proven). `MatchRoutes.cs:104-110` sends `GetMatchReport` on every 1 s tick of the hub and
+cuts what is new in memory; `EfRoundRepository.ListAsync` (`:31-37`) runs `roundScores.ListAsync` once per round
+(N+1), and the list ceiling of 10 000 does not bound it in practice. In the 6 h soak (rooms of 394 to 781 rounds) the
+database ran about 1 450 `round_scores` index scans a second. Fix: read only what is newer than the last event sent,
+in one query; better, feed the stream from room events (as R3 asked for the room stream).
+
+**F-125. Score submission slows down over hours at constant load.** Measured, cause open. Soak at 700 sessions:
+submit p95 182 ms to 2 135 ms, over the 1 000 ms target from hour 4; submit 503 at 67.3 % and getscores at 89.3 % by
+the end. Database commands per second grew only ×1.7, so F-124 alone does not explain ×12. Also seen and not
+explained: the .NET heap grew 99 to 232 MB; about 5 000 database commands failed with no `ERR` in Basil's log (see
+F-083). To do: a short soak with no overlay viewer, `pg_stat_statements`, and a trace of the submission path (pp
+wait, score id allocation in the transaction). The 12 s rounds exaggerate the growth.
+
+**F-126. Reads are shed early, and the targets do not see it.** Measured, decision needed. Listing and asset requests
+are refused with 503 once the load signal passes `ShedAbove = 0.7` (`Basil.Gateway/Limits/GatewayLimits.cs:41`), and
+with `UploadConcurrency = 8` a few slow submissions push the signal there. At the 1 000-session target getscores was
+refused 4.0 to 7.6 % of the time, at 1 200 sessions 15.9 % (REST 8.1 %), with every latency target still met. The
+targets count only served requests, so a run "passes" while most getscores are refused. Decide: a per-channel ceiling
+on the 503 rate in the targets, and whether getscores should be classed apart from listings.
+
+**F-127. A wave of sign-ins saturates the CPU.** Measured. Each sign-in costs about 145 ms of CPU in
+`BCrypt.Verify`; the spike ramp reached 98 % CPU and 29.8 to 38.0 % of requests were refused; on one CPU thread 75
+cold sign-ins took login p95 to 2 168 ms. Decide the work factor, or queue sign-ins apart so they cannot shed polls.
+
+**F-128. Two server defects found by the load test have no regression test.** `91cf8dd8e` (a room with a host and an
+empty slot answered 500 on lists, live streams and room commands, about 28 % of requests) and `0d00531b1` (a chat line
+lost on IRC with `IndexOutOfRangeException` while a member joined). Both go into P6.
+
+**F-129. IRC requests time out under load.** Not investigated. `irc_timeout` is the most frequent client-side error
+in every load run. The other client errors are the harness's (`irc_401` counted as an error for a user who has just
+left, `409:inProgress` from the harness's own timing, `mp_make_parse`), but the timeouts may be the server's.
+
+**F-130. W14 is marked done, but some ids are still open.** Sample check of 2026-12-01. Of 19 audit ids sampled, 17
+are fixed. Still open: **R2** (high): `SpectateRoutes.cs:42-44` still reads `SessionRegistry`, answers 409
+`targetOffline` "The player is not in game." itself, and sends `StopSpectating` as compensation (`:59`), although
+`SessionAuthResult.TargetOffline` exists; this also leaves F-041 open. **C1** (low): `UserCommands.cs:152` still turns
+`--admin` into `UserPrivilegesExtensions.All`. Every W14 id must be re-checked before it counts as closed.
+
+**F-131. `develop` has lost the wire tests `main` had.** `main` has `tests/Basil.Application.Tests` with expected
+answers written by hand (for example `DirectSearchServiceTests.cs` pins the osu!direct line), and F-122 shows the
+answer changed without anyone noticing. Use `main`'s expected values, checked against bancho.py, as the first
+regression cases of P6, and compare each Stable answer of `develop` with `main` while tracing the flows.
+
 ## Committed batches (2026-11-24)
 
 Both batches are committed; their findings are not listed as open above and wait for the load test to be verified.
