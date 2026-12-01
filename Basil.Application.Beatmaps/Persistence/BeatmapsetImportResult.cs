@@ -13,8 +13,5 @@ public enum BeatmapsetImportFailure : byte
 
 	Locked,
 
-	AlreadyExists,
-
-	/// <summary>The osu! calculation stack is not installed, so no beatmapset can be read.</summary>
-	RulesetsMissing
+	AlreadyExists
 }

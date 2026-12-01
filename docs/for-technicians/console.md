@@ -400,24 +400,14 @@ one at a time, and logs its progress. Run it after a new image brings a new osu!
 before are those of the old one. Changing a set's status can change how clients submit scores and replays; prefer a status that has a
 leaderboard (ranked, approved, qualified, loved).
 
-### version and rulesets
+### version
 
-| Command          | API route                            | P   |
-|------------------|--------------------------------------|-----|
-| `version`        | `GET /v1/version`                    | yes |
-| `ruleset version`| `GET /v1/settings/ruleset/version`   | yes |
-| `ruleset update` | `POST /v1/settings/ruleset/update`   | yes |
+| Command   | API route         | P   |
+|-----------|-------------------|-----|
+| `version` | `GET /v1/version` | yes |
 
-Star ratings, pp and beatmapset imports need the osu! calculation stack: the osu! libraries the server was built
-against, kept in `Data/Rulesets/<version>/`. The image does not carry them. `ruleset version` shows the version the
-build needs and the state: `Installed`, `Missing` or `Damaged`. Without the stack the server runs, star ratings and pp
-stay empty and imports are refused; a `.osz` left in `Data/Beatmapsets/` waits there.
-
-`ruleset update` downloads the stack from the NuGet feed, checks every package and file against the hashes the build
-carries, and keeps nothing when a check fails; the answer names the package. On a first install the stack is used at
-once: waiting `.osz` files are imported, missing star ratings are calculated in the background, and `scores recalculate`
-fills the pp of stored scores. When the stack was damaged while the server ran, restart the server after the update.
-The files are checked at every start; a damaged file turns the stack off without stopping the server.
+`version` shows the server's version and the version of the osu! rulesets it calculates star ratings and pp with. The
+rulesets ship with Basil, so a newer one arrives with a newer Basil.
 
 ### scores
 

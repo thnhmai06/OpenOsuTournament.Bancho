@@ -15,7 +15,7 @@ The ingestion pipeline accepts **beatmapsets**, not individual difficulty files.
 * A `.osz` placed in `Beatmapsets/` is automatically detected, moved into a folder of its own as the beatmapset's permanent storage, analyzed, and synchronized with the database. No restart or manual action is required.
 * A standalone `.osu` file placed directly in `Beatmapsets/` is ignored. Without the containing beatmapset, Basil cannot reliably determine its ownership and does not attempt to infer one.
 * `POST /v1/beatmapsets` accepts `.osz` files only and uses the same ingestion pipeline as filesystem ingestion.
-* Star rating, BPM, length, and object counts are calculated once during ingestion and persisted with the beatmap metadata. Reading the beatmap files needs the osu! calculation stack in `Data/Rulesets/`; without it an import is refused (`rulesetsMissing`) and a waiting `.osz` stays where it is (see below).
+* Star rating, BPM, length, and object counts are calculated once during ingestion and persisted with the beatmap metadata.
 * Reading a beatmap never triggers difficulty recalculation.
 
 ### Audio previews are optional
@@ -134,10 +134,9 @@ Basil calculates beatmap difficulty with osu!'s ruleset calculation libraries, i
 stored first, with no difficulty (`null`, "not calculated yet"); the import then asks the rulesets for every beatmap
 that has none and waits, for one deadline of `beatmaps.beatmapWait` for the whole set, for the answers. What arrived is
 stored, and the rest stays `null` until its late answer is stored. The osu! client gets zeros for a difficulty that is
-`null`. At start-up, and when the calculation stack is installed or the `reload` command runs, the beatmaps without
-a difficulty (or all of them) are asked for again. Without the stack (see [architecture.md](architecture.md)) the answer
-is nothing and the difficulty stays `null`; an import is refused with `rulesetsMissing`, and the storage scans leave
-everything as it is, so a waiting `.osz` is taken in by the scan that follows the installation.
+`null`. At start-up and when the `reload` command runs, the beatmaps without a difficulty (or all of them) are asked for
+again. A calculation that fails or runs out of time leaves the difficulty `null`. The rulesets ship with Basil (see
+[architecture.md](architecture.md)).
 
 The difficulty attributes of a beatmap file under a mode and a set of difficulty-affecting mods are kept as files in
 `Cache/Attributes`, one per combination: the first request for a combination calculates and writes it, later

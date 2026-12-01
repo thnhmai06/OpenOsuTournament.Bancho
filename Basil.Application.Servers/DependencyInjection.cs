@@ -6,7 +6,6 @@ using Basil.Application.Content.Persistence;
 using Basil.Application.Content.Ports;
 using Basil.Application.Content.Storage;
 using Basil.Application.Multiplayer.Registry;
-using Basil.Application.Rulesets.Services;
 using Basil.Application.Servers.Objects;
 using Basil.Application.Servers.Ports;
 using Basil.Application.Servers.Services;
@@ -46,7 +45,6 @@ public static class DependencyInjection
 		services.AddSingleton<Server>(sp => new Server(sp.GetRequiredService<ServerContext>()));
 		services.AddSingleton<UpdateStatus>(sp => new UpdateStatus(
 			sp.GetRequiredService<IReleases>(),
-			sp.GetRequiredService<IRulesetUpdater>(),
 			sp.GetRequiredService<ILogger<UpdateStatus>>(),
 			sp.GetRequiredService<TimeProvider>()));
 		services.AddSingleton<IUpdateStatus>(sp => sp.GetRequiredService<UpdateStatus>());

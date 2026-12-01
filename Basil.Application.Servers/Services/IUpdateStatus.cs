@@ -1,6 +1,6 @@
 namespace Basil.Application.Servers.Services;
 
-/// <summary>How far the check for a newer release of one component got.</summary>
+/// <summary>How far the check for a newer release got.</summary>
 public enum UpdateState
 {
 	NotChecked,
@@ -14,14 +14,12 @@ public enum UpdateState
 	Failed
 }
 
-/// <summary>What the last check found for Basil itself and for the osu! calculation stack.</summary>
+/// <summary>What the last check found for Basil.</summary>
 public sealed record UpdateReport(
 	UpdateState Basil,
-	string? BasilVersion,
-	UpdateState Rulesets,
-	string? RulesetsVersion);
+	string? BasilVersion);
 
-/// <summary>Reports whether newer releases exist and checks again on request.</summary>
+/// <summary>Reports whether a newer release exists and checks again on request.</summary>
 public interface IUpdateStatus
 {
 	/// <summary>What the last check found.</summary>
@@ -30,6 +28,6 @@ public interface IUpdateStatus
 	/// <summary>When the last check finished, or <see langword="null"/> when none has.</summary>
 	DateTimeOffset? LastCheck { get; }
 
-	/// <summary>Checks both components now and updates <see cref="Status"/>.</summary>
+	/// <summary>Checks now and updates <see cref="Status"/>.</summary>
 	Task CheckNowAsync(CancellationToken ct = default);
 }

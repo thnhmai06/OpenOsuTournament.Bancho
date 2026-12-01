@@ -2,7 +2,6 @@ using Basil.Domain;
 using System.Globalization;
 using Basil.Application.Beatmaps.Objects;
 using Basil.Application.Multiplayer.Objects;
-using Basil.Application.Rulesets.Objects;
 using Basil.Application.Scores.Objects;
 using Basil.Application.Servers.Objects;
 using Basil.Domain.Sessions;
@@ -143,7 +142,7 @@ public static class OutcomeErrors
 			BeatmapsetEditResult beatmapset => beatmapset == BeatmapsetEditResult.NotFound
 				? ErrorKind.NotFound
 				: ErrorKind.Locked,
-			RulesetUpdateResult or ScoreRecalculationResult => ErrorKind.Conflict,
+			BeatmapReloadResult or ScoreRecalculationResult => ErrorKind.Conflict,
 			SessionAuthResult connection => connection == SessionAuthResult.Rejected
 				? ErrorKind.Invalid
 				: ErrorKind.Conflict,

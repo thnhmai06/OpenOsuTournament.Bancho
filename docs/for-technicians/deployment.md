@@ -85,19 +85,7 @@ osu.<domain>   b.<domain>   a.<domain>   api.<domain>   assets.<domain>   irc.<d
 The `irc.` name is needed only by IRC clients, and an IRC client connects to nginx directly, so behind Cloudflare that
 record must stay DNS only. See [`https.md`](https.md#irc).
 
-### 5. Install the calculation stack
-
-The image carries none of the osu! libraries Basil uses to calculate star rating and pp. The server runs without them,
-but ratings and pp stay empty and beatmapset imports are refused. Install them once:
-
-```bash
-docker compose exec basil ./Basil ruleset update
-```
-
-See [`docker.md`](docker.md#3-install-the-calculation-stack) for what the command downloads and how to install it with no
-network.
-
-### 6. Create the first account
+### 5. Create the first account
 
 The server never creates an account by itself. Make the first administrator with the console command inside the running
 container:
@@ -108,7 +96,7 @@ docker compose exec basil ./Basil users create --username admin --password chang
 
 `--admin` gives the account every privilege. The console commands are specified in [`console.md`](console.md).
 
-### 7. Verify the server
+### 6. Verify the server
 
 From a machine that resolves the names, run:
 
@@ -181,7 +169,7 @@ To move an existing server:
 2. Dump the database with `pg_dump` (start only the `postgres` service for this) and restore it on the target. Copy the
    checkout and `docker-data/Data/`. Records and files refer to each other, so take them together.
 3. Copy `.env`, and check `BASIL_DOMAIN`, the certificate files and the DNS records of the new machine.
-4. Start the stack on the target and verify the server as in step 7.
+4. Start the stack on the target and verify the server as in step 6.
 
 **Do not omit the database or `Data/` if the intention is to preserve the existing server.**
 

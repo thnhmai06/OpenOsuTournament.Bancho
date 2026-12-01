@@ -93,6 +93,91 @@
 		<PackageReference Include="XenoAtom.CommandLine"/>
 	</ItemGroup>
 
+	<!-- What the calculation loads from the osu! packages. Everything else that only the ppy.* packages bring is left out. -->
+	<ItemGroup>
+		<OsuRuntimeFile Include="osu.Game.Rulesets.Osu.dll;osu.Game.Rulesets.Taiko.dll;osu.Game.Rulesets.Catch.dll;osu.Game.Rulesets.Mania.dll"/>
+		<OsuRuntimeFile Include="osu.Game.dll;osu.Framework.dll;osuTK.dll"/>
+		<OsuRuntimeFile Include="ppy.ManagedBass.dll;Realm.dll;nunit.framework.dll;AutoMapper.dll;Newtonsoft.Json.dll;MessagePack.Annotations.dll"/>
+	</ItemGroup>
+
+	<!-- The JSON reader of the task below; an inline task compiles against netstandard builds only. -->
+	<PropertyGroup>
+		<_OsuTaskJson>13.0.4</_OsuTaskJson>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageDownload Include="Newtonsoft.Json" Version="[$(_OsuTaskJson)]"/>
+	</ItemGroup>
+
+	<!-- Selects the files of the packages Basil reaches only through a ppy.* package, except the ones to keep. -->
+	<UsingTask TaskName="SelectUnusedOsuFiles" TaskFactory="RoslynCodeTaskFactory"
+	           AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+		<ParameterGroup>
+			<AssetsFile Required="true"/>
+			<Framework Required="true"/>
+			<Target Required="true"/>
+			<Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true"/>
+			<Keep ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true"/>
+			<Unused ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true"/>
+		</ParameterGroup>
+		<Task>
+			<Reference Include="$(NuGetPackageRoot)newtonsoft.json/$(_OsuTaskJson)/lib/netstandard2.0/Newtonsoft.Json.dll"/>
+			<Using Namespace="System"/>
+			<Using Namespace="System.Collections.Generic"/>
+			<Using Namespace="System.IO"/>
+			<Using Namespace="System.Linq"/>
+			<Using Namespace="Newtonsoft.Json.Linq"/>
+			<Code Type="Fragment" Language="cs"><![CDATA[
+				var assets = JObject.Parse(File.ReadAllText(AssetsFile));
+				var libraries = ((JObject)assets["targets"][Target]).Properties()
+					.ToDictionary(item => item.Name.Split('/')[0], item => item.Value, StringComparer.OrdinalIgnoreCase);
+				var reached = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+				var pending = new Stack<string>(assets["projectFileDependencyGroups"][Framework]
+					.Select(item => ((string)item).Split(' ')[0]));
+				while (pending.Count > 0)
+				{
+					var name = pending.Pop();
+					if (name.StartsWith("ppy.", StringComparison.OrdinalIgnoreCase) || !reached.Add(name)) continue;
+					if (libraries.TryGetValue(name, out var library) && library["dependencies"] is JObject next)
+						foreach (var dependency in next.Properties()) pending.Push(dependency.Name);
+				}
+
+				var kept = new HashSet<string>(Keep.Select(item => item.ItemSpec), StringComparer.OrdinalIgnoreCase);
+				Unused = Files.Where(file =>
+				{
+					var package = file.GetMetadata("NuGetPackageId");
+					return libraries.ContainsKey(package) && !reached.Contains(package) &&
+					       !kept.Contains(Path.GetFileName(file.ItemSpec));
+				}).ToArray();
+			]]></Code>
+		</Task>
+	</UsingTask>
+
+	<!-- Trims at asset resolution, so the output folders and the dependency manifest agree. -->
+	<Target Name="RemoveUnusedOsuFiles" AfterTargets="ResolvePackageAssets">
+
+		<PropertyGroup>
+			<_OsuTarget>$(TargetFramework)</_OsuTarget>
+			<_OsuTarget Condition="'$(RuntimeIdentifier)' != ''">$(TargetFramework)/$(RuntimeIdentifier)</_OsuTarget>
+		</PropertyGroup>
+
+		<ItemGroup>
+			<_PackageFile Include="@(RuntimeCopyLocalItems);@(NativeCopyLocalItems);@(ResourceCopyLocalItems);@(RuntimeTargetsCopyLocalItems)"/>
+		</ItemGroup>
+
+		<SelectUnusedOsuFiles AssetsFile="$(ProjectAssetsFile)" Framework="$(TargetFramework)"
+		                      Target="$(_OsuTarget)" Files="@(_PackageFile)" Keep="@(OsuRuntimeFile)">
+			<Output TaskParameter="Unused" ItemName="_UnusedOsuFile"/>
+		</SelectUnusedOsuFiles>
+
+		<ItemGroup>
+			<RuntimeCopyLocalItems Remove="@(_UnusedOsuFile)"/>
+			<NativeCopyLocalItems Remove="@(_UnusedOsuFile)"/>
+			<ResourceCopyLocalItems Remove="@(_UnusedOsuFile)"/>
+			<RuntimeTargetsCopyLocalItems Remove="@(_UnusedOsuFile)"/>
+		</ItemGroup>
+
+	</Target>
+
 	<!-- Leaves out ASP.NET Core parts of the self-contained runtime that Basil never uses. -->
 	<Target Name="RemoveUnusedFrameworkFiles" AfterTargets="Publish">
 

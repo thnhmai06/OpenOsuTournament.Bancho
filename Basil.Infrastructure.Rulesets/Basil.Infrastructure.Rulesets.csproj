@@ -12,7 +12,6 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="Basil"/>
-		<InternalsVisibleTo Include="RulesetManifest"/>
 		<InternalsVisibleTo Include="Basil.Infrastructure.Rulesets.Tests"/>
 	</ItemGroup>
 
@@ -25,14 +24,11 @@
 
 	<ItemGroup>
 		<PackageReference Include="Mediator.Abstractions"/>
-		<PackageReference Include="ppy.osu.Game.Rulesets.Osu" PrivateAssets="all"/>
-		<PackageReference Include="ppy.osu.Game.Rulesets.Taiko" PrivateAssets="all"/>
-		<PackageReference Include="ppy.osu.Game.Rulesets.Catch" PrivateAssets="all"/>
-		<PackageReference Include="ppy.osu.Game.Rulesets.Mania" PrivateAssets="all"/>
+		<PackageReference Include="ppy.osu.Game.Rulesets.Osu" PrivateAssets="compile;build;buildtransitive;analyzers;contentfiles"/>
+		<PackageReference Include="ppy.osu.Game.Rulesets.Taiko" PrivateAssets="compile;build;buildtransitive;analyzers;contentfiles"/>
+		<PackageReference Include="ppy.osu.Game.Rulesets.Catch" PrivateAssets="compile;build;buildtransitive;analyzers;contentfiles"/>
+		<PackageReference Include="ppy.osu.Game.Rulesets.Mania" PrivateAssets="compile;build;buildtransitive;analyzers;contentfiles"/>
 		<PackageReference Include="SixLabors.ImageSharp" />
 	</ItemGroup>
 
-	<ItemGroup>
-		<EmbeddedResource Include="rulesets.manifest.json" LogicalName="rulesets.manifest.json"/>
-	</ItemGroup>
 </Project>

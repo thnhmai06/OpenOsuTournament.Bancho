@@ -1,5 +1,4 @@
 using Basil.Application.Beatmaps.Objects;
-using Basil.Application.Rulesets.Objects;
 using Basil.Application.Shared.Actors;
 using Basil.Application.Shared.Privileges;
 using Basil.Domain.Users;
@@ -17,10 +16,10 @@ public readonly struct ScopedBeatmapReloads
 		_privileges = actor.EffectivePrivileges(reloads.Clock.GetUtcNow());
 	}
 
-	public RulesetUpdateResult Reload()
+	public BeatmapReloadResult Reload()
 	{
 		return ScopedPrivileges.Lacks(_privileges, UserPrivileges.Developer)
-			? RulesetUpdateResult.Denied
+			? BeatmapReloadResult.Denied
 			: _reloads.Reload();
 	}
 }

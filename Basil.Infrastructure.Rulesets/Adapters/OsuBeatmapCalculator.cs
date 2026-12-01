@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Runtime.CompilerServices;
 using Basil.Application.Rulesets.Ports;
 using Basil.Domain.Beatmaps;
 using Basil.Domain.Game;
@@ -23,47 +22,28 @@ using osu.Game.Scoring;
 using LazerDifficulty = osu.Game.Beatmaps.BeatmapDifficulty;
 using LazerMetadata = osu.Game.Beatmaps.BeatmapMetadata;
 using LazerBeatmap = osu.Game.Beatmaps.Beatmap;
-using RulesetStore = Basil.Infrastructure.Rulesets.Storage.RulesetStore;
 
 namespace Basil.Infrastructure.Rulesets.Adapters;
 
 internal sealed class OsuBeatmapCalculator(
 	IBeatmapFiles files,
 	AttributeStorage storage,
-	RulesetStore rulesets,
 	ILogger<OsuBeatmapCalculator> logger) : IBeatmapCalculator
 {
 	private readonly SingleFlight<(Md5Hash, GameMode, GameMods), Calculated> _flights = new();
 
-	private readonly ConcurrentDictionary<(GameMode, string), string> _versions = new();
+	private readonly ConcurrentDictionary<GameMode, string> _versions = new();
 
 	private readonly SemaphoreSlim _gate = new(Environment.ProcessorCount);
 
-	public Task<double?> GetStarsAsync(int beatmapId, Md5Hash checksum, GameMode mode, GameMods mods,
+	public async Task<double?> GetStarsAsync(int beatmapId, Md5Hash checksum, GameMode mode, GameMods mods,
 		CancellationToken ct = default)
-	{
-		return rulesets.Installed ? StarsAsync(beatmapId, checksum, mode, mods, ct) : Task.FromResult<double?>(null);
-	}
-
-	public Task<double?> GetPerformanceAsync(int beatmapId, Md5Hash checksum, GameMode mode, GameMods mods,
-		HitCounts hits, int combo, CancellationToken ct = default)
-	{
-		return rulesets.Installed
-			? PerformanceAsync(beatmapId, checksum, mode, mods, hits, combo, ct)
-			: Task.FromResult<double?>(null);
-	}
-
-	// Kept apart from the checks above: a method that names an osu! type needs the stack as soon as it is compiled.
-	[MethodImpl(MethodImplOptions.NoInlining)]
-	internal async Task<double?> StarsAsync(int beatmapId, Md5Hash checksum, GameMode mode, GameMods mods,
-		CancellationToken ct)
 	{
 		return (await CalculatedAsync(beatmapId, checksum, mode, mods, ct)).Attributes.StarRating;
 	}
 
-	[MethodImpl(MethodImplOptions.NoInlining)]
-	internal async Task<double?> PerformanceAsync(int beatmapId, Md5Hash checksum, GameMode mode, GameMods mods,
-		HitCounts hits, int combo, CancellationToken ct)
+	public async Task<double?> GetPerformanceAsync(int beatmapId, Md5Hash checksum, GameMode mode, GameMods mods,
+		HitCounts hits, int combo, CancellationToken ct = default)
 	{
 		var (attributes, snapshot) = await CalculatedAsync(beatmapId, checksum, mode, mods, ct);
 		var ruleset = OsuBeatmapAnalyser.CreateRuleset(mode);
@@ -86,16 +66,16 @@ internal sealed class OsuBeatmapCalculator(
 			       ct);
 	}
 
-	// Built once per mode: the calculator's version only changes with the stack the server was built against.
+	// Built once per mode: the calculator's version only changes with the osu! packages.
 	private string VersionOf(GameMode mode)
 	{
-		return _versions.GetOrAdd((mode, rulesets.Version), static (key, _) =>
+		return _versions.GetOrAdd(mode, static key =>
 		{
-			var ruleset = OsuBeatmapAnalyser.CreateRuleset(key.Item1);
+			var ruleset = OsuBeatmapAnalyser.CreateRuleset(key);
 			var empty = new LazerBeatmap { BeatmapInfo = { Ruleset = ruleset.RulesetInfo } };
 			var version = ruleset.CreateDifficultyCalculator(new StreamlessWorkingBeatmap(empty)).Version;
-			return $"{key.Item2}/{version}";
-		}, 0);
+			return $"{OsuBeatmapAnalyser.RulesetVersion}/{version}";
+		});
 	}
 
 	private async Task<Calculated?> ReadAsync(Md5Hash checksum, GameMode mode, GameMods mask, CancellationToken ct)

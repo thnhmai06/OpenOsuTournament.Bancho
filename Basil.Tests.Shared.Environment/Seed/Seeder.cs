@@ -35,7 +35,7 @@ public sealed record SeedReport(
 	bool RateLimitRestored);
 
 /// <summary>
-///     Prepares the test bench strictly through Basil's public HTTP API: verifies health and rulesets, creates
+///     Prepares the test bench strictly through Basil's public HTTP API: verifies health, creates
 ///     accounts, restores rate limits and writes <c>accounts.csv</c> and <c>world-data.json</c>.
 /// </summary>
 public sealed class Seeder(HttpClient http)
@@ -59,21 +59,11 @@ public sealed class Seeder(HttpClient http)
 
 		try
 		{
-			// 3. Verify the osu! calculation stack is installed.
-			var ruleset = await rest.GetAsync("/v1/settings/ruleset/version", ct);
-			if (!ruleset.Success)
-				throw new InvalidOperationException(
-					$"Ruleset version check failed ({(int)ruleset.Status}): {ruleset.Message}");
-			var state = ruleset.Data.TryGetProperty("state", out var stateProp) ? stateProp.GetString() : null;
-			if (!string.Equals(state, "installed", StringComparison.OrdinalIgnoreCase))
-				throw new InvalidOperationException(
-					$"The osu! calculation stack is not installed (state: '{state ?? "unknown"}').");
-
-			// 4. Wait until all expected beatmapsets are imported.
+			// 3. Wait until all expected beatmapsets are imported.
 			var sets = await WaitForBeatmapsetsAsync(rest, options.ExpectedBeatmapsets,
 				options.ImportWaitTimeout ?? TimeSpan.FromMinutes(10), ct);
 
-			// 5. Read current rateLimits, raise the allowances account creation meets, create accounts, then restore them.
+			// 4. Read current rateLimits, raise the allowances account creation meets, create accounts, then restore them.
 			var originalLimits = await rest.GetAsync("/v1/settings/rateLimits", ct);
 			if (!originalLimits.Success)
 				throw new InvalidOperationException(
@@ -169,7 +159,7 @@ public sealed class Seeder(HttpClient http)
 			foreach (var account in existingByRole.Values)
 				await VerifySignInAsync(options.Endpoint, account, ct);
 
-			// 6. Discover beatmaps with exact md5 and storyboard md5 from the public API archives.
+			// 5. Discover beatmaps with exact md5 and storyboard md5 from the public API archives.
 			var discoveredSets = new List<SeedBeatmapset>(sets.Count);
 			foreach (var setId in sets)
 			{
@@ -180,7 +170,7 @@ public sealed class Seeder(HttpClient http)
 			var seasonals = await ReadStringListAsync(rest, "/v1/menu/seasonals", ct);
 			var faqs = await ReadStringListAsync(rest, "/v1/faqs", ct);
 
-			// 7. Write accounts.csv and world-data.json outside git.
+			// 6. Write accounts.csv and world-data.json outside git.
 			WriteAccountsCsv(options.AccountsOutputPath, accounts);
 			WriteWorldDataJson(options.WorldDataOutputPath, new SeedWorldData(discoveredSets, seasonals, faqs));
 

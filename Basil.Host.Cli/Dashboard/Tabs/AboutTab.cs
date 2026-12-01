@@ -36,7 +36,6 @@ internal sealed class AboutTab : ITabView
 	private readonly State<string> _last = new(string.Empty);
 	private readonly ILogger _logger;
 	private readonly Action<Action> _post;
-	private readonly State<string> _rulesets = new(string.Empty);
 
 	private readonly IUpdateStatus _updates;
 	private bool _checking;
@@ -68,11 +67,9 @@ internal sealed class AboutTab : ITabView
 				.Cell(info, 0, 1))
 			.Stretch();
 		var updates = new Grid()
-			.Columns(new ColumnDefinition { Width = GridLength.Star() },
-				new ColumnDefinition { Width = GridLength.Star() })
+			.Columns(new ColumnDefinition { Width = GridLength.Star() })
 			.Rows(new RowDefinition { Height = GridLength.Auto })
 			.Cell(Panel("Basil", _basil, style), 0, 0)
-			.Cell(Panel("Rulesets", _rulesets, style), 0, 1)
 			.Stretch();
 		var check = new HStack(new Button("Check now").Click(CheckNow), new TextBlock(() => _last.Value)).Spacing(2);
 		View = new VStack(about, updates, check).Spacing(0);
@@ -104,7 +101,7 @@ internal sealed class AboutTab : ITabView
 		if (_checking) return;
 
 		_checking = true;
-		_basil.Value = _rulesets.Value = "Checking...";
+		_basil.Value = "Checking...";
 		_ = Task.Run(async () =>
 		{
 			try
@@ -133,7 +130,6 @@ internal sealed class AboutTab : ITabView
 			? time.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
 			: "never";
 		_basil.Value = Text(report.Basil, report.BasilVersion);
-		_rulesets.Value = Text(report.Rulesets, report.RulesetsVersion);
 		_last.Value = $"Last check  {last}";
 	}
 

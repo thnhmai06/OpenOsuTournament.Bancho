@@ -46,10 +46,8 @@ Replaces D39, D40 and D41.
    the `ppy.*` references ordinary runtime references (drop `ExcludeAssets="runtime"`; keep `PrivateAssets` only if it
    still keeps the osu! packages out of other projects' compile graph). → verify: `dotnet build Basil.slnx -c Release`
    clean.
-2. **The keep list.** One checked-in list of the thirteen file names (for example `Basil/osu-runtime.keep`, or an
-   MSBuild item group in `Basil.csproj`). `tools/RulesetManifest` becomes the check of that list: it runs the
-   calculation on the sample beatmaps of all four modes, records the assemblies loaded from the `ppy.*` closure, and
-   fails when they differ from the list (`--check` in CI, as now). Its hash and package output goes.
+2. **The keep list.** One checked-in list of the thirteen file names (`OsuRuntimeFile` in `Basil/Basil.csproj`).
+   `tools/RulesetManifest` is removed; nothing checks the list (owner, 2026-12-01).
 3. **Trim at publish.** A target in `Basil/Basil.csproj` that removes, before the files are copied (filter
    `ResolvedFileToPublish` and the native runtime assets by their `NuGetPackageId`), every file whose package is
    reachable only through the `ppy.*` references, except the files on the keep list, plus the satellite resource
@@ -66,8 +64,7 @@ Replaces D39, D40 and D41.
    → verify: `rg` finds no `Data/Rulesets`, `RulesetState`, `rulesets.manifest` or `ruleset update` left; the container
    check (`AddBasil()` with `ValidateOnBuild`, every registration resolved, against a deadline) is clean.
 5. **Data layout.** `Data/Rulesets/` leaves the layout. Unreleased: no layout step, no migration.
-6. **Sample beatmaps.** The check of step 2 needs the sample beatmaps of the four modes. They are in `tests/Assets/`,
-   which is staged for deletion at the time of writing: keep them, or move them where the tool can read them.
+6. Dropped with the check tool: no sample beatmaps (owner, 2026-12-01).
 7. **Documents.** `docs/for-technicians/configuration.md`, `docker.md`, `deployment.md` (no ruleset update, no
    `Data/Rulesets/`), `docs/for-developers/beatmap-ingestion.md` (imports never wait), `working-scopes.md`,
    `docs/for-agents/module-layout.md` and `persistence.md` where they describe the store, `plans/review/release-1.0.md`
@@ -78,18 +75,18 @@ Replaces D39, D40 and D41.
 * Like issue #5's check: in the published Linux container, importing a beatmapset of each of the four modes and
   submitting a score loads exactly the thirteen assemblies from the osu! closure and no native module of it; stars and
   pp are present, with no command run and an empty `Data/`.
-* `dotnet build Basil.slnx -c Release` clean; the container check clean; CI's keep-list check passes.
+* `dotnet build Basil.slnx -c Release` clean; the container check clean.
 * The publish size before and after is recorded in the commit message.
 * No test is run by the implementing agent (owner's rule); the coordinator smoke-runs the compose stack.
 
 ## Risks
 
-* A later osu! version may load an assembly that is not on the list: the calculation then fails at run time. The CI
-  check catches it when the package version changes, before release.
+* A later osu! version may load an assembly that is not on the list: the calculation then fails at run time. Nothing
+  checks it automatically; import and recalculate every mode after a `ppy.*` version change.
 * A load failure of an osu! assembly is now a start-up or first-use error instead of a disabled feature; acceptable,
   because it means a broken build.
 
 ## Estimate
 
-One Sonnet session: two project files, one publish target, the tool reduced to a check, the management removed from
+One Sonnet session: two project files, one publish target, the tool removed, the management removed from
 about fifteen files, and the documents.

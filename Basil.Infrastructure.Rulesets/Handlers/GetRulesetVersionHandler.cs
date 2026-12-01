@@ -1,16 +1,13 @@
 using Basil.Application.Rulesets.Messages;
-using Basil.Application.Rulesets.Objects;
-using Basil.Application.Rulesets.Services;
+using Basil.Infrastructure.Rulesets.Adapters;
 using Mediator;
 
 namespace Basil.Infrastructure.Rulesets.Handlers;
 
-internal sealed class GetRulesetVersionHandler(RulesetLibrary rulesets)
-	: IRequestHandler<GetRulesetVersion, (RulesetUpdateResult Result, RulesetVersions? Versions)>
+internal sealed class GetRulesetVersionHandler : IRequestHandler<GetRulesetVersion, string>
 {
-	public ValueTask<(RulesetUpdateResult Result, RulesetVersions? Versions)> Handle(GetRulesetVersion request,
-		CancellationToken ct)
+	public ValueTask<string> Handle(GetRulesetVersion request, CancellationToken ct)
 	{
-		return ValueTask.FromResult(rulesets.ScopeTo(request.Actor).Version());
+		return ValueTask.FromResult(OsuBeatmapAnalyser.RulesetVersion);
 	}
 }

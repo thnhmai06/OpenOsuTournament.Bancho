@@ -62,7 +62,7 @@ docker compose up --build -d
 
 This builds the image from your checkout and starts nginx, Basil and PostgreSQL. nginx publishes `80`, `443` and `6697`;
 Basil publishes no port. [`docker.md`](../for-technicians/docker.md) describes the stack and
-[`deployment.md`](../for-technicians/deployment.md) the steps after it starts (the calculation stack, the first account).
+[`deployment.md`](../for-technicians/deployment.md) the steps after it starts (the first account).
 
 ## Development configuration
 

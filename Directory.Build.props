@@ -6,14 +6,20 @@
 		<Nullable>enable</Nullable>
 		<LangVersion>latest</LangVersion>
 		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+		<!-- ppy.osu.Game brings Sentry's source generator to every project that references the calculation; Basil uses no Sentry. -->
+		<SentryDisableSourceGenerator>true</SentryDisableSourceGenerator>
 	</PropertyGroup>
 
 	<ItemGroup>
-		<!-- AutoMapper 13.0.1 comes with the ppy rulesets that run from Data/Rulesets; Basil maps no client data with it, so a deeply nested object cannot reach it; drop when ppy updates it. -->
+		<CompilerVisibleProperty Include="SentryDisableSourceGenerator"/>
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- AutoMapper 13.0.1 ships with the ppy rulesets; Basil maps no client data with it, so a deeply nested object cannot reach it; drop when ppy updates it. -->
 		<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-rvv3-g6hj-g44x"/>
-		<!-- AutoMapper 13.0.1 comes with the ppy rulesets that run from Data/Rulesets; Basil maps no client data with it, so a deeply nested object cannot reach it; drop when ppy updates it. -->
+		<!-- AutoMapper 13.0.1 ships with the ppy rulesets; Basil maps no client data with it, so a deeply nested object cannot reach it; drop when ppy updates it. -->
 		<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-6vhm-j9h7-f9gh"/>
-		<!-- AutoMapper 13.0.1 comes with the ppy rulesets that run from Data/Rulesets; Basil maps no client data with it, so a deeply nested object cannot reach it; drop when ppy updates it. -->
+		<!-- AutoMapper 13.0.1 ships with the ppy rulesets; Basil maps no client data with it, so a deeply nested object cannot reach it; drop when ppy updates it. -->
 		<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-gpwp-5797-mjff"/>
 
 		<!-- ImageSharp stays on 3.1.12 (3.2 needs a commercial licence); uploads are probed by header, only PNG and JPEG are decoded and size and pixels are capped first; recheck on each release. -->
@@ -29,11 +35,11 @@
 		<!-- ImageSharp stays on 3.1.12 (3.2 needs a commercial licence); uploads are probed by header, only PNG and JPEG are decoded and size and pixels are capped first; recheck on each release. -->
 		<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-wmxv-xphr-5c9g"/>
 
-		<!-- Reached only through ppy.osu.Game, which Basil compiles against; it hosts no SignalR hub and reads no MessagePack from a client; drop when ppy updates it. -->
+		<!-- Reached only through ppy.osu.Game and left out of the publish output; Basil hosts no SignalR hub and reads no MessagePack from a client; drop when ppy updates it. -->
 		<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-qhrr-8q5h-9q3h"/>
-		<!-- Reached only through ppy.osu.Game, which Basil compiles against; it hosts no SignalR hub and reads no MessagePack from a client; drop when ppy updates it. -->
+		<!-- Reached only through ppy.osu.Game and left out of the publish output; Basil hosts no SignalR hub and reads no MessagePack from a client; drop when ppy updates it. -->
 		<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-334f-vvp4-7g6p"/>
-		<!-- Reached only through ppy.osu.Game, which Basil compiles against; it hosts no SignalR hub and reads no MessagePack from a client; drop when ppy updates it. -->
+		<!-- Reached only through ppy.osu.Game and left out of the publish output; Basil hosts no SignalR hub and reads no MessagePack from a client; drop when ppy updates it. -->
 		<NuGetAuditSuppress Include="https://github.com/advisories/GHSA-86xp-94pg-8r6r"/>
 	</ItemGroup>
 

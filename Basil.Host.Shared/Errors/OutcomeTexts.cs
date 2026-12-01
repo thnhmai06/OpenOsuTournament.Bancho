@@ -1,7 +1,6 @@
 using Basil.Application.Beatmaps.Objects;
 using Basil.Application.Chat.Objects;
 using Basil.Application.Multiplayer.Objects;
-using Basil.Application.Rulesets.Objects;
 using Basil.Application.Scores.Objects;
 using Basil.Application.Servers.Objects;
 using Basil.Domain.Multiplayer.Room;
@@ -102,7 +101,7 @@ public static class OutcomeTexts
 				RoomActionResult or RoomTargetResult or RoomInviteResult => RoomRoles,
 				LobbyResult or RoomJoinResult => PlayerOnly,
 				UserActionResult => UserRoles,
-				ServerActionResult or ChannelJoinResult or BeatmapsetEditResult or RulesetUpdateResult
+				ServerActionResult or ChannelJoinResult or BeatmapsetEditResult or BeatmapReloadResult
 					or ScoreRecalculationResult => ServerRoles,
 				_ => "You do not hold the privilege this needs."
 			};

@@ -631,14 +631,14 @@ never from `appsettings.json` (owner decision 2026-11-24). Basil holds no certif
 #### Data layout
 
 `Data/` is the one persistent volume, at a fixed place beside the executable (`/app/Data` in the container), and holds the
-configuration files, `metadata.json`, `Localizations/`, `Rulesets/` and every stored file. `Cache/` (rebuilt on demand),
+configuration files, `metadata.json`, `Localizations/` and every stored file. `Cache/` (rebuilt on demand),
 `Logs/` and `Temp/` sit beside it. A shipped file is copied into `Data/` only where it is missing and is never
 overwritten, and a start is refused on a `Data/` layout or a database migration newer than the program knows. See
 [`docs/for-technicians/configuration.md`](docs/for-technicians/configuration.md).
 
 #### Optional features never stop the server
 
-An optional feature (audio previews, the update check, the osu! calculation stack, and any other the server can run without)
+An optional feature (audio previews, the update check, and any other the server can run without)
 that fails logs the failure and turns itself off; it never stops or crashes the server (owner decision 2026-11-24).
 
 #### Stable protocol

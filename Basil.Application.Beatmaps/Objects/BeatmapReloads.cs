@@ -1,6 +1,5 @@
 using Basil.Application.Beatmaps.Capabilities;
 using Basil.Application.Beatmaps.Services;
-using Basil.Application.Rulesets.Objects;
 using Basil.Application.Shared.Actors;
 
 namespace Basil.Application.Beatmaps.Objects;
@@ -22,8 +21,8 @@ public sealed class BeatmapReloads
 		return new ScopedBeatmapReloads(this, actor);
 	}
 
-	internal RulesetUpdateResult Reload()
+	internal BeatmapReloadResult Reload()
 	{
-		return Reloader.TryStart(false) ? RulesetUpdateResult.Ok : RulesetUpdateResult.Busy;
+		return Reloader.TryStart(false) ? BeatmapReloadResult.Ok : BeatmapReloadResult.Busy;
 	}
 }

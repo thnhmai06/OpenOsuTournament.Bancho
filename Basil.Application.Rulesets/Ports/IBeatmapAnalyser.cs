@@ -5,7 +5,7 @@ namespace Basil.Application.Rulesets.Ports;
 
 internal interface IBeatmapAnalyser
 {
-	/// <summary>Calculates the difficulty and object counts of a beatmap file; null when the calculation stack is not available.</summary>
+	/// <summary>Calculates the difficulty and object counts of a beatmap file.</summary>
 	BeatmapAnalysis? Analyze(Stream content, GameMode mode, GameMods mods);
 }
 

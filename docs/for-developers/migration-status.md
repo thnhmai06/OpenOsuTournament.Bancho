@@ -28,7 +28,7 @@ carrying their own "(target)" notes.
 | The edge (D29 to D37): Basil serves plain HTTP and plain IRC behind nginx; the client address comes only from a trusted proxy; IRC requires a PROXY header from it; stored files go out through `X-Accel-Redirect`; no certificate, mDNS, native restart or self-update in Basil | Done; see [`edge.md`](edge.md) |
 | The `Data/` layout (D26, D29): one `Data/` volume with `Data/metadata.json` and an ordered step list, shipped files copied where missing, `Cache/`, `Logs/` and `Temp/` beside it; a start is refused on a newer layout or an unknown database migration | Done; see [`configuration.md`](../for-technicians/configuration.md) |
 | Uploads (D27): early authorization, a streaming guarded read with magic-byte checks, each storage writes and moves its own temporary file; no spool and no quarantine | Done |
-| The osu! calculation stack (D39 to D41) loaded from `Data/Rulesets/` and checked against an embedded manifest | Done |
+| The osu! rulesets shipped with Basil, trimmed to what the calculation loads (W16, replaces D39 to D41) | Done |
 | Admission control (D31): one tier, the subject is a signed-in user; the hosts call the Gateway and enforce its answer; named rules, per-class allowances, `Elevated` for `Tournament` | Done; see [`gateway.md`](gateway.md) |
 | The relationship registry (D45) and the presence filter | Done |
 | One room-view rule in Domain, used by BasilBot, IRC, the API and the match list | Done |
