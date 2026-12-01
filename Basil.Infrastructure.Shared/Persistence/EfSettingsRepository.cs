@@ -55,7 +55,7 @@ internal sealed class EfSettingsRepository(
 				}
 				catch (Exception exception) when (exception is JsonException or ArgumentException or FormatException or BasilException)
 				{
-					logger.LogWarning(exception, "The setting category {Category} is not valid and keeps its defaults",
+					logger.LogWarning(exception, "! drop setting category={Category}: invalid, using defaults",
 						category.Name);
 				}
 

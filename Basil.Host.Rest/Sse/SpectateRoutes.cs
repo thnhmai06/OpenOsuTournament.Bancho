@@ -68,7 +68,7 @@ internal static class SpectateRoutes
 		}
 		catch (Exception exception)
 		{
-			logger.LogWarning(exception, "Spectating could not be stopped");
+			logger.LogWarning(exception, "! error spectate stop");
 		}
 	}
 

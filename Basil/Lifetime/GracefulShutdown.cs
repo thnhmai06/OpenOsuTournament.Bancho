@@ -44,7 +44,7 @@ internal sealed class GracefulShutdown(
 
 	public async Task StoppingAsync(CancellationToken ct)
 	{
-		logger.LogInformation("Shutting down the server");
+		logger.LogInformation("■ stop server");
 		Results = await sequence.RunAsync(Steps(), ct);
 	}
 
@@ -94,7 +94,7 @@ internal sealed class GracefulShutdown(
 			new ShutdownStep("close the rooms", _timings.CloseRooms, _ =>
 			{
 				var closed = server.Shutdown();
-				logger.LogInformation("Closed {RoomCount} rooms", closed);
+				logger.LogInformation("- close rooms count={RoomCount}", closed);
 				return Task.CompletedTask;
 			}),
 			new ShutdownStep("deliver the queued events", _timings.DrainEvents, async token =>

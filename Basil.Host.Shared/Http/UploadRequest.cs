@@ -65,7 +65,7 @@ public static class UploadRequest
 	public static void Refuse(HttpContext context, string route, string caller, UploadRefusal reason)
 	{
 		context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(UploadRequest).FullName!)
-			.LogWarning("Upload refused: {Reason} on {Route} from {Caller} at {Address}, declared {Declared} bytes.",
+			.LogWarning("! refuse upload reason={Reason} route={Route} caller={Caller} ip={Address} declared={Declared}B",
 				reason, route, caller, ClientAddress.Resolve(context), context.Request.ContentLength);
 		context.Abort();
 	}

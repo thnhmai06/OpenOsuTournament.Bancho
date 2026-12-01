@@ -149,7 +149,7 @@ internal sealed class OsuBeatmapCalculator(
 		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 		{
 			// The result is still right; the next call calculates it again.
-			logger.LogWarning(e, "Could not store the attributes of beatmap {BeatmapId}", beatmapId);
+			logger.LogWarning(e, "! error store attributes beatmap={BeatmapId}", beatmapId);
 		}
 
 		return calculated;

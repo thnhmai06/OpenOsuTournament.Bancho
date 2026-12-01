@@ -5,6 +5,7 @@ using Basil.Application.Diagnostics.Services;
 using Basil.Application.Shared.Events;
 using Basil.Gateway.Admission;
 using Basil.Gateway.RateLimiting;
+using Basil.Host.Shared.Logging;
 using Basil.Host.Stable.Delivery;
 using Basil.Host.Stable.Login;
 using Basil.Host.Stable.Packets;
@@ -63,7 +64,8 @@ public static class StableRoutes
 	}
 
 	private static async Task<IResult> ExchangeAsync(HttpContext context, ISender sender, StableLogin login,
-		PacketDispatcher dispatcher, Outbox outbox, IPublishedEvents events, CancellationToken ct)
+		PacketDispatcher dispatcher, Outbox outbox, IPublishedEvents events, ILogger<PacketDispatcher> logger,
+		CancellationToken ct)
 	{
 		using var buffer = new MemoryStream();
 		await context.Request.Body.CopyToAsync(buffer, ct);
@@ -82,6 +84,7 @@ public static class StableRoutes
 		var started = Stopwatch.GetTimestamp();
 		if (await sender.Send(new ResumeStableSession(token), ct) is not { } connection)
 			return Results.Bytes(Outbox.Build(writer => writer.RestartServer(0)), "text/html; charset=UTF-8");
+		using var scope = logger.BeginSessionScope(connection);
 		// The deliveries the packets cause are awaited briefly, so the client sees its own action in this answer.
 		using (var published = events.Track())
 		{
@@ -90,6 +93,7 @@ public static class StableRoutes
 		}
 
 		var packets = outbox.Drain(connection);
+		StableLog.Reply(logger, packets);
 		DiagnosticsMetrics.StableDuration.Record(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 		return Results.Bytes(packets, "text/html; charset=UTF-8");
 	}

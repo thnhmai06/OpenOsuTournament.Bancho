@@ -12,7 +12,9 @@ workflow refuses a tag that has no section here.
   servers behind Cloudflare. Docker Compose publishes only nginx. The image is built for amd64 and arm64.
 - One `Data/` volume holds everything that must persist: settings, localizations, and stored files. `Cache/`, `Logs/` and
   `Temp/` sit beside it. `Data/metadata.json` versions the layout, and an older layout is upgraded on start.
-- Each connection session (osu!, IRC, API) writes its own log file, kept for 7 days.
+- A log made for reading and `grep`: aligned columns, a short area name, a symbol and keyword for each event, and the
+  request, session and user ids at the end of the line. A slow or failed HTTP request is a warning; every request,
+  osu! packet and IRC line can be switched on at `Trace` while the server runs. There are no per-session log files.
 - The osu! calculation stack is loaded at run time from `Data/Rulesets/`, checked against a manifest on every start.
   Without it the server still runs; star ratings and pp stay empty and beatmapset imports are refused.
 - Uploads are judged before their bytes are read: each upload route has its own size limit and minimum rate, and the

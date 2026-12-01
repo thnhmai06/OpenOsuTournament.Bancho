@@ -113,7 +113,7 @@ internal sealed class AboutTab : ITabView
 			}
 			catch (Exception exception)
 			{
-				_logger.LogWarning(exception, "The check for updates failed");
+				_logger.LogWarning(exception, "! error update check");
 			}
 
 			_post(() =>

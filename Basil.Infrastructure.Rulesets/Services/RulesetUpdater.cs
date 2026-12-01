@@ -54,7 +54,7 @@ internal sealed class RulesetUpdater(RulesetStore store, IHttpClientFactory clie
 			if (store.Check() != RulesetState.Installed)
 				throw new RulesetUpdateException("The installed files do not match the build.");
 
-			logger.LogInformation("Installed the osu! calculation stack {Version}", store.Version);
+			logger.LogInformation("+ install ruleset stack {Version}", store.Version);
 			return new RulesetInstallResult(store.Version, true, restart);
 		}
 		finally

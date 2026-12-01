@@ -123,7 +123,7 @@ internal sealed class ConsoleTab
 		}
 
 		var fresh = _logBuffer.Since(_seen, out var total);
-		foreach (var line in fresh.Where(line => line.Level >= LogLevel.Information))
+		foreach (var line in fresh)
 			_log.AppendMarkupLine(Format(line));
 		_seen = total;
 		JumpToEndButton.Sync(_log);
@@ -141,17 +141,9 @@ internal sealed class ConsoleTab
 
 	private string Format(LogLine line)
 	{
-		var (name, token) = line.Level switch
-		{
-			LogLevel.Trace => ("TRC", Ink.Muted),
-			LogLevel.Debug => ("DBG", Ink.Muted),
-			LogLevel.Information => ("INF", Ink.Info),
-			LogLevel.Warning => ("WRN", Ink.Warning),
-			LogLevel.Error => ("ERR", Ink.Error),
-			_ => ("CRT", Ink.Error)
-		};
-		return $"{_tokens.Wrap(Ink.Muted, line.Time.ToLocalTime().ToString("HH:mm:ss"))}  " +
-		       $"{_tokens.Wrap(token, name)}  {_tokens.Wrap(Ink.Text, line.Message)}";
+		return string.Concat(line.Spans.Select(span => span.Bold
+			? $"[bold]{_tokens.Wrap(span.Ink, span.Text)}[/]"
+			: _tokens.Wrap(span.Ink, span.Text)));
 	}
 
 	private string Format(OutputLine line)
@@ -204,7 +196,7 @@ internal sealed class ConsoleTab
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
-			_logger.LogError(exception, "A console command failed");
+			_logger.LogError(exception, "✗ fail console command");
 			output.Error("internal", "The command failed; see the log.");
 		}
 	}
@@ -267,7 +259,7 @@ internal sealed class ConsoleTab
 		catch (InvalidOperationException exception)
 		{
 			// The server changed the ids while they were listed; the next key tries again.
-			_logger.LogDebug(exception, "The console suggestions changed while they were read");
+			_logger.LogDebug(exception, "! retry suggestions: changed while read");
 			_items = [];
 		}
 

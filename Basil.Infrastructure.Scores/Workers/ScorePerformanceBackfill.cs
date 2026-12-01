@@ -21,7 +21,7 @@ internal sealed class ScorePerformanceBackfill(
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
-			logger.LogError(exception, "Could not look for scores without performance points:");
+			logger.LogError(exception, "✗ fail find scores without pp");
 		}
 	}
 

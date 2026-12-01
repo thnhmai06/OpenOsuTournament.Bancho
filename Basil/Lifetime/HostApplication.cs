@@ -74,6 +74,7 @@ public static class HostApplication
 		sampler.LogsDropped = () => drops.Dropped;
 		var load = app.Services.GetRequiredService<LoadSignal>();
 		sampler.LoadMeasured = used => load.Report(used, 1);
+		app.UseMiddleware<RequestLog>();
 		app.UseRequestMetrics();
 		app.UseTrustedProxies();
 		app.UseRestImages();

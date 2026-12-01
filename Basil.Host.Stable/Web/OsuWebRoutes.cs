@@ -105,7 +105,7 @@ internal static class OsuWebRoutes
 				}
 
 				loggers.CreateLogger(typeof(OsuWebRoutes).FullName!).LogInformation(
-					"osu! client error report: user {UserId}, version {Version}, mode {Mode}, beatmap {BeatmapId} {BeatmapChecksum}, exception {Exception}, feedback {Feedback}, stack trace {StackTrace}",
+					"→ report client u:{UserId} version={Version} mode={Mode} beatmap={BeatmapId} md5={BeatmapChecksum} exception={Exception} feedback={Feedback} stack={StackTrace}",
 					client.Record.Id, Field("version"), Field("gamemode"), Field("beatmap_id"), Field("beatmap_checksum"),
 					Field("exception"), Field("feedback"), Field("stacktrace"));
 			}

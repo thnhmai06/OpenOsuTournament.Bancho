@@ -55,7 +55,7 @@ internal sealed class RestPipeline(RequestDelegate next)
 
 	private static async Task FailAsync(HttpContext context, ILogger<RestPipeline> logger, Exception ex)
 	{
-		logger.LogError(ex, "Unhandled exception in {Route}", context.GetEndpoint()?.DisplayName ?? "an unknown route");
+		logger.LogError(ex, "✗ fail route {Route}", context.GetEndpoint()?.DisplayName ?? "an unknown route");
 		context.Response.Clear();
 		await Api.Error(StatusCodes.Status500InternalServerError, "internalError", "Internal server error.")
 			.ExecuteAsync(context);

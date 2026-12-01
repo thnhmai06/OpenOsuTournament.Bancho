@@ -283,7 +283,7 @@ public sealed class DashboardApp
 			}
 			catch (Exception exception)
 			{
-				_logger.LogWarning(exception, "The dashboard could not read the server");
+				_logger.LogWarning(exception, "! error dashboard read");
 			}
 			finally
 			{

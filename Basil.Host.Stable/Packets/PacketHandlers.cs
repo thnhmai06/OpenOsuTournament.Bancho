@@ -106,7 +106,7 @@ internal sealed partial class PacketHandlers(
 	private void LogErrorReport(Session actor, PacketReader reader)
 	{
 		var report = ErrorReportText.Clean(reader.ReadOsuString());
-		logger.LogInformation("osu! client error report of user {UserId}: {Report}", actor.Record.Id, report);
+		logger.LogInformation("→ report client u:{UserId} {Report}", actor.Record.Id, report);
 	}
 
 	private static Task Run(Action action)

@@ -285,7 +285,7 @@ internal sealed class SettingsTab : ITabView
 			}
 			catch (Exception exception)
 			{
-				_logger.LogWarning(exception, "The settings could not be loaded");
+				_logger.LogWarning(exception, "! error settings load");
 			}
 		});
 	}
@@ -355,7 +355,7 @@ internal sealed class SettingsTab : ITabView
 			}
 			catch (Exception exception)
 			{
-				_logger.LogWarning(exception, "The settings could not be shown");
+				_logger.LogWarning(exception, "! error settings show");
 			}
 		});
 	}

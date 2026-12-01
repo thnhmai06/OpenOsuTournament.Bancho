@@ -59,6 +59,7 @@ under `Basil`.
 | `Logging:File:Enabled`, `Location` | write log files, and the folder (default `Logs`); the system log also goes to standard output when the dashboard is off |
 | `Logging:File:Rolling:Interval`, `MaxSize` | a new file starts after this interval (default `Day`) or at this size (default `100MB`) |
 | `Logging:File:Retention:MaxAge`, `MaxFiles`, `MaxSize` | delete log files older than 14 days, beyond the newest 30, or beyond 1 GB in total; `0` or empty switches a limit off |
+| `Logging:SlowRequest` | an HTTP request that takes longer is logged as a warning, default `00:00:01` |
 | `Logging:QueueCapacity` | events waiting for the writer before the newest are dropped, default 10000 |
 | `ConnectionStrings:Write` | Npgsql connection string for storing changes and migrations |
 | `ConnectionStrings:Read` | Npgsql connection string for reads (it may point at a replica); empty uses `Write` |
@@ -91,7 +92,7 @@ Basil setting for them beyond `Basil:Database:Read:PoolSize` and `Write:PoolSize
 The server watches the configuration files.
 
 * `Logging:LogLevel` and `Basil:Updates` apply while the server runs.
-* `Kestrel`, `ConnectionStrings`, `OpenTelemetry`, `Logging:File`, `Basil:Server`, `Basil:Database` and `Basil:Assets`
+* `Kestrel`, `ConnectionStrings`, `OpenTelemetry`, `Logging:File`, `Logging:SlowRequest`, `Basil:Server`, `Basil:Database` and `Basil:Assets`
   are read once at start. A change is logged as "applied after the server restarts" and takes effect at the next start.
 
 No rebuild is required.
@@ -101,7 +102,7 @@ No rebuild is required.
 ```text
 Basil                 start the server
 Basil --console 1     dashboard and command box (the default)
-Basil --console 0     plain log lines, no dashboard
+Basil --console 0     log lines, no dashboard
 Basil --nocolor       monochrome dashboard (also when NO_COLOR is set)
 Basil --ascii         dashboard in ASCII characters only
 Basil <command>       run one console command (in the running server, or offline)
@@ -163,7 +164,7 @@ Basil creates these beside the executable (in the container, under `/app`). Only
 | `Data/Faqs/` | text used by `!faq <entry>` | Optional |
 | `Data/Screenshots/` | uploaded screenshots | Optional |
 | `Cache/` | covers, difficulty attributes, audio previews: everything rebuilt on demand | **Yes**, while the server is stopped |
-| `Logs/` | the system log and `Sessions/`, one file per connection session | Optional |
+| `Logs/` | the system log | Optional |
 | `Temp/` | the control socket | Not by hand |
 
 ### Layout version and refusing to start

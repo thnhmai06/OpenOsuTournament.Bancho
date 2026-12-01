@@ -86,7 +86,7 @@ internal sealed class AccountRules(
 		}
 		catch (Exception exception)
 		{
-			logger.LogError(exception, "Could not discard user {UserId} whose credential was not stored", user.Id);
+			logger.LogError(exception, "✗ fail discard user#{UserId} without credential", user.Id);
 		}
 	}
 }

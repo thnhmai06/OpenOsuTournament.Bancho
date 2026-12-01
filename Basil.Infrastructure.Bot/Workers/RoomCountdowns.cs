@@ -126,7 +126,7 @@ internal sealed class RoomCountdowns(
 		}
 		catch (Exception exception)
 		{
-			logger.LogWarning(exception, "The countdown of room {RoomId} could not tick", room.Id);
+			logger.LogWarning(exception, "! error countdown tick r{RoomId}", room.Id);
 		}
 	}
 
@@ -163,7 +163,7 @@ internal sealed class RoomCountdowns(
 		}
 		catch (Exception exception)
 		{
-			logger.LogWarning(exception, "The countdown of room {RoomId} could not finish", room.Id);
+			logger.LogWarning(exception, "! error countdown finish r{RoomId}", room.Id);
 		}
 	}
 

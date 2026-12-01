@@ -37,16 +37,16 @@ internal sealed class ScorePerformanceRecalculator(
 		try
 		{
 			var (done, skipped) = await CalculateAllAsync(scope, ct);
-			logger.LogInformation("Asked for the performance of {Done} scores ({Skipped} kept what they have)", done,
+			logger.LogInformation("■ end performance done={Done} skipped={Skipped}", done,
 				skipped);
 		}
 		catch (OperationCanceledException)
 		{
-			logger.LogInformation("Asking for the performance of scores was stopped");
+			logger.LogInformation("■ stop performance");
 		}
 		catch (Exception exception)
 		{
-			logger.LogError(exception, "Asking for the performance of scores failed:");
+			logger.LogError(exception, "✗ fail performance");
 		}
 		finally
 		{
@@ -68,7 +68,7 @@ internal sealed class ScorePerformanceRecalculator(
 				else skipped++;
 
 				if ((done + skipped) % ProgressEvery == 0)
-					logger.LogInformation("Asking for the performance of scores: {Count} done", done + skipped);
+					logger.LogInformation("~ progress performance done={Count}", done + skipped);
 			}
 
 			afterId = batch[^1].Id;

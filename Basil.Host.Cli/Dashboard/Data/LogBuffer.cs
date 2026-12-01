@@ -1,33 +1,20 @@
-using Microsoft.Extensions.Logging;
+using Basil.Host.Cli.Dashboard.Shell;
 
 namespace Basil.Host.Cli.Dashboard.Data;
 
-public sealed record LogLine(DateTimeOffset Time, LogLevel Level, string Category, string Message);
+internal readonly record struct LogSpan(Ink Ink, string Text, bool Bold = false);
 
-public sealed class LogBuffer(TimeProvider clock, int capacity = 2000) : ILoggerProvider
+internal sealed record LogLine(IReadOnlyList<LogSpan> Spans);
+
+public sealed class LogBuffer
 {
+	private const int Capacity = 2000;
+
 	private readonly Lock _gate = new();
 	private readonly Queue<LogLine> _lines = new();
 	private long _total;
 
-	public ILogger CreateLogger(string categoryName)
-	{
-		return new BufferLogger(this, categoryName, clock);
-	}
-
-	public void Dispose()
-	{
-	}
-
-	public IReadOnlyList<LogLine> Lines()
-	{
-		lock (_gate)
-		{
-			return [.. _lines];
-		}
-	}
-
-	public IReadOnlyList<LogLine> Since(long seen, out long total)
+	internal IReadOnlyList<LogLine> Since(long seen, out long total)
 	{
 		lock (_gate)
 		{
@@ -37,34 +24,13 @@ public sealed class LogBuffer(TimeProvider clock, int capacity = 2000) : ILogger
 		}
 	}
 
-	public void Add(LogLine line)
+	internal void Add(LogLine line)
 	{
 		lock (_gate)
 		{
 			_total++;
 			_lines.Enqueue(line);
-			while (_lines.Count > capacity) _lines.Dequeue();
-		}
-	}
-
-	private sealed class BufferLogger(LogBuffer buffer, string category, TimeProvider clock) : ILogger
-	{
-		public IDisposable? BeginScope<TState>(TState state) where TState : notnull
-		{
-			return null;
-		}
-
-		public bool IsEnabled(LogLevel logLevel)
-		{
-			return logLevel != LogLevel.None;
-		}
-
-		public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-			Func<TState, Exception?, string> formatter)
-		{
-			var text = formatter(state, exception);
-			if (exception is not null) text += " " + exception.GetType().Name + ": " + exception.Message;
-			buffer.Add(new LogLine(clock.GetUtcNow(), logLevel, category, text));
+			while (_lines.Count > Capacity) _lines.Dequeue();
 		}
 	}
 }

@@ -14,7 +14,7 @@ public static class HandlerStep
 		catch (Exception exception) when (exception is not OperationCanceledException ||
 		                                  !ct.IsCancellationRequested)
 		{
-			logger.LogError(exception, "Could not {Step} for {Subject} {UserId}", step, subject, userId);
+			logger.LogError(exception, "✗ fail step={Step} subject={Subject} user=#{UserId}", step, subject, userId);
 		}
 	}
 
@@ -28,7 +28,7 @@ public static class HandlerStep
 		catch (Exception exception) when (exception is not OperationCanceledException ||
 		                                  !ct.IsCancellationRequested)
 		{
-			logger.LogError(exception, "Could not {Step} for {Subject} {UserId}", step, subject, userId);
+			logger.LogError(exception, "✗ fail step={Step} subject={Subject} user=#{UserId}", step, subject, userId);
 		}
 	}
 }

@@ -241,7 +241,7 @@ public sealed class SseHub(TimeProvider clock, SessionRegistry registry, ISender
 					catch (Exception exception) when (exception is not OperationCanceledException)
 					{
 						// A root that cannot be read ends its streams; reconnecting starts afresh.
-						logger.LogWarning(exception, "A live stream could not be read and ends");
+						logger.LogWarning(exception, "! drop live stream: read error");
 						complete = true;
 					}
 

@@ -8,7 +8,7 @@ public sealed class ConfigurationWatcher(IConfiguration configuration, ILogger<C
 	public static readonly IReadOnlyList<string> RestartRequired =
 	[
 		"Kestrel", "ConnectionStrings", "OpenTelemetry", "Logging:File", "Basil:Server", "Basil:Database",
-		"Basil:Storage", "Basil:Assets"
+		"Basil:Storage", "Basil:Assets", "Logging:SlowRequest"
 	];
 
 	public static readonly IReadOnlyList<string> Live = ["Logging:LogLevel", "Basil:Updates"];
@@ -66,7 +66,7 @@ public sealed class ConfigurationWatcher(IConfiguration configuration, ILogger<C
 
 				if (_pending.Add(section))
 					logger.LogWarning(
-						"The {Section} configuration changed; the change is applied after the server restarts",
+						"~ change config {Section}: needs restart",
 						section);
 			}
 
@@ -76,7 +76,7 @@ public sealed class ConfigurationWatcher(IConfiguration configuration, ILogger<C
 				if (current == _applied[section]) continue;
 
 				_applied[section] = current;
-				logger.LogInformation("The {Section} configuration changed and applies now", section);
+				logger.LogInformation("~ reload config {Section}", section);
 			}
 		}
 	}

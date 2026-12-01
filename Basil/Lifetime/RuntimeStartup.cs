@@ -7,13 +7,13 @@ internal sealed class RuntimeStartup(Server server, ILogger<RuntimeStartup> logg
 	public async Task StartAsync(CancellationToken ct)
 	{
 		var recovery = await server.RecoverAsync(ct);
-		logger.LogInformation("Opened {ChannelCount} general channels", recovery.OpenedChannels);
+		logger.LogInformation("+ open channels count={ChannelCount}", recovery.OpenedChannels);
 		if (recovery.BotOnline)
-			logger.LogInformation("BasilBot is online");
+			logger.LogInformation("+ login BasilBot");
 		else
-			logger.LogWarning("BasilBot could not be brought online");
-		logger.LogInformation("Closed {MatchCount} unfinished matches", recovery.ClosedMatches);
-		logger.LogInformation("Closed {ConnectionCount} connections left open", recovery.ClosedConnections);
+			logger.LogWarning("! error BasilBot offline");
+		logger.LogInformation("- close unfinished matches count={MatchCount}", recovery.ClosedMatches);
+		logger.LogInformation("- close leftover connections count={ConnectionCount}", recovery.ClosedConnections);
 	}
 
 	public Task StopAsync(CancellationToken ct)

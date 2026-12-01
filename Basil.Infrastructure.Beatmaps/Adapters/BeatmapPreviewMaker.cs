@@ -33,7 +33,7 @@ internal sealed class BeatmapPreviewMaker(
 			catch (Exception exception)
 			{
 				logger.LogWarning(exception,
-					"Audio preview build failed: BeatmapsetId={BeatmapsetId} Audio={Audio}", set.Id, audio);
+					"! error preview build set={BeatmapsetId} audio={Audio}", set.Id, audio);
 			}
 	}
 
@@ -69,7 +69,7 @@ internal sealed class BeatmapPreviewMaker(
 
 		if (logger.IsEnabled(LogLevel.Debug))
 			logger.LogDebug(
-				"Audio track read: BeatmapsetId={BeatmapsetId} Audio={Audio} Duration={Duration}",
+				"■ end audio read set={BeatmapsetId} audio={Audio} duration={Duration}",
 				beatmapsetId, audio, reader.TotalTime);
 
 		// A preview point past the end of the track starts the preview at the beginning.

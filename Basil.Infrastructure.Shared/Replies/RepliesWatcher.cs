@@ -52,7 +52,7 @@ internal sealed class RepliesWatcher<TReply>(
 			(exception is IOException or ArgumentException or PlatformNotSupportedException)
 		{
 			logger.LogWarning(exception,
-				"The replies file {Path} is not watched; the wording changes at the next start",
+				"! error watch replies path={Path}: changes apply at next start",
 				catalog.Path);
 		}
 

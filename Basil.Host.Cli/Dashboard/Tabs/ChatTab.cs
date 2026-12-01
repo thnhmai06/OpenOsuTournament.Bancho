@@ -312,7 +312,7 @@ internal sealed class ChatTab : ITabView, ISelectable, IJumpable
 		}
 		catch (InvalidOperationException exception)
 		{
-			_logger.LogDebug(exception, "The chat lists changed while they were read");
+			_logger.LogDebug(exception, "! retry chat lists: changed while read");
 		}
 	}
 
@@ -548,7 +548,7 @@ internal sealed class ChatTab : ITabView, ISelectable, IJumpable
 			}
 			catch (Exception exception)
 			{
-				_logger.LogWarning(exception, "The chat message could not be sent");
+				_logger.LogWarning(exception, "! error chat send");
 				Report(channel, "The message could not be sent; see the log.");
 			}
 		});

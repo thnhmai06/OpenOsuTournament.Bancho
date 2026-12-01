@@ -27,13 +27,13 @@ internal sealed class BeatmapsetStorageWatcher(
 		{
 			var result = await beatmapsets.ScanAsync(ct);
 			logger.LogInformation(
-				"Scanned the beatmapset storage: {Imported} taken in, {Updated} updated, {Forgotten} forgotten",
+				"■ end scan storage imported={Imported} updated={Updated} forgotten={Forgotten}",
 				result.Imported, result.Updated, result.Forgotten);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException ||
 		                                  !ct.IsCancellationRequested)
 		{
-			logger.LogError(exception, "Could not scan the beatmapset storage");
+			logger.LogError(exception, "✗ fail scan storage");
 		}
 
 		// What the scan could not wait for, and what an earlier run left without a difficulty.
@@ -84,7 +84,7 @@ internal sealed class BeatmapsetStorageWatcher(
 			}
 			catch (Exception exception)
 			{
-				logger.LogError(exception, "The beatmapset storage watch stopped; watching the storage again");
+				logger.LogError(exception, "✗ fail storage watch: watching again");
 			}
 
 			if (!await WaitToRestartAsync(stoppingToken)) return;
@@ -100,13 +100,13 @@ internal sealed class BeatmapsetStorageWatcher(
 			var result = await beatmapsets.ScanAsync(entry, stoppingToken);
 			if (result is not { Imported: 0, Updated: 0, Forgotten: 0 })
 				logger.LogInformation(
-					"Beatmapset entry {FullName}: {Imported} taken in, {Updated} updated, {Forgotten} forgotten",
+					"■ end scan entry={FullName} imported={Imported} updated={Updated} forgotten={Forgotten}",
 					entry.Name, result.Imported, result.Updated, result.Forgotten);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException ||
 		                                  !stoppingToken.IsCancellationRequested)
 		{
-			logger.LogError(exception, "Could not scan beatmapset entry {FullName}", entry.Name);
+			logger.LogError(exception, "✗ fail scan entry={FullName}", entry.Name);
 		}
 	}
 

@@ -111,7 +111,7 @@ public sealed class EventQueue : IPublishedEvents
 		catch (Exception exception)
 		{
 			CountFailure();
-			_logger.LogError(exception, "An event could not be delivered");
+			_logger.LogError(exception, "✗ fail event delivery");
 		}
 		finally
 		{

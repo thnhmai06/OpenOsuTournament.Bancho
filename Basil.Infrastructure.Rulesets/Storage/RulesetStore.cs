@@ -54,10 +54,10 @@ internal sealed class RulesetStore(DataPaths paths, ILogger<RulesetStore> logger
 
 			_logged = _state;
 			if (_state == RulesetState.Installed)
-				logger.LogInformation("The osu! calculation stack {Version} is installed", Version);
+				logger.LogInformation("+ open ruleset stack {Version}", Version);
 			else
 				logger.LogWarning(
-					"The osu! calculation stack {Version} is {State}: star ratings, pp and beatmapset imports are off. Run `ruleset update`",
+					"! error ruleset stack {Version} state={State}: stars, pp and imports off, run=`ruleset update`",
 					Version, _state);
 			return _state;
 		}
@@ -94,7 +94,7 @@ internal sealed class RulesetStore(DataPaths paths, ILogger<RulesetStore> logger
 		if (!HashMatches(path, file))
 		{
 			_state = RulesetState.Damaged;
-			logger.LogError("{File} of the osu! calculation stack does not match the build; the stack is turned off", file.Name);
+			logger.LogError("✗ fail ruleset stack: {File} mismatch, turned off", file.Name);
 			return null;
 		}
 

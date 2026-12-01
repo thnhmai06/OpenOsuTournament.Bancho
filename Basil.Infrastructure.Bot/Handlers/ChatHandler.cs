@@ -70,12 +70,12 @@ internal sealed class ChatHandler(
 		}
 		catch (BasilException exception)
 		{
-			logger.LogDebug(exception, "Bot command from user {UserId} was not taken in", context.Actor.Record.Id);
+			logger.LogDebug(exception, "! refuse bot command u:{UserId}", context.Actor.Record.Id);
 		}
 		catch (Exception exception) when
 			(exception is not OperationCanceledException || !workerToken.IsCancellationRequested)
 		{
-			logger.LogError(exception, "Error handling bot command from user {UserId}", context.Actor.Record.Id);
+			logger.LogError(exception, "✗ fail bot command u:{UserId}", context.Actor.Record.Id);
 		}
 	}
 

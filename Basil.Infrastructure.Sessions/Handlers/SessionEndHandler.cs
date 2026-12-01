@@ -30,7 +30,7 @@ internal sealed class SessionEndHandler(
 		                                  !ct.IsCancellationRequested)
 		{
 			UpdateFailures.Add(1);
-			logger.LogError(exception, "Could not store the closing of session {SessionId} of user {UserId}",
+			logger.LogError(exception, "✗ fail store session close s:{SessionId} u:{UserId}",
 				session.Record.Id, session.Record.Value.User.Id);
 		}
 	}

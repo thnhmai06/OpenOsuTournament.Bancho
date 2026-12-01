@@ -34,7 +34,7 @@ public sealed class QueuedNotificationPublisher(EventQueue queue, ILogger<Queued
 				catch (Exception exception)
 				{
 					queue.CountFailure();
-					logger.LogError(exception, "A handler of {Event} failed", typeof(TNotification).Name);
+					logger.LogError(exception, "✗ fail handler event={Event}", typeof(TNotification).Name);
 				}
 		}
 	}

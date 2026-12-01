@@ -190,7 +190,7 @@ the PostgreSQL data directory
 Users, rooms, scores and the server policy settings are records in the PostgreSQL database. Back up the database with
 `pg_dump` and `Data/` together, because records and files refer to each other.
 
-`Logs/` contains operational history, including one file per connection session in `Logs/Sessions/`. The Compose file
+`Logs/` contains operational history, the system log. The Compose file
 mounts it on the host, and that is where to read the system log: the `basil` container owns a terminal for the
 dashboard, so `docker compose logs basil` is not a log view. It is not required to preserve Basil's application state.
 

@@ -150,7 +150,7 @@ internal sealed class OsuBeatmapsetReader(ILogger<OsuBeatmapsetReader>? logger =
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
 			// Skip malformed .osu files rather than aborting the whole scan.
-			logger?.LogWarning(exception, "Skipped the malformed difficulty file {File}", file.Name);
+			logger?.LogWarning(exception, "! drop difficulty file={File}: malformed", file.Name);
 			return null;
 		}
 	}

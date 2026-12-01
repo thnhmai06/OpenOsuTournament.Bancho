@@ -58,7 +58,7 @@ internal sealed class FileBeatmapsetStorage(
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 		{
-			logger.LogWarning(exception, "Could not remove the archive {Path}", placed.Path);
+			logger.LogWarning(exception, "! error delete archive path={Path}", placed.Path);
 		}
 
 		return Task.CompletedTask;
@@ -530,7 +530,7 @@ internal sealed class FileBeatmapsetStorage(
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 		{
-			logger.LogWarning(exception, "Could not remove the previous files of beatmapset {SetId}", set.Id);
+			logger.LogWarning(exception, "! error delete old files set={SetId}", set.Id);
 		}
 	}
 

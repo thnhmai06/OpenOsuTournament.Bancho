@@ -67,7 +67,7 @@ internal sealed class EfMenuBannerRepository(
 	{
 		if (!ContentReference.TryParse(row.Image, null, out var image))
 		{
-			logger.LogWarning("The menu banner image {Image} is not a valid asset reference and is not shown",
+			logger.LogWarning("! drop banner image={Image}: bad asset reference",
 				row.Image);
 			return null;
 		}
@@ -78,7 +78,7 @@ internal sealed class EfMenuBannerRepository(
 		}
 		catch (Exception exception) when (exception is ArgumentException or FormatException or BasilException)
 		{
-			logger.LogWarning(exception, "The stored menu banner {Image} is not valid and is not shown", row.Image);
+			logger.LogWarning(exception, "! drop banner image={Image}: invalid", row.Image);
 			return null;
 		}
 	}

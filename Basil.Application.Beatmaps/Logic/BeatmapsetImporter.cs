@@ -25,7 +25,7 @@ internal sealed class BeatmapsetImporter(
 			var (content, stream) = await planner.ReadAsync(uploaded, ct);
 			if (content is null)
 			{
-				logger.LogWarning("Upload refused: the archive is not a readable beatmapset.");
+				logger.LogWarning("! refuse upload: unreadable beatmapset");
 				return (new BeatmapsetImportResult(null, [], BeatmapsetImportFailure.Unreadable), null);
 			}
 

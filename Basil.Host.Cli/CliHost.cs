@@ -38,8 +38,7 @@ public static class CliHost
 			services.AddSingleton<ShutdownController>();
 			services.AddSingleton<IServerControl>(provider => provider.GetRequiredService<ShutdownController>());
 			services.AddSingleton<IHostLifetime, CliLifetime>();
-			services.AddSingleton<LogBuffer>();
-			services.AddSingleton<ILoggerProvider>(provider => provider.GetRequiredService<LogBuffer>());
+			services.TryAddSingleton<LogBuffer>();
 			services.AddCliFeeds();
 			services.AddSingleton(provider => new DashboardModel
 			{
@@ -100,7 +99,7 @@ internal sealed class ShutdownTicker(
 				}
 				catch (Exception exception) when (exception is not OperationCanceledException)
 				{
-					logger.LogError(exception, "The shutdown ticker tick failed");
+					logger.LogError(exception, "✗ fail shutdown tick");
 				}
 		}
 		catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -138,7 +137,7 @@ internal sealed class DisplayService(
 			}
 			catch (Exception exception)
 			{
-				logger.LogError(exception, "The dashboard stopped");
+				logger.LogError(exception, "✗ fail dashboard");
 			}
 			finally
 			{

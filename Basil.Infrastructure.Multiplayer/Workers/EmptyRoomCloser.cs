@@ -18,11 +18,11 @@ internal sealed class EmptyRoomCloser(
 			try
 			{
 				var closed = lobby.CloseEmptyRooms();
-				if (closed > 0) logger.LogDebug("Closed {RoomCount} empty rooms", closed);
+				if (closed > 0) logger.LogDebug("- close empty rooms count={RoomCount}", closed);
 			}
 			catch (Exception exception)
 			{
-				logger.LogError(exception, "Could not close empty rooms");
+				logger.LogError(exception, "✗ fail close empty rooms");
 			}
 	}
 }

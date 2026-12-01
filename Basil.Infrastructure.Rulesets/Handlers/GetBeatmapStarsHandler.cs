@@ -16,7 +16,7 @@ internal sealed class GetBeatmapStarsHandler(IBeatmapCalculator calculator, ILog
 		}
 		catch (Exception e) when (e is not OperationCanceledException)
 		{
-			logger.LogWarning(e, "Could not calculate the stars of beatmap {BeatmapId}", request.BeatmapId);
+			logger.LogWarning(e, "! error stars beatmap={BeatmapId}", request.BeatmapId);
 			return null;
 		}
 	}

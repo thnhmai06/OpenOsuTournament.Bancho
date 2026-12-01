@@ -110,7 +110,7 @@ public sealed class ControlServer(CommandRunner runner, string path, ILogger<Con
 		if (path.Length > ControlSocket.MaxPathLength)
 		{
 			logger.LogError(
-				"The control socket path is longer than {Max} characters, so the server runs without it: {Path}",
+				"✗ fail control socket: path over {Max} chars path={Path}",
 				ControlSocket.MaxPathLength, path);
 			return;
 		}
@@ -149,7 +149,7 @@ public sealed class ControlServer(CommandRunner runner, string path, ILogger<Con
 			}
 			catch (SocketException exception)
 			{
-				logger.LogWarning(exception, "The control socket could not accept a connection");
+				logger.LogWarning(exception, "! error control accept");
 				continue;
 			}
 
@@ -198,11 +198,11 @@ public sealed class ControlServer(CommandRunner runner, string path, ILogger<Con
 		catch (Exception exception) when (exception is IOException or SocketException or JsonException
 			                                  or OperationCanceledException)
 		{
-			logger.LogDebug(exception, "A control connection ended");
+			logger.LogDebug(exception, "- close control connection");
 		}
 		catch (Exception exception)
 		{
-			logger.LogWarning(exception, "A control connection failed");
+			logger.LogWarning(exception, "! error control connection");
 		}
 	}
 

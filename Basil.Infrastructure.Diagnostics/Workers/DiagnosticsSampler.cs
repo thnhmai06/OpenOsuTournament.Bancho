@@ -24,7 +24,7 @@ internal sealed class DiagnosticsSampler(
 				}
 				catch (Exception exception) when (exception is not OperationCanceledException)
 				{
-					logger.LogError(exception, "The diagnostics sample could not be taken");
+					logger.LogError(exception, "✗ fail diagnostics sample");
 				}
 			} while (await timer.WaitForNextTickAsync(stoppingToken));
 		}

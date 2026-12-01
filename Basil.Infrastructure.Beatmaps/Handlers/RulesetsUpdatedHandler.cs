@@ -17,12 +17,12 @@ internal sealed class RulesetsUpdatedHandler(
 		try
 		{
 			var result = await beatmapsets.ScanAsync(ct);
-			logger.LogInformation("Scanned the beatmapset storage: {Imported} taken in, {Updated} updated", result.Imported,
+			logger.LogInformation("■ end scan storage imported={Imported} updated={Updated}", result.Imported,
 				result.Updated);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
-			logger.LogError(exception, "Could not scan the beatmapset storage after the calculation stack was installed:");
+			logger.LogError(exception, "✗ fail scan storage after stack install");
 		}
 
 		reloader.TryStart(true);

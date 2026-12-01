@@ -30,16 +30,16 @@ public sealed class ShutdownSequence(TimeProvider clock, ILogger<ShutdownSequenc
 			switch (outcome)
 			{
 				case ShutdownStepOutcome.Completed:
-					logger.LogInformation("Shutdown step {Step} done in {Milliseconds} ms", step.Name,
+					logger.LogInformation("■ end shutdown step={Step} {Milliseconds}ms", step.Name,
 						(long)result.Elapsed.TotalMilliseconds);
 					break;
 				case ShutdownStepOutcome.TimedOut:
-					logger.LogWarning("Shutdown step {Step} did not finish within {Seconds} s and was left behind",
+					logger.LogWarning("! drop shutdown step={Step}: not done in {Seconds}s",
 						step.Name,
 						step.Timeout.TotalSeconds);
 					break;
 				case ShutdownStepOutcome.Cancelled:
-					logger.LogWarning("Shutdown was forced during {Step}; the remaining steps are skipped", step.Name);
+					logger.LogWarning("! force stop during={Step}: remaining steps skipped", step.Name);
 					return results;
 			}
 		}
@@ -68,7 +68,7 @@ public sealed class ShutdownSequence(TimeProvider clock, ILogger<ShutdownSequenc
 		}
 		catch (Exception exception)
 		{
-			logger.LogError(exception, "Shutdown step {Step} failed", step.Name);
+			logger.LogError(exception, "✗ fail shutdown step={Step}", step.Name);
 			return ShutdownStepOutcome.Failed;
 		}
 	}

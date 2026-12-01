@@ -36,7 +36,7 @@ public sealed class CommandRunner(
 		catch (Exception exception) when (exception is not (OperationCanceledException or CommandException))
 		{
 			// The name could not be looked up; the command then fails to parse as it would have.
-			logger.LogDebug(exception, "The user {Name} could not be looked up", args[1]);
+			logger.LogDebug(exception, "! error user lookup name={Name}", args[1]);
 			return null;
 		}
 	}
@@ -74,7 +74,7 @@ public sealed class CommandRunner(
 			return ExitCodes.NotRunning;
 		}
 
-		logger.LogInformation("Console command: {Command}", Redactor.Redact(catalog, args));
+		logger.LogInformation("→ command {Command}", Redactor.Redact(catalog, args));
 		var call = new CommandCall(services, output, formatter, parsed.Words, parsed.Options, ct,
 			session);
 		try

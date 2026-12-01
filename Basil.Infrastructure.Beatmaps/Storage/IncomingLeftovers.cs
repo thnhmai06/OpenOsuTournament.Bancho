@@ -25,7 +25,7 @@ internal sealed class IncomingLeftovers(DataPaths paths, ILogger<IncomingLeftove
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 		{
-			logger.LogWarning(exception, "Could not delete a leftover of an unfinished beatmapset import");
+			logger.LogWarning(exception, "! error delete import leftover");
 		}
 	}
 }

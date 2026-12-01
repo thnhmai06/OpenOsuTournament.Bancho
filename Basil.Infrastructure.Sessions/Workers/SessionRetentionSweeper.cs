@@ -18,11 +18,11 @@ internal sealed class SessionRetentionSweeper(
 			try
 			{
 				var deleted = await maintenance.PurgeEndedSessionsAsync();
-				if (deleted > 0) logger.LogInformation("Deleted {SessionCount} sessions past their retention", deleted);
+				if (deleted > 0) logger.LogInformation("- delete old sessions count={SessionCount}", deleted);
 			}
 			catch (Exception exception) when (exception is not OperationCanceledException)
 			{
-				logger.LogError(exception, "Could not delete old sessions");
+				logger.LogError(exception, "✗ fail delete old sessions");
 			}
 		} while (await timer.WaitForNextTickAsync(stoppingToken));
 	}

@@ -229,7 +229,7 @@ internal sealed class ListPage<T>
 			}
 			catch (Exception exception)
 			{
-				_logger.LogWarning(exception, "A list could not be loaded");
+				_logger.LogWarning(exception, "! error list load");
 				_post(() => _loading = false);
 			}
 		}, token);

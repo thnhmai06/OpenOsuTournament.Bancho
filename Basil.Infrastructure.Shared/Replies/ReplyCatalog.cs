@@ -53,7 +53,7 @@ public sealed class ReplyCatalog<TReply>(string surface, DataPaths paths, ILogge
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
 				_logger.LogWarning(exception,
-					"The wording of the reply {Key} cannot be filled in; the default wording is used", definition.Key);
+					"! drop reply={Key}: cannot fill, using default", definition.Key);
 			}
 
 		return Format(definition.Default, values);
@@ -78,7 +78,7 @@ public sealed class ReplyCatalog<TReply>(string surface, DataPaths paths, ILogge
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
 		{
-			_logger.LogWarning(exception, "The replies file {Path} cannot be read; the wording in use stays", Path);
+			_logger.LogWarning(exception, "! error read replies path={Path}: keeping current", Path);
 			return false;
 		}
 
@@ -89,20 +89,20 @@ public sealed class ReplyCatalog<TReply>(string surface, DataPaths paths, ILogge
 
 			if (!_replies.TryGetValue(key, out var reply))
 			{
-				_logger.LogWarning("The replies file {Path} has the text {Key}, which is no reply of this surface", Path,
+				_logger.LogWarning("! drop replies path={Path} key={Key}: unknown", Path,
 					key);
 				continue;
 			}
 
 			if (value.ValueKind != JsonValueKind.String || value.GetString() is not { } text)
 			{
-				_logger.LogWarning("The text of the reply {Key} is not a string; the default wording is used", key);
+				_logger.LogWarning("! drop reply={Key}: not a string, using default", key);
 				continue;
 			}
 
 			if (!IsValid(reply, text, out var problem))
 			{
-				_logger.LogWarning("The text of the reply {Key} is not valid ({Problem}); the default wording is used",
+				_logger.LogWarning("! drop reply={Key} problem={Problem}: using default",
 					key, problem);
 				continue;
 			}
@@ -127,7 +127,7 @@ public sealed class ReplyCatalog<TReply>(string surface, DataPaths paths, ILogge
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 		{
-			_logger.LogWarning(exception, "The replies file {Path} cannot be written; the default wording is used",
+			_logger.LogWarning(exception, "! error write replies path={Path}: using default",
 				Path);
 		}
 	}

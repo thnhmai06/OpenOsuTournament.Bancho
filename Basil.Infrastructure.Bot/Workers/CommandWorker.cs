@@ -25,7 +25,7 @@ internal sealed class CommandWorker(ILogger<CommandWorker> logger, TimeProvider 
 		    && _commands.Writer.TryWrite((userId, command))) return true;
 
 		Release(userId);
-		logger.LogWarning("Dropped a bot command from user {UserId}: too many commands waiting", userId);
+		logger.LogWarning("! drop bot command u:{UserId}: queue full", userId);
 		return false;
 	}
 
@@ -44,13 +44,13 @@ internal sealed class CommandWorker(ILogger<CommandWorker> logger, TimeProvider 
 			}
 			catch (OperationCanceledException)
 			{
-				logger.LogWarning("A bot command from user {UserId} took longer than {Timeout} and was cancelled",
+				logger.LogWarning("! slow bot command u:{UserId}: cancelled after {Timeout}",
 					userId,
 					CommandTimeout);
 			}
 			catch (Exception exception)
 			{
-				logger.LogError(exception, "A bot command failed");
+				logger.LogError(exception, "✗ fail bot command");
 			}
 			finally
 			{

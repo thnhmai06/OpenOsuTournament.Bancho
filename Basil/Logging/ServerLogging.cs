@@ -1,15 +1,14 @@
 using System.Text;
 using Basil.Configuration;
 using Basil.Host.Cli;
+using Basil.Host.Cli.Dashboard.Data;
 using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Configuration;
 using Serilog.Core;
 using Serilog.Events;
 using Serilog.Extensions.Logging;
-using Serilog.Formatting.Display;
 using Serilog.Sinks.Async;
-using Serilog.Sinks.SystemConsole.Themes;
 
 namespace Basil.Logging;
 
@@ -36,11 +35,6 @@ public sealed class LogDrops : IAsyncLogEventSinkMonitor
 
 public static class ServerLogging
 {
-	public const string SessionsFolder = "Sessions";
-
-	private const string Template =
-		"{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext} {Message:lj}{NewLine}{Exception}";
-
 	public static LogDrops Add(WebApplicationBuilder builder, CliOptions mode, bool toStandardError = false)
 	{
 		var options = builder.Configuration.GetSection("Logging").Get<LoggingOptions>() ?? new LoggingOptions();
@@ -51,21 +45,24 @@ public static class ServerLogging
 		                new TelemetryOptions();
 		var drops = new LogDrops();
 		var directory = ConfigurationSetup.Resolve(file.Location);
+		var panel = new LogBuffer();
+		var redirected = toStandardError ? Console.IsErrorRedirected : Console.IsOutputRedirected;
 		var logger = Create(configuration =>
 		{
 			// The file opens at the first event, so a command run from the shell leaves no empty log behind.
 			if (file.Enabled)
-				configuration.Sink(new LazySink(() => new LoggerConfiguration().WriteTo.File(
+				// The levels are decided before the sinks, so the file takes everything it is given.
+				configuration.Sink(new LazySink(() => new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.File(
+					new LineFormatter(false),
 					Path.Combine(directory, "basil-.log"),
-					outputTemplate: Template, rollingInterval: file.Rolling.Interval,
+					rollingInterval: file.Rolling.Interval,
 					fileSizeLimitBytes: rollingBytes > 0 ? rollingBytes : null, rollOnFileSizeLimit: rollingBytes > 0,
 					retainedFileCountLimit: null, encoding: Encoding.UTF8).CreateLogger()));
-			if (file.Enabled)
-				configuration.Sink(new SessionLogSink(Path.Combine(directory, SessionsFolder),
-					new MessageTemplateTextFormatter(Template)));
 			if (mode.Console == ConsoleLevel.Log)
-				configuration.Console(outputTemplate: Template, theme: ConsoleTheme.None,
+				configuration.Console(new LineFormatter(!mode.NoColor && !redirected),
 					standardErrorFromLevel: toStandardError ? LogEventLevel.Verbose : null);
+			if (mode.HasDashboard)
+				configuration.Sink(new LogBufferSink(panel));
 			if (telemetry is { Logs: true, OtlpEndpoint: { Length: > 0 } endpoint })
 				configuration.OpenTelemetry(sink => sink.Endpoint = endpoint);
 		}, options.QueueCapacity, drops);
@@ -75,6 +72,7 @@ public static class ServerLogging
 		builder.Logging.AddSerilog(logger, true);
 		AddLevels(builder);
 		builder.Services.AddSingleton(drops);
+		builder.Services.AddSingleton(panel);
 		builder.Services.AddSingleton(Options.Create(options));
 		builder.Services.AddHostedService<LogRetentionJob>();
 		return drops;

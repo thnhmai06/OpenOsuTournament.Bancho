@@ -18,11 +18,11 @@ internal sealed class SessionSweeper(
 			{
 				await maintenance.FlushActivityAsync();
 				var ended = await maintenance.EndSilentAsync();
-				if (ended > 0) logger.LogDebug("Ended {SessionCount} expired stored sessions", ended);
+				if (ended > 0) logger.LogDebug("- close expired sessions count={SessionCount}", ended);
 			}
 			catch (Exception exception)
 			{
-				logger.LogError(exception, "Could not close expired sessions");
+				logger.LogError(exception, "✗ fail close expired sessions");
 			}
 	}
 }

@@ -18,7 +18,7 @@ internal sealed class EventDispatcher(EventQueue queue, ILogger<EventDispatcher>
 		}
 		catch (Exception exception)
 		{
-			logger.LogError(exception, "The event dispatcher stopped");
+			logger.LogError(exception, "✗ fail event dispatcher");
 		}
 	}
 }

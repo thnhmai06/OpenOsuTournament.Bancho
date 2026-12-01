@@ -2,6 +2,7 @@ using Basil.Application.Multiplayer.Objects.Events;
 using Basil.Application.Sessions.Objects.Events;
 using Basil.Application.Users.Objects;
 using Basil.Application.Users.Objects.Events;
+using Basil.Domain.Sessions;
 using Mediator;
 
 namespace Basil.Logging;
@@ -11,9 +12,14 @@ internal sealed class LoginLog(ILogger<LoginLog> logger) : INotificationHandler<
 	public ValueTask Handle(SessionOpened notification, CancellationToken ct)
 	{
 		var connection = notification.Session;
-		logger.LogInformation("{Type} login of {User} ({UserId}), session {SessionId}", connection.Type,
+		logger.LogInformation("+ login {Type} {User}#{UserId} s:{SessionId}", Name(connection.Type),
 			connection.Record.Value.Name, connection.Record.Id, connection.State.Record.Id);
 		return ValueTask.CompletedTask;
+	}
+
+	internal static string Name(SessionType type)
+	{
+		return type.ToString().ToLowerInvariant();
 	}
 }
 
@@ -22,7 +28,8 @@ internal sealed class LogoutLog(ILogger<LogoutLog> logger) : INotificationHandle
 	public ValueTask Handle(SessionClosed notification, CancellationToken ct)
 	{
 		var connection = notification.Session;
-		logger.LogInformation("{Type} logout of {User} ({UserId}), session {SessionId}: {Reason}", connection.Type,
+		logger.LogInformation("- logout {Type} {User}#{UserId} s:{SessionId} reason={Reason}",
+			LoginLog.Name(connection.Type),
 			connection.Record.Value.Name, connection.Record.Id, connection.State.Record.Id, notification.Reason);
 		return ValueTask.CompletedTask;
 	}
@@ -32,7 +39,7 @@ internal sealed class RoomOpenedLog(ILogger<RoomOpenedLog> logger) : INotificati
 {
 	public ValueTask Handle(LobbyRoomOpened notification, CancellationToken ct)
 	{
-		logger.LogInformation("Room {RoomId} opened", notification.Room.Id);
+		logger.LogInformation("+ open r{RoomId}", notification.Room.Id);
 		return ValueTask.CompletedTask;
 	}
 }
@@ -41,7 +48,7 @@ internal sealed class RoomClosedLog(ILogger<RoomClosedLog> logger) : INotificati
 {
 	public ValueTask Handle(LobbyRoomClosed notification, CancellationToken ct)
 	{
-		logger.LogInformation("Room {RoomId} closed", notification.Room.Id);
+		logger.LogInformation("- close r{RoomId}", notification.Room.Id);
 		return ValueTask.CompletedTask;
 	}
 }
@@ -50,9 +57,8 @@ internal sealed class RoundStartedLog(ILogger<RoundStartedLog> logger) : INotifi
 {
 	public ValueTask Handle(RoomRoundStarted notification, CancellationToken ct)
 	{
-		logger.LogInformation("Round {Round} started in room {RoomId} with {PlayerCount} players",
-			notification.Round.Index,
-			notification.Room.Id, notification.Players.Count);
+		logger.LogInformation("▶ round r{RoomId}.{Round} players={PlayerCount}", notification.Room.Id,
+			notification.Round.Index, notification.Players.Count);
 		return ValueTask.CompletedTask;
 	}
 }
@@ -61,7 +67,7 @@ internal sealed class RoundEndedLog(ILogger<RoundEndedLog> logger) : INotificati
 {
 	public ValueTask Handle(RoomRoundEnded notification, CancellationToken ct)
 	{
-		logger.LogInformation("Round {Round} ended in room {RoomId}", notification.Round.Index, notification.Room.Id);
+		logger.LogInformation("■ end r{RoomId}.{Round}", notification.Room.Id, notification.Round.Index);
 		return ValueTask.CompletedTask;
 	}
 }
@@ -70,7 +76,8 @@ internal sealed class SilenceLog(ILogger<SilenceLog> logger) : INotificationHand
 {
 	public ValueTask Handle(UserSilenced notification, CancellationToken ct)
 	{
-		logger.LogInformation("User {UserId} was silenced", notification.User.Id);
+		logger.LogInformation("⊘ silence {User}#{UserId} until={Until:yyyy-MM-dd HH:mm}", notification.User.Value.Name,
+			notification.User.Id, notification.Until.ToLocalTime());
 		return ValueTask.CompletedTask;
 	}
 }

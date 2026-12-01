@@ -124,7 +124,7 @@ internal sealed class FileBeatmapsetWatcher : IAsyncEnumerable<BeatmapsetSource>
 		}
 		catch (Exception exception)
 		{
-			_logger.LogWarning(exception, "Could not report the changed beatmapset entry {FullName}", name);
+			_logger.LogWarning(exception, "! error report entry={FullName}", name);
 		}
 		finally
 		{
@@ -134,14 +134,14 @@ internal sealed class FileBeatmapsetWatcher : IAsyncEnumerable<BeatmapsetSource>
 
 	private void ReportEveryEntry(Exception? exception, Func<IEnumerable<BeatmapsetSource>> listEntries)
 	{
-		_logger.LogWarning(exception, "Watching {Directory} failed; reporting every entry", _root);
+		_logger.LogWarning(exception, "! retry watch dir={Directory}: reporting every entry", _root);
 		try
 		{
 			foreach (var entry in listEntries()) Report(entry.Name);
 		}
 		catch (Exception list)
 		{
-			_logger.LogWarning(list, "Could not list the beatmapset entries to report them again");
+			_logger.LogWarning(list, "! error list entries");
 		}
 	}
 

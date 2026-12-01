@@ -7,6 +7,8 @@ public sealed class LoggingOptions
 	public LogFileOptions File { get; set; } = new();
 
 	public int QueueCapacity { get; set; } = 10_000;
+
+	public TimeSpan SlowRequest { get; set; } = TimeSpan.FromSeconds(1);
 }
 
 public sealed class LogFileOptions

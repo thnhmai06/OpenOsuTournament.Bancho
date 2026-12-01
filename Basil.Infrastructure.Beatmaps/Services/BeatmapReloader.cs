@@ -41,16 +41,16 @@ internal sealed class BeatmapReloader(
 		try
 		{
 			var (done, failed) = onlyMissing ? await RequestMissingAsync(ct) : await RequestAllAsync(ct);
-			logger.LogInformation("Asked for the difficulty of {Done} beatmaps ({Failed} could not be asked for)", done,
+			logger.LogInformation("■ end difficulty done={Done} failed={Failed}", done,
 				failed);
 		}
 		catch (OperationCanceledException)
 		{
-			logger.LogInformation("Asking for the difficulty of beatmaps was stopped");
+			logger.LogInformation("■ stop difficulty");
 		}
 		catch (Exception exception)
 		{
-			logger.LogError(exception, "Asking for the difficulty of beatmaps failed:");
+			logger.LogError(exception, "✗ fail difficulty");
 		}
 		finally
 		{
@@ -74,7 +74,7 @@ internal sealed class BeatmapReloader(
 				else failed++;
 
 				if ((done + failed) % ProgressEvery == 0)
-					logger.LogInformation("Asking for the difficulty of beatmaps: {Count} done", done + failed);
+					logger.LogInformation("~ progress difficulty done={Count}", done + failed);
 			}
 		}
 	}
@@ -105,7 +105,7 @@ internal sealed class BeatmapReloader(
 		}
 		catch (Exception e) when (e is not OperationCanceledException)
 		{
-			logger.LogWarning(e, "The difficulty of beatmap {Id} could not be asked for:", beatmap.Id);
+			logger.LogWarning(e, "! error difficulty beatmap={Id}", beatmap.Id);
 			return false;
 		}
 	}

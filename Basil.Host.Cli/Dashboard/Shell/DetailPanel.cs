@@ -126,7 +126,7 @@ internal sealed class DetailPanel
 				catch (Exception exception)
 				{
 					// The stale step stays.
-					_logger.LogWarning(exception, "A step of the detail view could not be read again");
+					_logger.LogWarning(exception, "! error detail refresh");
 				}
 			});
 	}
@@ -147,7 +147,7 @@ internal sealed class DetailPanel
 			}
 			catch (Exception exception)
 			{
-				_logger.LogWarning(exception, "The detail view {Title} could not be read", title);
+				_logger.LogWarning(exception, "! error detail read view={Title}", title);
 				_post(() => Drop(pending, title, exception));
 			}
 		});

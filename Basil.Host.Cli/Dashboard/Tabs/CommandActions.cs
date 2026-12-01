@@ -40,7 +40,7 @@ internal sealed class CommandActions(
 	{
 		_ = check().ContinueWith(task => post(() =>
 		{
-			if (task.IsFaulted) logger.LogWarning(task.Exception, "A check before an action failed");
+			if (task.IsFaulted) logger.LogWarning(task.Exception, "! error action check");
 			if (task is { IsCompletedSuccessfully: true, Result: true }) then();
 			else toasts.Show(otherwise, ToastKind.Warning);
 		}), TaskScheduler.Default);
@@ -70,7 +70,7 @@ internal sealed class CommandActions(
 			}
 			catch (Exception exception)
 			{
-				logger.LogWarning(exception, "The user {Name} could not be looked up", text);
+				logger.LogWarning(exception, "! error user lookup name={Name}", text);
 				post(() => toasts.Show($"The user {text} could not be looked up.", ToastKind.Error));
 			}
 		});

@@ -15,6 +15,7 @@ using Basil.Host.Irc.Clients;
 using Basil.Host.Irc.Commands;
 using Basil.Host.Irc.Support;
 using Basil.Host.Shared.Http;
+using Basil.Host.Shared.Logging;
 using Basil.Protocol.Irc;
 using Basil.Protocol.Irc.Models;
 using Mediator;
@@ -61,7 +62,7 @@ internal sealed class IrcListener(
 		}
 
 		state.Port = Port;
-		logger.LogInformation("IRC is listening on port {Port}", Port);
+		IrcLog.Listening(logger, Port);
 		return base.StartAsync(ct);
 	}
 
@@ -214,6 +215,8 @@ internal sealed class IrcListener(
 		if (!IrcMessage.TryParse(text, null, out var message)) return;
 
 		var connection = session.Session;
+		using var scope = connection is null ? null : logger.BeginSessionScope(connection);
+		IrcLog.Line(logger, message);
 		var decision = admission.Admit(connection);
 		if (!decision.Allowed)
 		{
@@ -230,12 +233,12 @@ internal sealed class IrcListener(
 		}
 		catch (BasilException ex)
 		{
-			logger.LogDebug(ex, "IRC command {Command} was not taken in", message.Command);
+			IrcLog.RefusedLine(logger, ex, message.Command);
 			session.Numeric(IrcNumericReply.ErrUnknownError, message.Command, replies.Text(IrcReply.CommandFailed));
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException)
 		{
-			logger.LogError(ex, "IRC command {Command} failed", message.Command);
+			IrcLog.FailedLine(logger, ex, message.Command);
 			session.Numeric(IrcNumericReply.ErrUnknownError, message.Command, replies.Text(IrcReply.CommandFailed));
 		}
 		finally

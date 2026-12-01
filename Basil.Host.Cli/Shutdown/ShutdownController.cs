@@ -65,7 +65,7 @@ public sealed class ShutdownController(
 				Message?.Invoke(new ShutdownMessage(ShutdownMessageKind.Clear, string.Empty));
 				break;
 			case CtrlCAction.BeginShutdown:
-				logger.LogInformation("Shutting down");
+				logger.LogInformation("■ stop requested");
 				Message?.Invoke(new ShutdownMessage(ShutdownMessageKind.Progress, "Shutting down the server..."));
 				lifetime.StopApplication();
 				break;
@@ -74,7 +74,7 @@ public sealed class ShutdownController(
 					"Shutdown is taking longer than expected. Press Ctrl+C again to force shutdown (data loss may occur)."));
 				break;
 			case CtrlCAction.ForceExit:
-				logger.LogWarning("Shutdown forced");
+				logger.LogWarning("! force stop");
 				_exit(ProcessExitCodes.Error);
 				break;
 		}

@@ -1,5 +1,6 @@
 using Basil.Domain;
 using Basil.Application.Sessions.Objects;
+using Basil.Host.Stable.Support;
 using Basil.Protocol.Game.Stable.Wire.Packets;
 
 namespace Basil.Host.Stable.Packets;
@@ -15,24 +16,23 @@ internal sealed class PacketDispatcher(PacketHandlers handlers, ILogger<PacketDi
 		}
 		catch (Exception ex) when (ex is EndOfStreamException or InvalidDataException)
 		{
-			logger.LogDebug(ex, "Malformed stable request of user {UserId}", actor.Record.Id);
+			StableLog.MalformedRequest(logger, ex);
 			return;
 		}
 
 		foreach (var packet in packets)
 			try
 			{
+				StableLog.Packet(logger, packet.Type, packet.Payload.Length);
 				await handlers.HandleAsync(actor, packet, ct);
 			}
 			catch (BasilException ex)
 			{
-				logger.LogDebug(ex, "Stable packet {PacketType} of user {UserId} was not taken in", packet.Type,
-					actor.Record.Id);
+				StableLog.RefusedPacket(logger, ex, packet.Type);
 			}
 			catch (Exception ex) when (ex is not OperationCanceledException)
 			{
-				logger.LogError(ex, "Stable packet {PacketType} of user {UserId} failed", packet.Type,
-					actor.Record.Id);
+				StableLog.FailedPacket(logger, ex, packet.Type);
 			}
 	}
 }

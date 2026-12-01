@@ -59,7 +59,7 @@ internal sealed class Outbox(ISender sender, ILogger<Outbox> logger)
 		}
 		catch (Exception exception)
 		{
-			logger.LogWarning(exception, "A connection that fell behind could not be closed");
+			logger.LogWarning(exception, "! error close lagging connection");
 		}
 	}
 

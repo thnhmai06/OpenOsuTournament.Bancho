@@ -14,7 +14,7 @@ internal sealed class UpdateCheckWorker(
 	{
 		if (!options.CurrentValue.CheckOnStartup)
 		{
-			logger.LogInformation("Skipped checking for updates because checking on startup is disabled");
+			logger.LogInformation("- skip update check: disabled");
 			status.Skip();
 			return;
 		}
@@ -26,7 +26,7 @@ internal sealed class UpdateCheckWorker(
 		catch (Exception exception) when (exception is not OperationCanceledException ||
 		                                  !stoppingToken.IsCancellationRequested)
 		{
-			logger.LogWarning(exception, "Checking for updates failed and is turned off");
+			logger.LogWarning(exception, "! error update check: turned off");
 		}
 	}
 }

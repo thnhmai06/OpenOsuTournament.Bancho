@@ -105,7 +105,7 @@ public sealed class DashboardModel
 
 	public bool LogPaused { get; set; }
 
-	public IReadOnlyList<LogLine>? LogFrozen { get; set; }
+	internal IReadOnlyList<LogLine>? LogFrozen { get; set; }
 
 	public IReadOnlyList<OutputLine> Output
 	{

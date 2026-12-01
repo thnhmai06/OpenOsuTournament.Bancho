@@ -72,7 +72,7 @@ public sealed class UpdateStatus(
 			RulesetsVersion = installed ? null : stack.Version
 		});
 		if (!installed)
-			logger.LogWarning("The osu! calculation stack {Version} is {State}. Run `ruleset update` to install it",
+			logger.LogWarning("! error ruleset stack {Version} state={State} run=`ruleset update`",
 				stack.Version, stack.State);
 	}
 
@@ -89,14 +89,14 @@ public sealed class UpdateStatus(
 				Basil = available ? UpdateState.Available : UpdateState.UpToDate,
 				BasilVersion = available ? latest.TrimStart('v') : null
 			});
-			if (available) logger.LogWarning("A new version of Basil is available: {Version}", latest);
-			else logger.LogInformation("Basil is up to date");
+			if (available) logger.LogWarning("! update basil available={Version}", latest);
+			else logger.LogInformation("■ end update check basil=latest");
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException ||
 		                                  !stoppingToken.IsCancellationRequested)
 		{
 			Set(status => status with { Basil = UpdateState.Failed, BasilVersion = null });
-			logger.LogWarning(exception, "Skipped checking for updates because the release feed could not be reached:");
+			logger.LogWarning(exception, "! error update check: release feed unreachable");
 		}
 	}
 

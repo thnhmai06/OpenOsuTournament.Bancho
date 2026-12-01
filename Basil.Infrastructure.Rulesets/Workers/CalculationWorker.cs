@@ -33,7 +33,7 @@ internal sealed class CalculationWorker(
 		}
 		catch (Exception exception)
 		{
-			logger.LogError(exception, "The calculation worker stopped");
+			logger.LogError(exception, "✗ fail calculation worker");
 		}
 	}
 
@@ -75,11 +75,11 @@ internal sealed class CalculationWorker(
 		}
 		catch (OperationCanceledException) when (!ct.IsCancellationRequested)
 		{
-			logger.LogWarning("The calculation of {What} was not ready in time", what);
+			logger.LogWarning("! slow calculation of={What}", what);
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
-			logger.LogWarning(exception, "The calculation of {What} failed:", what);
+			logger.LogWarning(exception, "! error calculation of={What}", what);
 		}
 
 		return default;
