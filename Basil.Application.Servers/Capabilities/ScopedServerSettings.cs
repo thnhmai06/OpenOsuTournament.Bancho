@@ -32,8 +32,9 @@ public readonly struct ScopedServerSettings
 
 		var scoped = _scoped;
 		return await _scoped.Server.Settings.UpdateAsync(change, (current, changed) =>
+			// Without the system side the technical sections stay as they are; without the people side, the people sections.
 			(scoped.ManagesSystem || WithPeopleOf(changed, current) == current) &&
-			(scoped.ManagesPeople || WithPeopleOf(current, changed) == changed));
+			(scoped.ManagesPeople || WithPeopleOf(changed, current) == changed));
 	}
 
 	/// <summary>The settings <paramref name="to" /> with the people sections of <paramref name="from" />.</summary>
