@@ -21,8 +21,8 @@ The `!mp` commands support tournament operations such as creating and configurin
 players, and controlling room countdowns.
 
 Commands run using the connection of the person who typed them, so they require that person's own privileges. BasilBot
-only replies; its messages and server announcements bypass user privilege checks. The command handler and
-announcement handlers are implemented in `Basil.Infrastructure.Bot` and run in the server for the osu! client and IRC.
+only replies; its messages and server announcements bypass user privilege checks. Commands and announcements work the
+same from the osu! client and from IRC.
 
 Room countdowns belong to the room, not to BasilBot. A countdown that starts a round is cancelled when the round's
 settings change; countdowns stop when the round starts or is aborted or the room closes. BasilBot announces the
