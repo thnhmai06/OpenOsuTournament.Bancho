@@ -86,7 +86,8 @@ There is no audience role: someone outside a room is a Viewer of it (below).
 
 The power of an actor in a room is the higher of two things: the room role they hold, and the room power their account
 privileges give. `Tournament` gives creator power in every tournament room, whether or not the user is in it. A
-`Player` added as a referee manages that room although they have no `Tournament`. `owner`
+`Player` added as a referee manages that room although they have no `Tournament`. In a normal room the console and an
+Owner hold the host's power (decision 22, not implemented yet). `owner`
 
 ## The two kinds of room
 
@@ -104,7 +105,7 @@ privileges give. `Tournament` gives creator power in every tournament room, whet
 | Referees, separate creator | No | Yes, up to 8 referees |
 | `!mp` | Every command except the referee ones | Every command |
 | When empty | Closed at once | Closed after 15 minutes empty |
-| Anticheat alerts go to | Moderators | The room's staff and/or Moderators |
+| Anticheat alerts go to | The room's chat, publicly | The room's staff (creator and referees) |
 
 A normal room is a temporary place to play together. A tournament room is the container of one managed match. The
 difference is purpose, not only permission. `owner`
@@ -178,7 +179,7 @@ only on users who hold none of Moderator, Developer, Tournament and Owner.
 | TR-10 | Player | Is disconnected or leaves mid-round and comes back with the link. | As bancho.py (round, slot, team). | bancho |
 | TR-11 | System | Keeps an empty room open for 15 minutes, warning before it closes. | Then closes it and ends the match. | owner |
 | TR-12 | Viewer | Reads the room record, the match report and `#mp_<MatchId>` of a `make` room. | Read only. | owner |
-| TR-13 | Viewer | Looks for a `makeprivate` room. | Answered as if it did not exist, everywhere. Only the creator, the referees, the people in the room and `Tournament` see it. | owner |
+| TR-13 | Viewer | Looks for a `makeprivate` room. | Answered as if it did not exist, everywhere. Only the creator, the referees, the people in the room, `Tournament`, Moderators and Owners see it; Moderators and Owners read only. | owner |
 | TR-14 | Silenced player | Plays in a tournament room. | Allowed by the server; whether they may play is the referees' call. | owner |
 
 ### Room commands
@@ -243,7 +244,7 @@ Spectating is one concept, whether through the osu! client or the API.
 | --- | --- | --- | --- | --- |
 | TC-1 | Tournament | Watches a tournament room with the tourney client. | `make` rooms without the password; `makeprivate` rooms by role (every tourney client holds `Tournament`). | owner, bancho |
 | TC-2 | Tournament | Asks for a normal room. | Not found. | owner |
-| TC-3 | Tournament | Reads `#mp_<MatchId>` from the tourney client. | Read only, unless the account is a referee of the room. | owner |
+| TC-3 | Tournament | Reads and writes `#mp_<MatchId>` from the tourney client. | `Tournament` writes from every client (owner, 2026-12-02). | owner |
 
 ### Match report and room record (API)
 
@@ -352,10 +353,10 @@ tournament rooms).
 
 | Action | Normal room | Tournament room (`make`) | Tournament room (`makeprivate`) |
 | --- | --- | --- | --- |
-| See the room exists | Lobby listing (everyone) | Viewer | Player, Referee, Creator, `Tournament` |
+| See the room exists | Lobby listing (everyone) | Viewer | Player, Referee, Creator, `Tournament`, Moderator, Owner |
 | Join | Everyone (password if set) | Anyone with the link | Anyone with the link |
 | Read the chat | Player | Viewer | Player |
-| Write the chat | Player | Player (tourney client read only unless referee) | Player |
+| Write the chat | Player | Player, from any client | Player |
 | Read the room record and the report | — | Viewer | Player |
 | Tourney client | — | `Tournament` | `Tournament` |
 | Change own slot, team, mods (freemod), ready | Player | Player | Player |
@@ -461,8 +462,10 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
 19. A running round locks only gameplay (beatmap, mode, mods, freemod, team type, win condition, size) and the slots,
     teams included; name, password and privacy can change.
 20. Moderator and above pass the `Profiles` lock and may send private messages past blocks and friends-only settings.
-21. The `Rooms` lock stays and stops the opening of every room, of either kind, with no exemption (`Tournament`
-    included). `owner`, 2026-12-02
+21. The `Rooms` lock stays and stops the opening of every room, of either kind. An Owner passes every lock (`Rooms`,
+    `Beatmapsets` and the others); no other privilege does (`Tournament` included). `owner`, 2026-12-02
+22. The console and an Owner hold the host's full management power in a normal room. Moderators and Owners read every
+    private tournament room and match (record, report, stream, `#mp`) without gaining write or management. `owner`, 2026-12-02
 
 ## Documents to update
 
