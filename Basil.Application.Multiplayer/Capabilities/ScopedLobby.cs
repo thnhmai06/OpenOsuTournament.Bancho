@@ -64,7 +64,7 @@ public readonly struct ScopedLobby
 		if (Lacks(UserPrivileges.Player)) return LobbyResult.Denied;
 		if (kind is RoomKind.Tournament && Lacks(UserPrivileges.Tournament)) return LobbyResult.Denied;
 
-		if (await Lobby.IsRoomCreationLockedAsync(ct)) return LobbyResult.Locked;
+		if (await Lobby.IsRoomCreationLockedAsync(Privileges, ct)) return LobbyResult.Locked;
 
 		if (kind is RoomKind.Tournament && await Lobby.TooManyTournamentRoomsAsync(Actor.Record, ct))
 			return LobbyResult.TooManyRooms;
@@ -100,6 +100,7 @@ public readonly struct ScopedLobby
 
 		return !match.Value.IsPrivate
 		       || !Lacks(UserPrivileges.Tournament)
+		       || Privileges.ReadsEveryTournamentMatch
 		       || await Lobby.Context.Matches.IsVisibleToAsync(match, Actor.Record, ct);
 	}
 

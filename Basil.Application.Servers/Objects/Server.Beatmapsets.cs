@@ -2,6 +2,7 @@ using Basil.Application.Shared.Diagnostics;
 using Basil.Application.Beatmaps.Persistence;
 using Basil.Application.Shared.Settings;
 using Basil.Domain.Content;
+using Basil.Domain.Users;
 
 namespace Basil.Application.Servers.Objects;
 
@@ -19,9 +20,9 @@ public readonly struct ServerBeatmapsets
 		_server = server;
 	}
 
-	internal async Task<bool> IsLockedAsync(Locks area, CancellationToken ct)
+	internal async Task<bool> IsLockedAsync(Locks area, UserPrivileges actor, CancellationToken ct)
 	{
-		return (await _server.Context.Settings.GetAsync(ct)).Locks.HasFlag(area);
+		return (await _server.Context.Settings.GetAsync(ct)).Locks.LocksOut(area, actor);
 	}
 
 	internal async Task<(ServerActionResult Outcome, BeatmapsetImportResult? Import)> UploadAsync(Stream archive,

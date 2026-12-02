@@ -17,7 +17,7 @@ public readonly struct ScopedServerBeatmapsets
 	{
 		if (!_scoped.ManagesPeople) return ServerActionResult.Denied;
 
-		return await _scoped.Server.Beatmapsets.IsLockedAsync(Locks.Beatmapsets, ct)
+		return await _scoped.Server.Beatmapsets.IsLockedAsync(Locks.Beatmapsets, _scoped.Privileges, ct)
 			? ServerActionResult.Locked
 			: ServerActionResult.Ok;
 	}

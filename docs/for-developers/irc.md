@@ -137,8 +137,7 @@ nickname `502`, and a change `501`. There are no user modes and no `+o`/`+v`: no
   connection is already in does nothing.
 * A public tournament room's channel can be read by anyone; a private one by a connection that takes part in the room: a
   seated player, an observing osu!tourney client, the creator or a referee whose privileges include `Player`, or an
-  account with `Tournament`. Writing needs a seat, the referee or creator role, or `Tournament`; a tourney client is
-  read only unless its account is an actual referee or creator. `JOIN #mp_5` is `473` when the room exists and
+  account with `Tournament`. Writing needs a seat, the referee or creator role, or `Tournament`, from any client. `JOIN #mp_5` is `473` when the room exists and
   the caller may not enter, `403` when it does not exist. `LIST` lists only the room channels the connection could join.
 * A creator or referee joins the room channel with an ordinary `JOIN` and stays in it after leaving a slot.
 * `LIST` shows the visible general channels the connection may read, and the joinable room channels.

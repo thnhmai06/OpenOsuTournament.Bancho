@@ -267,9 +267,9 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 		                                   creator.Equals(room.Creator)) >= max;
 	}
 
-	internal async Task<bool> IsRoomCreationLockedAsync(CancellationToken ct = default)
+	internal async Task<bool> IsRoomCreationLockedAsync(UserPrivileges actor, CancellationToken ct = default)
 	{
-		return (await Context.Settings.GetAsync(ct)).Locks.HasFlag(Locks.Rooms);
+		return (await Context.Settings.GetAsync(ct)).Locks.LocksOut(Locks.Rooms, actor);
 	}
 
 	internal async Task<(Room? Room, LobbyResult Outcome)> OpenRoomAsync(UserRecord creator, StableSession? seat,

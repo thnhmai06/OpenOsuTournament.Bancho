@@ -33,7 +33,7 @@ A room is `Normal` or `Tournament` for its whole life (`RoomKind`, a Domain valu
 
 **Privacy.** A normal room is never private; asking for it answers `NotTournament`. `makeprivate` and `!mp private on|off` hide a tournament room from Viewers; turning it on removes from the room channel every member who can no longer read it and ends their room streams.
 
-**Opening limits.** `Locks.Rooms` stops the opening of every room, of either kind, with no exemption. A tournament room also needs `Tournament`, and an account may have at most `Rooms.MaxTournamentRoomsPerAccount` (default 32) open.
+**Opening limits.** `Locks.Rooms` stops the opening of every room, of either kind, except for an Owner, who passes every lock. A tournament room also needs `Tournament`, and an account may have at most `Rooms.MaxTournamentRoomsPerAccount` (default 32) open.
 
 ## Room behavior and authority
 
@@ -102,7 +102,7 @@ everyone. Private never changes who can join: whoever has the invite link (room 
 The view restriction covers everything the match owns: the match record, its rounds, its events, its report and the
 relation that says which scores were played in which round. It does not cover independent resources the room only links
 to: a score with its replay and leaderboards is read by its own id as before, and beatmaps and users stay as they are.
-`Room.CanBeViewedBy` is the one rule for reading an open room (a public tournament room is seen by everyone; a private one, and a normal room, by those who take part in it; in a tournament room `Tournament` takes part); `!mp settings`, IRC, the API and `ScopedLobby.CanViewAsync` all use it. The room channel follows it: a normal room's channel is read and written only by its people; a tournament room's channel is read by whoever may view the room and written by its players, referees, creator and `Tournament`, except that a tourney client writes only as an actual referee or creator. `ScopedLobby.CanViewAsync` is the single gate for the match-owned data.
+`Room.CanBeViewedBy` is the one rule for reading an open room (a public tournament room is seen by everyone; a private one, and a normal room, by those who take part in it; in a tournament room `Tournament` takes part; a Moderator or Owner also reads every private tournament room and match, and gains no write and no management by it); `!mp settings`, IRC, the API and `ScopedLobby.CanViewAsync` all use it. The room channel follows it: a normal room's channel is read and written only by its people; a tournament room's channel is read by whoever may view the room and written by its players, referees, creator and `Tournament`, from any client, the tourney client included. `ScopedLobby.CanViewAsync` is the single gate for the match-owned data.
 
 A match listing is narrowed to its asker with `MatchQuery.LimitTo(effective, viewer)`, and a single match is checked with
 `ScopedLobby.CanViewAsync`; both apply the same rule (`IMatchRepository.IsVisibleToAsync` is the check for one match).

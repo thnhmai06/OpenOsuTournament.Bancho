@@ -45,5 +45,8 @@ public static class UserPrivilegesExtensions
 		{
 			return (held & required) == required;
 		}
+
+		/// <summary>Gets whether the privileges let their holder read every tournament match, private ones included: a Moderator or an Owner. Reading only; it gives no write in the room's chat and no management.</summary>
+		public bool ReadsEveryTournamentMatch => (held & (UserPrivileges.Moderator | UserPrivileges.Owner)) != 0;
 	}
 }

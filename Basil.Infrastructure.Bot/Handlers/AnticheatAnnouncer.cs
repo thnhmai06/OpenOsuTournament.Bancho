@@ -28,9 +28,14 @@ internal sealed class AnticheatAnnouncer(
 
 		var reason = string.Join(", ", flagged.Signs.SignNames());
 		var playerName = flagged.Player.Record.Value.Name;
-		var channelMessage = replies.Text(BotReply.AnnounceAnticheatFlagRoom,
-			new { player = playerName, reason });
-		await server.SayAsync(channels.Of(room), channelMessage, ct: ct);
+
+		if (room.Kind is not Basil.Domain.Multiplayer.Room.RoomKind.Tournament)
+		{
+			var channelMessage = replies.Text(BotReply.AnnounceAnticheatFlagRoom,
+				new { player = playerName, reason });
+			await server.SayAsync(channels.Of(room), channelMessage, ct: ct);
+			return;
+		}
 
 		var pmMessage = replies.Text(BotReply.AnnounceAnticheatFlagPm,
 			new { room = room.MatchId is { } matchId ? "#" + matchId : replies.Text(BotReply.MpThisRoom), name = room.Settings.Name, player = playerName, reason });
@@ -39,9 +44,6 @@ internal sealed class AnticheatAnnouncer(
 
 	private async Task WhisperStaffAsync(Room room, string text, CancellationToken ct)
 	{
-		// A normal room has no creator role or referees; its alerts reach the moderators only.
-		if (room.Kind is not Basil.Domain.Multiplayer.Room.RoomKind.Tournament) return;
-
 		await WhisperIfOnlineAsync(room.Creator);
 
 		foreach (var referee in room.Referees)

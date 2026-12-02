@@ -71,12 +71,13 @@ public sealed class Room
 		       (!member.Has(RoomPrivileges.Moderators) || effective.Allows(UserPrivileges.Player));
 	}
 
-	/// <summary>Gets whether a user may see the room, read its settings and target it: a normal room only by those who take part in it, a public tournament room by everyone, a private one only by those who take part in it.</summary>
+	/// <summary>Gets whether a user may see the room, read its settings and target it: a normal room only by those who take part in it, a public tournament room by everyone, a private one only by those who take part in it and by Moderators and Owners.</summary>
 	/// <param name="user">The user.</param>
 	/// <param name="effective">The effective privileges of the user's account.</param>
 	public bool CanBeViewedBy(UserRecord user, UserPrivileges effective)
 	{
-		return (Kind is RoomKind.Tournament && !Settings.IsPrivate) || Involves(user, effective);
+		return (Kind is RoomKind.Tournament && (!Settings.IsPrivate || effective.ReadsEveryTournamentMatch)) ||
+		       Involves(user, effective);
 	}
 
 	/// <summary>Closes the room, ending the round in progress as aborted; refused when it is already closed.</summary>

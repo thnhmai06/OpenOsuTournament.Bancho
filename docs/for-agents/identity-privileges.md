@@ -73,11 +73,13 @@ touching users, connections, privileges, silences or the bot.
   no reply can start a command. It
   is the **one entry point that skips privilege checks**, because whoever sits at the console owns the machine; BasilBot
   itself acts with no privileges (its `Moderator` is display only).
-* **Locks freeze an area for everyone but its manager.** `ServerSettings.Locks` is one flags enum: `Accounts`
-  (registration; `Owner`), `Rooms` (creation; `Tournament`), `Beatmapsets` (upload and delete on every entry
-  point; `Tournament`, while the file watcher keeps running) and `Profiles` (a user changing their own username,
-  country, avatar or password; a Moderator or Owner is not held by the lock and may change an account under them). A lock covers create, change and delete. It
-  is checked in Application, never in a transport, and refuses with a `Locked` outcome.
+* **Locks freeze an area for everyone but an Owner.** `ServerSettings.Locks` is one flags enum: `Accounts`
+  (registration), `Rooms` (opening a room of either kind), `Beatmapsets` (upload and delete on every entry point, while
+  the file watcher keeps running) and `Profiles` (a user changing their own username, country, avatar or password; a
+  Moderator or Owner is not held by it and may change an account under them). A set lock holds every actor except one
+  with `Owner` (owner decision 2026-12-02); no other privilege exempts. Registration has no actor, so `Accounts` holds
+  everyone who signs up. A lock covers create, change and delete. It is checked in Application, never in a transport,
+  and refuses with a `Locked` outcome.
 * **Sessions and tokens.** One concept covers a sign-in, its token and its connection: the `Session`, one row in
   `sessions` with the auth data and the connection data together. There is no separate connection table, no connection
   history and no IRC key. Domain stores it as `SessionRecord` (the `Id` and the `SessionData`: the user, type, start, device (address and

@@ -96,6 +96,9 @@ the `.crt` file; it must cover every name above):
 then run `docker compose restart nginx`. Basil needs no change and no restart. A wildcard certificate for `<domain>` and
 `*.<domain>` from a public authority works, and Basil has no ACME client: obtain and renew the certificate yourself.
 
+HSTS is off by default; turn it on once you mount a trusted certificate, by uncommenting the `Strict-Transport-Security`
+line in `docker/nginx/nginx.conf`.
+
 ### Behind Cloudflare
 
 Cloudflare may proxy the HTTP records. Mount `docker/nginx/cloudflare.conf` over `/etc/nginx/real-ip.conf` in the
