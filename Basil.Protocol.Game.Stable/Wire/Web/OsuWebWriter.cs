@@ -19,12 +19,20 @@ public static class OsuWebWriter
 		var lines = new List<string>
 		{
 			string.Create(CultureInfo.InvariantCulture,
-				$"{reply.RankedStatus}|false|{reply.BeatmapId}|{reply.BeatmapsetId}|{reply.Rows.Count}|0"),
-			"0", reply.BeatmapName, "10.0", string.Empty
+				$"{reply.RankedStatus}|false|{reply.BeatmapId}|{reply.BeatmapsetId}|{reply.Rows.Count}|0|"),
+			"0", reply.BeatmapName, "10.0"
 		};
-		lines.AddRange(reply.Rows.Select(row => string.Create(CultureInfo.InvariantCulture,
-			$"{row.ScoreId}|{row.PlayerName}|{row.TotalScore}|{row.MaxCombo}|{row.Num50}|{row.Num100}|{row.Num300}|{row.NumMiss}|{row.NumKatu}|{row.NumGeki}|{(row.FullCombo ? 1 : 0)}|{row.Mods}|{row.PlayerId}|{row.Rank}|{row.UnixTime}|1")));
+		// With no scores the client gets two empty lines: no personal best and no list.
+		lines.Add(reply.Rows.Count == 0 || reply.PersonalBest is null ? string.Empty : Row(reply.PersonalBest));
+		if (reply.Rows.Count == 0) lines.Add(string.Empty);
+		lines.AddRange(reply.Rows.Select(Row));
 		return string.Join('\n', lines);
+	}
+
+	private static string Row(LeaderboardRow row)
+	{
+		return string.Create(CultureInfo.InvariantCulture,
+			$"{row.ScoreId}|{row.PlayerName}|{row.TotalScore}|{row.MaxCombo}|{row.Num50}|{row.Num100}|{row.Num300}|{row.NumMiss}|{row.NumKatu}|{row.NumGeki}|{(row.FullCombo ? 1 : 0)}|{row.Mods}|{row.PlayerId}|{row.Rank}|{row.UnixTime}|1");
 	}
 
 	/// <summary>Writes the friend list: one user id per line.</summary>
@@ -34,10 +42,10 @@ public static class OsuWebWriter
 	}
 
 	/// <summary>Writes the answer to a beatmap info request: one line per known beatmap.</summary>
-	public static string BeatmapInfo(IEnumerable<BeatmapInfoResponse> beatmaps)
+	public static string BeatmapInfo(IEnumerable<BeatmapInfoLine> beatmaps)
 	{
 		return string.Join('\n', beatmaps.Select(map => string.Create(CultureInfo.InvariantCulture,
-			$"{map.Index}|{map.MapId}|{map.MapSetId}|{map.ThreadId}|{map.RankedStatus}|{Grade(map.GradeOsu)}|{Grade(map.GradeCatch)}|{Grade(map.GradeTaiko)}|{Grade(map.GradeMania)}|{map.Checksum}")));
+			$"{map.Index}|{map.MapId}|{map.MapSetId}|{map.Checksum}|{map.RankedStatus}|{string.Join('|', map.Grades)}")));
 	}
 
 	/// <summary>Writes an osu!direct result list.</summary>
@@ -95,11 +103,6 @@ public static class OsuWebWriter
 		return Math.Round(number, 2) is var rounded and not 0
 			? rounded.ToString("0.0#", CultureInfo.InvariantCulture)
 			: string.Empty;
-	}
-
-	private static string Grade(sbyte grade)
-	{
-		return grade < 0 ? "N" : grade.ToString(CultureInfo.InvariantCulture);
 	}
 
 	private static string Difficulty(DirectDifficulty difficulty)

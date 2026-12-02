@@ -85,6 +85,26 @@ internal sealed class EfScoreRepository(DatabaseSession database) : IScoreReposi
 		return new Page<ScoreRecord>(rows.Select(ToScore).ToList(), hasNext);
 	}
 
+	public async Task<IReadOnlyList<ScoreRecord>> ListBestAsync(int userId,
+		IReadOnlyCollection<Md5Hash> beatmapHashes, CancellationToken ct = default)
+	{
+		var values = beatmapHashes.Select(hash => hash.HashValue).ToList();
+		var rows = await database.ReadAsync(async (ScoresDbContext context) =>
+		{
+			var mine = context.Scores.Where(s => s.UserId == userId && s.IsPassed && s.BeatmapHash != null &&
+			                                     values.Contains(s.BeatmapHash));
+			// The best play of a beatmap in a ruleset is the highest score; the earlier play and then the lower id win a tie.
+			return await mine.Where(s => !mine.Any(other => other.BeatmapHash == s.BeatmapHash && other.Mode == s.Mode &&
+			                                                (other.TotalScore > s.TotalScore ||
+			                                                 (other.TotalScore == s.TotalScore &&
+			                                                  (other.Timestamp < s.Timestamp ||
+			                                                   (other.Timestamp == s.Timestamp && other.Id < s.Id))))))
+				.Take(ListLimits.Ceiling)
+				.ToListAsync(ct);
+		}, ct);
+		return [.. rows.Select(ToScore)];
+	}
+
 	public Task SetPpAsync(int id, double pp)
 	{
 		return database.WriteAsync((ScoresDbContext context) => context.Scores.Where(score => score.Id == id)

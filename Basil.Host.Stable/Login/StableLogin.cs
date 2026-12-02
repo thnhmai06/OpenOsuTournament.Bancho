@@ -6,6 +6,7 @@ using Basil.Application.Sessions.Persistence;
 using Basil.Application.Sessions.Registry;
 using Basil.Application.Users;
 using System.Net;
+using Basil.Application.Chat.Objects;
 using Basil.Application.Chat.Registry;
 using Basil.Application.Scores.Messages;
 using Basil.Application.Shared.Settings;
@@ -69,7 +70,7 @@ internal sealed class StableLogin(
 		}
 
 		if (request.BlockNonFriendDms) await sender.Send(new SetPmPrivate(connection, true), ct);
-		return (connection.Token, await WelcomeAsync(connection, ct));
+		return (connection.Token, await WelcomeAsync(connection, context.Request.Host.Host, ct));
 	}
 
 	private static bool TryParse(byte[] body, out LoginRequest request, out ClientBuild client)
@@ -100,13 +101,18 @@ internal sealed class StableLogin(
 		};
 	}
 
-	private async Task<byte[]> WelcomeAsync(Session connection, CancellationToken ct)
+	private async Task<byte[]> WelcomeAsync(Session connection, string host, CancellationToken ct)
 	{
 		var user = connection.Siblings;
 		var now = clock.GetUtcNow();
 		var effective = user.EffectivePrivileges(now);
 		var privileges = StableView.Privileges(effective);
-		var motd = (await sender.Send(new ReadSettings(), ct)).General.Motd;
+		var settings = await sender.Send(new ReadSettings(), ct);
+		var motd = settings.General.Motd;
+		// The client takes absolute URLs; the icon is served by the assets host of the domain it logged in on.
+		var icon = settings.MenuIcon.Image is { } image
+			? image.IsOffline ? $"https://assets.{host[(host.IndexOf('.') + 1)..]}/menu/icon" : image.Value
+			: string.Empty;
 		var friends = (await sender.Send(new ListFriends(connection, user.Record.Id), ct)).Users;
 		var silenceSeconds = user.Record.Value.IsSilenced(now)
 			? (int)(user.Record.Value.SilencedEnd!.Value - now).TotalSeconds
@@ -126,9 +132,13 @@ internal sealed class StableLogin(
 			if (silenceSeconds > 0) writer.SilenceEnd(silenceSeconds);
 			if (!string.IsNullOrEmpty(motd)) writer.Notification(motd);
 			writer.FriendsList([.. friends.Select(friend => friend.Id)]);
-			foreach (var channel in channels.VisibleTo(connection))
+			// The client joins every channel it is shown, and cannot be in the lobby at login.
+			foreach (var channel in channels.VisibleTo(connection).Where(channel =>
+				         channel.Record.Value.AutoJoin && channel.Name != GeneralChannel.LobbyName))
 				writer.ChannelInfo(channel.Name, channel.Topic, channel.Members.Count);
 			writer.ChannelInfoEnd();
+			writer.MainMenuIcon(icon,
+				icon.Length == 0 ? string.Empty : settings.MenuIcon.Url?.AbsoluteUri ?? string.Empty);
 			foreach (var (other, stats) in others)
 			{
 				StableView.WritePresence(writer, other, stats, now);

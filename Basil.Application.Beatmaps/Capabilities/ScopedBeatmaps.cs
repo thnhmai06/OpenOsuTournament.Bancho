@@ -15,16 +15,16 @@ public readonly struct ScopedBeatmaps
 		_privileges = actor?.EffectivePrivileges(clock.GetUtcNow()) ?? UserPrivileges.None;
 	}
 
-	/// <summary>Tells whether the caller may see the set.</summary>
-	public bool CanView(BeatmapsetRecord set)
+	/// <summary>Tells whether the set appears in listings the caller reads.</summary>
+	public bool CanList(BeatmapsetRecord set)
 	{
-		return set.CanBeViewedBy(_privileges);
+		return set.CanBeListedBy(_privileges);
 	}
 
-	/// <summary>Tells whether the caller may see the beatmap.</summary>
-	public bool CanView(BeatmapRecord map)
+	/// <summary>Tells whether the beatmap appears in listings the caller reads.</summary>
+	public bool CanList(BeatmapRecord map)
 	{
-		return map.CanBeViewedBy(_privileges);
+		return map.CanBeListedBy(_privileges);
 	}
 
 	/// <summary>Narrows a search to what the caller may see.</summary>

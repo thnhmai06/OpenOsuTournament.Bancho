@@ -4,6 +4,7 @@ using Basil.Application.Scores.Persistence;
 using Basil.Application.Shared.Paging;
 using Basil.Application.Users.Persistence;
 using Basil.Application.Users.Registry;
+using Basil.Domain.Game;
 using Basil.Domain.Scores;
 using Basil.Domain.Users;
 using Basil.Shared.Structures.Cryptography;
@@ -39,17 +40,26 @@ internal sealed class ScoreQueries(IBeatmapRepository beatmaps, IScoreRepository
 				break;
 		}
 
+		GameMods? mods = request.Type == LeaderboardType.Mods ? request.Mods : null;
 		var page = await scores.ListAsync(
-			new ScoreQuery(BeatmapHash: request.BeatmapHash,
-				Mods: request.Type == LeaderboardType.Mods ? request.Mods : null, UserIds: userIds,
+			new ScoreQuery(BeatmapHash: request.BeatmapHash, Mods: mods, UserIds: userIds,
 				BestPerPlayer: true, Mode: request.Mode),
 			new PageRequest(0, LeaderboardSize), ct);
+		var mine = (await scores.ListAsync(
+			new ScoreQuery(BeatmapHash: request.BeatmapHash, Mods: mods, UserIds: new HashSet<int> { me.Id },
+				BestPerPlayer: true, Mode: request.Mode),
+			new PageRequest(0, 1), ct)).Items.FirstOrDefault();
 		var ids = page.Items.Select(score => score.Value.UserId).OfType<int>().Distinct().ToArray();
 		var names = (await users.GetManyAsync(ids, ct)).ToDictionary(user => user.Id, user => user.Value.Name);
 		var entries = page.Items.Select(score => new LeaderboardEntry(score,
 			score.Value.UserId is { } id && names.TryGetValue(id, out var name) ? name : "?")).ToList();
 
-		return new Leaderboard(map, entries);
+		// shortcut: a best outside the listed scores is placed one past the list; count the better scores if players ask for the real place.
+		var place = mine is null ? -1 : page.Items.ToList().FindIndex(score => score.Id == mine.Id);
+		var personalBest = mine is null
+			? null
+			: new PersonalBest(new LeaderboardEntry(mine, me.Value.Name), place < 0 ? LeaderboardSize + 1 : place + 1);
+		return new Leaderboard(map, entries, personalBest);
 	}
 
 	/// <summary>Lists the scores matching a player and a beatmap filter, or says which of the two was not found.</summary>

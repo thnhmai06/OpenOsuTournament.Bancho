@@ -1,5 +1,4 @@
 using Basil.Application.Beatmaps.Messages;
-using Basil.Application.Beatmaps.Objects;
 using Basil.Application.Beatmaps.Persistence;
 using Basil.Application.Beatmaps.Storage;
 using Basil.Domain.Beatmaps;
@@ -9,14 +8,12 @@ namespace Basil.Infrastructure.Beatmaps.Handlers;
 
 internal sealed class OpenBeatmapFileHandler(
 	IBeatmapRepository beatmaps,
-	IBeatmapsetStorage storage,
-	Beatmapsets beatmapsets)
+	IBeatmapsetStorage storage)
 	: IRequestHandler<OpenBeatmapFile, BeatmapFile?>
 {
 	public async ValueTask<BeatmapFile?> Handle(OpenBeatmapFile request, CancellationToken ct)
 	{
 		if (await beatmaps.GetAsync(request.BeatmapId, ct) is not { } map ||
-		    !beatmapsets.ScopeTo(request.Actor).CanView(map) ||
 		    FileOf(map, request.Type) is not { } name)
 			return null;
 
