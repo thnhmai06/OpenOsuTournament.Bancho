@@ -24,6 +24,8 @@ public sealed record ServerSettings
 
 	public MultiplayerSettings Multiplayer { get; init; } = new();
 
+	public RoomsSettings Rooms { get; init; } = new();
+
 	public BotSettings Bot { get; init; } = new();
 
 	public CorsSettings Cors { get; init; } = new();
@@ -282,6 +284,17 @@ public sealed record ServerSettings
 	public sealed record MultiplayerSettings
 	{
 		public RoundSettings Rounds { get; init; } = new();
+	}
+
+	public sealed record RoomsSettings
+	{
+		public int MaxTournamentRoomsPerAccount
+		{
+			get;
+			init => field = value is >= 1 and <= 1000
+				? value
+				: throw new ArgumentOutOfRangeException(nameof(value), value, "The number must be from 1 to 1000.");
+		} = 32;
 	}
 
 	public sealed record RoundSettings

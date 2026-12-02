@@ -32,7 +32,7 @@ internal sealed class RoomDetails(UserDetails users, CommandActions actions, Act
 		}
 
 		fields.AddRange(room.Slots.Select(slot =>
-			($"Slot {slot.Index + 1}", $"{slot.Player}{(slot.Host ? " (H)" : string.Empty)}  {slot.Status}",
+			($"Slot {slot.Index}", $"{slot.Player}{(slot.Host ? " (H)" : string.Empty)}  {slot.Status}",
 				Ink.Text)));
 		var list = new List<DetailAction>();
 		if (room.Host.Length > 0)
@@ -135,7 +135,7 @@ internal sealed class RoomDetails(UserDetails users, CommandActions actions, Act
 	private DetailView Players(RoomItem room)
 	{
 		var fields = room.Slots.Select(slot =>
-				($"Slot {slot.Index + 1}", $"{slot.Player}{(slot.Host ? " (H)" : string.Empty)}  {slot.Status}",
+				($"Slot {slot.Index}", $"{slot.Player}{(slot.Host ? " (H)" : string.Empty)}  {slot.Status}",
 					Ink.Text))
 			.ToList();
 		var list = room.Slots.Select(slot => DetailAction.OpenAsync(slot.Player,

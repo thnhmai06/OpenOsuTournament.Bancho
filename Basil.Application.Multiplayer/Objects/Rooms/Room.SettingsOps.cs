@@ -28,6 +28,10 @@ public sealed partial class Room
 	{
 		using (Enter())
 		{
+			// A tournament room never has an empty password: asking for none asks for a new random one.
+			if (Kind is RoomKind.Tournament && change.Password is { Length: 0 })
+				change = change with { Password = RoomPasswords.Generate() };
+
 			var (outcome, changed) = State.Settings.Configure(PlayerOf(actor), change);
 			if (changed)
 				Emit(new RoomSettingsChanged(this, change with { Password = null },

@@ -44,23 +44,24 @@ public readonly struct ScopedLobby
 		if (await OpenRefusalAsync(source) is { } refusal) return (null, refusal);
 
 		var seat = SeatFor(source);
-		return await Lobby.OpenRoomAsync(Actor.Record, seat, source is RoomSource.Game, name, password, isPrivate,
-			settings);
+		return await Lobby.OpenRoomAsync(Actor.Record, seat, KindOf(source), name, password, isPrivate, settings);
+	}
+
+	private static RoomKind KindOf(RoomSource source)
+	{
+		return source is RoomSource.Api ? RoomKind.Tournament : RoomKind.Normal;
 	}
 
 	private async Task<LobbyResult?> OpenRefusalAsync(RoomSource source, CancellationToken ct = default)
 	{
-		var required = source is RoomSource.Api
-			? UserPrivileges.Player
-			: UserPrivileges.Player | UserPrivileges.Player;
-		if (Lacks(required)) return LobbyResult.Denied;
+		var kind = KindOf(source);
+		if (Lacks(UserPrivileges.Player)) return LobbyResult.Denied;
+		if (kind is RoomKind.Tournament && Lacks(UserPrivileges.Tournament)) return LobbyResult.Denied;
 
-		if (await Lobby.IsRoomCreationLockedAsync(ct) &&
-		    Lacks(UserPrivileges.Tournament))
-			return LobbyResult.Locked;
+		if (await Lobby.IsRoomCreationLockedAsync(ct)) return LobbyResult.Locked;
 
-		var limited = Lacks(UserPrivileges.Tournament);
-		if (limited && Lobby.TooManyRooms(Actor.Record)) return LobbyResult.TooManyRooms;
+		if (kind is RoomKind.Tournament && await Lobby.TooManyTournamentRoomsAsync(Actor.Record, ct))
+			return LobbyResult.TooManyRooms;
 
 		return null;
 	}
@@ -104,8 +105,9 @@ public readonly struct ScopedLobby
 		var scope = this;
 		IReadOnlyList<Room> found =
 		[
-			.. Lobby.Rooms.Values.Where(room => !room.IsClosed && room.CanBeViewedBy(scope.Actor) && query.Includes(room))
-				.OrderBy(room => room.Id).Skip(page.Offset).Take(page.Fetch)
+			.. Lobby.Rooms.Values.Where(room => room is { IsClosed: false, Kind: RoomKind.Tournament } &&
+			                                    room.CanBeViewedBy(scope.Actor) && query.Includes(room))
+				.OrderBy(room => room.MatchId).Skip(page.Offset).Take(page.Fetch)
 		];
 		var (items, hasNext) = page.Slice(found);
 		return new Page<Room>(items, hasNext);

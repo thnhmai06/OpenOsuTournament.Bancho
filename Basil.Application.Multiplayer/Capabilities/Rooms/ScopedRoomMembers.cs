@@ -19,7 +19,18 @@ public readonly struct ScopedRoomMembers
 	{
 		return Task.FromResult(_scoped.Actor is StableSession actor
 			? _scoped.RequireJoin() is null
-				? _scoped.Room.JoinClaiming(actor, password, _scoped.ManagesAnyRoom)
+				? _scoped.Room.JoinClaiming(actor, password, false)
+				: RoomJoinResult.Denied
+			: RoomJoinResult.NotInRoom);
+	}
+
+	/// <summary>Takes the caller back into a tournament room without its password; only its creator and referees may, and a normal room cannot be rejoined this way.</summary>
+	public Task<RoomJoinResult> RejoinAsync()
+	{
+		return Task.FromResult(_scoped.Actor is StableSession actor
+			? _scoped.RequireJoin() is null && _scoped.Room.Kind is RoomKind.Tournament &&
+			  _scoped.Require(RoomPrivileges.Moderators) is null
+				? _scoped.Room.JoinClaiming(actor, string.Empty, true)
 				: RoomJoinResult.Denied
 			: RoomJoinResult.NotInRoom);
 	}
@@ -33,7 +44,7 @@ public readonly struct ScopedRoomMembers
 
 	public async Task<RoomTargetResult> KickAsync(int playerId)
 	{
-		if (_scoped.Require(RoomPrivileges.Staff) is not null) return RoomTargetResult.Denied;
+		if (_scoped.Require(_scoped.Managers) is not null) return RoomTargetResult.Denied;
 		return await _scoped.Room.Context.Users.FindAsync(playerId) is { } record
 			? RoomTargetResults.Of(_scoped.Room.Kick(_scoped.Actor.Record, record))
 			: RoomTargetResult.NotFound;
@@ -41,7 +52,7 @@ public readonly struct ScopedRoomMembers
 
 	public async Task<RoomTargetResult> BanAsync(int playerId)
 	{
-		if (_scoped.Require(RoomPrivileges.Moderators) is not null) return RoomTargetResult.Denied;
+		if (_scoped.Require(_scoped.Managers) is not null) return RoomTargetResult.Denied;
 		return await _scoped.Room.Context.Users.FindAsync(playerId) is { } record
 			? RoomTargetResults.Of(_scoped.Room.Ban(_scoped.Actor.Record, record))
 			: RoomTargetResult.NotFound;
@@ -49,7 +60,7 @@ public readonly struct ScopedRoomMembers
 
 	public async Task<RoomTargetResult> UnbanAsync(int playerId)
 	{
-		if (_scoped.Require(RoomPrivileges.Moderators) is not null) return RoomTargetResult.Denied;
+		if (_scoped.Require(_scoped.Managers) is not null) return RoomTargetResult.Denied;
 		return await _scoped.Room.Context.Users.FindAsync(playerId) is { } record
 			? RoomTargetResults.Of(_scoped.Room.Unban(record))
 			: RoomTargetResult.NotFound;
@@ -57,7 +68,7 @@ public readonly struct ScopedRoomMembers
 
 	public RoomInviteResult? RequireInvite()
 	{
-		return _scoped.Require(RoomPrivileges.Player | RoomPrivileges.Moderators) is null
+		return _scoped.Require(RoomPrivileges.Player | _scoped.Managers) is null
 			? null
 			: RoomInviteResult.Denied;
 	}
@@ -75,14 +86,17 @@ public readonly struct ScopedRoomMembers
 
 	public RoomJoinResult CheckObserver()
 	{
-		return _scoped.Actor is TourneySession ? RoomJoinResult.Ok : RoomJoinResult.NotObserver;
+		if (_scoped.Actor is not TourneySession) return RoomJoinResult.NotObserver;
+
+		// A tourney client never finds a normal room.
+		return _scoped.Room.Kind is RoomKind.Tournament ? RoomJoinResult.Ok : RoomJoinResult.Denied;
 	}
 
 	public Task<RoomJoinResult> ObserverJoinAsync()
 	{
-		return Task.FromResult(_scoped.Actor is TourneySession actor
-			? _scoped.Room.ObserverJoin(actor)
-			: RoomJoinResult.NotObserver);
+		return Task.FromResult(CheckObserver() is RoomJoinResult.Ok
+			? _scoped.Room.ObserverJoin((TourneySession)_scoped.Actor)
+			: CheckObserver());
 	}
 
 	public Task<RoomJoinResult> ObserverLeaveAsync()

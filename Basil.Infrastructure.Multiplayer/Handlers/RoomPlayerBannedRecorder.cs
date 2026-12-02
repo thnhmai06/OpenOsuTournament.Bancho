@@ -11,6 +11,9 @@ internal sealed class RoomPlayerBannedRecorder(
 {
 	public async ValueTask Handle(RoomPlayerBanned @event, CancellationToken ct)
 	{
+		// A normal room keeps no report.
+		if (@event.Room.Match is null) return;
+
 		if (@event.RoundProgress is { Completed: true } progress)
 			await rounds.CreateOrUpdateAsync(progress.Round);
 		await matchEvents.RecordAsync(

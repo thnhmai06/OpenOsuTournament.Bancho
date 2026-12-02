@@ -39,7 +39,7 @@ internal sealed class RoomOpenedLog(ILogger<RoomOpenedLog> logger) : INotificati
 {
 	public ValueTask Handle(LobbyRoomOpened notification, CancellationToken ct)
 	{
-		logger.LogInformation("+ open r{RoomId}", notification.Room.Id);
+		logger.LogInformation("+ open r{RoomId} {Kind} {Name}", notification.Room.WireId, notification.Room.Kind, notification.Room.Settings.Name);
 		return ValueTask.CompletedTask;
 	}
 }
@@ -48,7 +48,7 @@ internal sealed class RoomClosedLog(ILogger<RoomClosedLog> logger) : INotificati
 {
 	public ValueTask Handle(LobbyRoomClosed notification, CancellationToken ct)
 	{
-		logger.LogInformation("- close r{RoomId}", notification.Room.Id);
+		logger.LogInformation("- close r{RoomId}", notification.Room.WireId);
 		return ValueTask.CompletedTask;
 	}
 }
@@ -57,7 +57,7 @@ internal sealed class RoundStartedLog(ILogger<RoundStartedLog> logger) : INotifi
 {
 	public ValueTask Handle(RoomRoundStarted notification, CancellationToken ct)
 	{
-		logger.LogInformation("▶ round r{RoomId}.{Round} players={PlayerCount}", notification.Room.Id,
+		logger.LogInformation("▶ round r{RoomId}.{Round} players={PlayerCount}", notification.Room.WireId,
 			notification.Round.Index, notification.Players.Count);
 		return ValueTask.CompletedTask;
 	}
@@ -67,7 +67,7 @@ internal sealed class RoundEndedLog(ILogger<RoundEndedLog> logger) : INotificati
 {
 	public ValueTask Handle(RoomRoundEnded notification, CancellationToken ct)
 	{
-		logger.LogInformation("■ end r{RoomId}.{Round}", notification.Room.Id, notification.Round.Index);
+		logger.LogInformation("■ end r{RoomId}.{Round}", notification.Room.WireId, notification.Round.Index);
 		return ValueTask.CompletedTask;
 	}
 }

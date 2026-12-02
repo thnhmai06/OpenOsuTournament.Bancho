@@ -6,7 +6,34 @@ A `Room` is the live multiplayer state. It owns its slots, current round, settin
 
 This separation keeps current play state in one place while retaining the facts needed to understand completed matches.
 
-The room has two halves with the same name. The Domain `Room` (`Basil.Domain.Multiplayer`) holds the rules of the room on its own: slots, settings, authority, rounds and bans, as synchronous methods that answer `RoomActionResult` and identify players by `UserRecord`. The Domain `Room` holds no lock; a room is closed when its match has `EndedAt`, and each operation returns the round progress it caused, so a kick, ban, leave, slot lock or reseat that empties the round reports it. Reasons that need the lobby, a connection or another room are Application enums, one per category of operation: `LobbyResult` (opening a room), `RoomJoinResult` (joining, taking a seat, observing), `RoomInviteResult` (inviting) and `RoomTargetResult` (kick, ban, unban, referees, host, moving a player, setting a team; it adds `NotFound` and `TargetOffline`, which the Domain never returns). The Application `Room` holds that state in `State` and keeps the live half: it takes the room's one lock, calls the rule, publishes the event inside the lock, starts the score-wait step when the progress says the round ended, and does the steps that touch other objects (sessions, lobby, the score-wait timer, the password exemption for room managers). It keeps the map from each seated `UserRecord` to its live `StableSession`.
+The room has two halves with the same name. The Domain `Room` (`Basil.Domain.Multiplayer`) holds the rules of the room on its own: slots, settings, authority, rounds and bans, as synchronous methods that answer `RoomActionResult` and identify players by `UserRecord`. The Domain `Room` holds no lock; a room is closed when its match has `EndedAt`, and each operation returns the round progress it caused, so a kick, ban, leave, slot lock or reseat that empties the round reports it. Reasons that need the lobby, a connection or another room are Application enums, one per category of operation: `LobbyResult` (opening a room), `RoomJoinResult` (joining, taking a seat, observing), `RoomInviteResult` (inviting) and `RoomTargetResult` (kick, ban, unban, referees, host, moving a player, setting a team; it adds `NotFound` and `TargetOffline`, which the Domain never returns). The Application `Room` holds that state in `State` and keeps the live half: it takes the room's one lock, calls the rule, publishes the event inside the lock, starts the score-wait step when the progress says the round ended, and does the steps that touch other objects (sessions, lobby, the score-wait timer, the rejoin of a tournament room without its password). It keeps the map from each seated `UserRecord` to its live `StableSession`.
+
+## The two kinds of room
+
+A room is `Normal` or `Tournament` for its whole life (`RoomKind`, a Domain value fixed when the room opens). The difference is purpose, not only permission: a normal room is a temporary place to play together, a tournament room is the container of one managed, recorded match. The tables of [`docs/user-stories.md`](../user-stories.md) (the two kinds of room, NR-1 to NR-9, TR-1 to TR-14, room commands) are the specification; this page explains how the code holds them.
+
+| | Normal room | Tournament room |
+|---|---|---|
+| Opened by | Any `Player`, from the osu! client (`RoomSource.Game`) | `Tournament`, with `!mp make`, `!mp makeprivate`, `POST /v1/rooms` or the console (`RoomSource.Api`) |
+| Identity | `RoomId` only (`Room.WireId`) | `MatchId` for users (`Room.MatchId`), `RoomId` on the wire |
+| Lobby | Listed | Never listed, never sent to lobby watchers |
+| Password | Optional, set by the host | Always present; generated when none is given |
+| Managers (`Room.Managers`) | The host | Referees and the creator; `Tournament` acts as the creator |
+| Referees, creator role | None | Up to `RoomRules.MaxReferees` (8) referees |
+| Match report | None (`Room.Match` is `null`) | Kept |
+| When empty | Closed at once | Closed after 15 minutes |
+
+**RoomId and MatchId.** `RoomId` is the small number of the osu! wire; it is reused after the room closes, so only the Stable host, the lobby's own bookkeeping, the dashboard and the logs use it. `MatchId` is the id of the stored match and never repeats; it names a tournament room on every surface a user sees (`#mp_<MatchId>`, `/v1/rooms/{MatchId}`, `/v1/matches/{MatchId}`, BasilBot). A normal room has no `MatchId`, is not found by `Lobby.Find(matchId)` and has no API, live view or tourney client. The channel of a normal room has an internal name (`#mp_r<RoomId>`) that only its people can read and that the IRC host never lists.
+
+**Data and match.** Both kinds hold a `MatchData` (name, creator, start, end, privacy); only a tournament room holds a `MatchRecord`, whose value is that same object. The recorders of match events return at once when the room has no match.
+
+**Password.** The Domain refuses an empty password for a tournament room (`InvalidRoomSettingsException`); the Application `Room` replaces an empty one with a random one (8 characters from `a-z0-9`) at opening and when a password change asks for none. Every join checks the password, in both kinds. `!mp join <MatchId>` (`ScopedRoomMembers.RejoinAsync`) re-enters a tournament room without it, and only for its creator, its referees and `Tournament`.
+
+**Referees.** Only a tournament room has referees; `AddReferee` in a normal room answers `NotTournament`, a ninth referee `TooManyReferees`. Only the creator (and `Tournament`) changes the list.
+
+**Privacy.** A normal room is never private; asking for it answers `NotTournament`. `makeprivate` and `!mp private on|off` hide a tournament room from Viewers; turning it on removes from the room channel every member who can no longer read it and ends their room streams.
+
+**Opening limits.** `Locks.Rooms` stops the opening of every room, of either kind, with no exemption. A tournament room also needs `Tournament`, and an account may have at most `Rooms.MaxTournamentRoomsPerAccount` (default 32) open.
 
 ## Room behavior and authority
 
@@ -30,11 +57,13 @@ These roles have different owners and lifetimes:
 
 | Role | Held by | Authority |
 |---|---|---|
-| Creator | The user recorded as the match creator | Permanent room authority; may manage referees |
-| Referee | A user added by the creator | Room-management authority until removed |
-| Host | The seated osu! connection selected as host | In-client host operations; does not make its user a manager |
+| Creator | The user who opened a tournament room | Permanent room authority; may manage referees |
+| Referee | A user added by the creator (tournament room) | Room-management authority until removed |
+| Host | The seated osu! connection selected as host | In-client host controls; manages the room only in a normal room |
 
-Every room has a creator. The creator is not in the referee list and ranks above referees. A room created in game seats its creator as the first host. A room opened through the API or BasilBot seats the creator as host only when their game connection is online and not already in a room; the source that opens a room decides this, not a kind of room. A referee keeps authority when disconnected or unseated. There can be at most eight referees in addition to the creator.
+A tournament room has a creator, who is not in the referee list and ranks above referees; a normal room has no creator role and no referees. A room opened in game seats its opener as host. A room opened through the API or BasilBot seats the creator as host only when their game connection is online and not already in a room. A referee keeps authority when disconnected or unseated. There can be at most eight referees in addition to the creator.
+
+Who manages a room is a Domain rule, `Room.Managers`: the host of a normal room, the referees and the creator of a tournament room. Every room command (kick, ban, move, start, abort, timers, settings, privacy, room lock, host, close) requires it. In a tournament room the host keeps the osu! client's **host controls** (`ScopedRoomHostControls`): change settings, the room's mods, the password, slot locks, host transfer and start. They require the host or a manager, the Stable host sends them through their own messages (`HostStartRound`, `TransferHost`, `ChangeRoomPassword`, `ChangeRoomSettings`, `ToggleSlotLock`, `SetMods`) and the `!mp` and API commands never use them. A referee who does not want the host to change the room takes the host away with `!mp clearhost`.
 
 ### Room roles and privileges
 
@@ -43,13 +72,13 @@ Every room has a creator. The creator is not in the referee list and ranks above
 | Role | How it is held | Actions it may perform |
 |---|---|---|
 | `RoomPrivileges.Player` | An osu! connection occupies a slot | Invite users |
-| `RoomPrivileges.Host` | The connection is the room's current host | Change settings except privacy, lock slots, kick players, transfer host, start or abort rounds |
-| `RoomPrivileges.Referee` | The caller's user is a referee and is not the creator | Everything the host may do, and also move players, set teams, make the room private, ban and unban, close the room |
+| `RoomPrivileges.Host` | The connection is the room's current host | The host controls; in a normal room every room command |
+| `RoomPrivileges.Referee` | The caller's user is a referee and is not the creator | Every room command of a tournament room |
 | `RoomPrivileges.Creator` | The caller's user is the creator | Everything a referee may do, and also manage referees |
 
 The account's privileges then constrain what the scope holds:
 
-* With effective `Tournament`, the scope holds `RoomPrivileges.Creator` in any room, joined or not: managing every room acts with the creator's authority.
+* With effective `Tournament`, the scope holds `RoomPrivileges.Creator` in any tournament room, joined or not: managing every tournament room acts with the creator's authority. In a normal room `Tournament` gives no power and no view.
 * Otherwise the account privileges must include `Player`; without it the scoped room holds no role.
 
 This is why a creator or referee who has lost `Player` cannot manage a room, while a `Tournament` holder keeps multiplayer authority. A refusal for lack of an allowed role is the outcome `Denied`; it does not say which roles were missing.
@@ -60,27 +89,25 @@ Some room work has no user caller. The `Lobby` and the `Room` keep system operat
 
 ## Membership, slots and settings
 
-The room owns membership; Chat keeps its channel in step with the room's events. A join checks the caller's effective `Player` privilege, bans, whether the caller is already playing or observing, the password and available slots. A successful player join also joins the room channel. When a same-user connection replaces a closed seat, the new join must pass its checks first; an open old connection prevents replacement.
+The room owns membership; Chat keeps its channel in step with the room's events. A join checks the caller's effective `Player` privilege, bans, whether the caller is already playing or observing, the password (in both kinds) and available slots. A successful player join also joins the room channel. When a same-user connection replaces a closed seat, the new join must pass its checks first; an open old connection prevents replacement.
 
 There are 16 slot positions, numbered 1 through 16. Room size is the number of usable positions, from 2 through 16, not a limit on slot numbers: a player may occupy any slot. The room keeps enough unlocked empty slots for its configured size and locks the others. When a host leaves, the next seated player in slot order becomes host, and a room that has no host makes the next player who takes a seat its host. Locking a room (`!mp lock`) only freezes the slots: players cannot move to another slot or change team, but joining is unaffected, as in osu!.
 
-A room can be private. A private match is hidden from the lobby and from the public match lists, and its history and
+A tournament room can be private; a normal room never is. A private match is hidden from Viewers, the public match lists and every lookup (a Viewer is answered as if it did not exist), and its history and
 report can be viewed only by (a) a user who took part in it (a `PlayerJoined` event targets them), (b) its managers: the
 creator and the referees that are still referees (a `RefAdded` event not followed by a `RefRemoved` for the same user), and
 (c) a user with the effective privilege `Tournament` (`Tournament` includes it). A public match can be viewed by
-everyone. Private never changes who can join: whoever knows the room's id can still find it (`Lobby.Find`) and join it, with
-the password if it has one, subject to the usual `Player` and ban rules. There is no invite-only mode, and an
-invitation only tells a user where the room is.
+everyone. Private never changes who can join: whoever has the invite link (room and password) can join, subject to the usual `Player` and ban rules. There is no invite-only mode, and an invitation only tells a user where the room is.
 
 The view restriction covers everything the match owns: the match record, its rounds, its events, its report and the
 relation that says which scores were played in which round. It does not cover independent resources the room only links
 to: a score with its replay and leaderboards is read by its own id as before, and beatmaps and users stay as they are.
-`Room.CanBeViewedBy` is the one rule for reading an open room (a public room is seen by everyone; a private one by those who take part in it, its managers with the player privilege, and `Tournament`); `!mp in`, `!mp settings`, IRC, the API and `ScopedLobby.CanViewAsync` all use it. `ScopedLobby.CanViewAsync` is the single gate for the match-owned data.
+`Room.CanBeViewedBy` is the one rule for reading an open room (a public tournament room is seen by everyone; a private one, and a normal room, by those who take part in it; in a tournament room `Tournament` takes part); `!mp settings`, IRC, the API and `ScopedLobby.CanViewAsync` all use it. The room channel follows it: a normal room's channel is read and written only by its people; a tournament room's channel is read by whoever may view the room and written by its players, referees, creator and `Tournament`, except that a tourney client writes only as an actual referee or creator. `ScopedLobby.CanViewAsync` is the single gate for the match-owned data.
 
 A match listing is narrowed to its asker with `MatchQuery.LimitTo(effective, viewer)`, and a single match is checked with
 `ScopedLobby.CanViewAsync`; both apply the same rule (`IMatchRepository.IsVisibleToAsync` is the check for one match).
 
-A room is named by one number on every surface, the id of its match: `#mp_{match id}`, `/v1/rooms/{match id}`, BasilBot and the console. The osu! client sees a smaller, reused number on its wire (`Room.WireId`), which only the Stable host maps. The room channel opens and closes with its room. A room's settings change as one validated operation; settings cannot change during a round. Changing the team type to another one puts every seated player on the red team in a team mode (a player who joins a team mode also joins red; players then switch sides themselves), and setting the same team type again changes nothing. Changing mode removes mods that mode does not allow. Tag team types (`TagCoop`, `TagTeamVs`) exist only in osu!: asking for one in another mode is refused with `TagNotAvailable`, and a mode change away from osu! turns the tag type into the matching one without tags (`TagCoop` into `HeadToHead`, `TagTeamVs` into `TeamVs`). A player's own mods cannot change while the player is ready (`PlayerReady`). The room's password is never included in its events.
+A tournament room is named by the id of its match on every surface: `#mp_{match id}`, `/v1/rooms/{match id}`, BasilBot and the console. The osu! client sees a smaller, reused number on its wire (`Room.WireId`), which only the Stable host maps. The room channel opens and closes with its room. A room's settings change as one validated operation. A running round locks what the round is played with (beatmap, mode, mods, freemods, team type, win condition and size) and the slots, teams included (`ChangeSlot`, `MovePlayer`, `ToggleTeam`, `SetTeam` and `LockSlot` answer `InProgress`); the name, password and privacy change during a round. Slots are numbered 1 to 16 everywhere; only the osu! wire numbers them from 0, and the Stable host converts there. Changing the team type to another one puts every seated player on the red team in a team mode (a player who joins a team mode also joins red; players then switch sides themselves), and setting the same team type again changes nothing. Changing mode removes mods that mode does not allow. Tag team types (`TagCoop`, `TagTeamVs`) exist only in osu!: asking for one in another mode is refused with `TagNotAvailable`, and a mode change away from osu! turns the tag type into the matching one without tags (`TagCoop` into `HeadToHead`, `TagTeamVs` into `TeamVs`). A player's own mods cannot change while the player is ready (`PlayerReady`). The room's password is never included in its events.
 
 ## Rounds and score association
 
@@ -107,9 +134,9 @@ Room events (closed, round started/aborted, settings changed) -------> BasilBot 
 
 ## Room lifecycle and concurrency
 
-The lobby opens and closes rooms. "Tournament Room" is no longer a concept of the lifecycle: every room follows the same two limits. An empty room remains open for 15 minutes; the lobby announces the scheduled close when it starts and five minutes before it, and a player joining cancels it. If the room becomes empty again, the delay starts over. Each creator may have a limited number of rooms open at once. What still differs is the **source** that opens the room: opening in game needs the creator's own osu! client (or refuses with `AlreadyInRoom`), while opening through the API or BasilBot does not. The osu!tourney client and observers remain a connection type, not a kind of room.
+The lobby opens and closes rooms, keyed by the wire id. A normal room closes at once when its last player leaves. An empty tournament room remains open for 15 minutes; the lobby announces the scheduled close when it starts and five minutes before it, and a player joining cancels it. If the room becomes empty again, the delay starts over. Opening in game needs the opener's own osu! client (or refuses with `AlreadyInRoom`); opening through the API or BasilBot does not. The osu!tourney client and observers are a connection type, not a kind of room, and they never find a normal room.
 
-The empty-room close is a background worker, not a timer of the lobby: the lobby records when a room became empty and the worker asks it every 30 seconds to close the rooms that stayed empty for 15 minutes, and to announce the closing of those five minutes from it. The lobby's `CloseEmptyRooms` needs no privileges; the room closes as if it closed itself, with no user as actor. The per-creator limit (`Tournament` lifts it) counts every room the creator has open, whichever source opened it.
+The empty-room close is a background worker, not a timer of the lobby: the lobby records when a tournament room became empty and the worker asks it every 30 seconds to close the rooms that stayed empty for 15 minutes, and to announce the closing of those five minutes from it. The lobby's `CloseEmptyRooms` needs no privileges; the room closes as if it closed itself, with no user as actor. The per-account limit counts the open tournament rooms of the creator, with no exemption.
 
 Room state is mutable and shared. Every transition that reads and then mutates is a synchronous method of `Room` (`Join`, `Kick`, `StartRound`, `Configure` and the rest) that takes the room's own lock, checks the state, changes it and publishes its events before releasing the lock; publishing only queues the event, so nothing is awaited under the lock. A closed room answers `RoomClosed`. `ScopedRoom` only checks the caller's privileges, does any asynchronous lookup that must come first, and calls the room's method. Never hold two room locks at once. Do not add another synchronization mechanism for room state.
 
@@ -117,7 +144,9 @@ A player is in at most one room. A room's own check cannot see another room's se
 
 ## Invariants
 
-* The creator, referees and host are separate roles; host status alone grants no management authority.
+* The creator, referees and host are separate roles; in a tournament room host status alone grants only the host controls, and in a normal room the host is the only manager.
+* A room's kind never changes; `Tournament` has no power in a normal room.
+* A tournament room always has a password and a match; a normal room has neither a match report nor a `MatchId`.
 * Caller-authorized behavior is reached through `room.ScopeTo(by)` and uses effective privileges.
 * A scoped room is short-lived; its role and room-privilege snapshot is for one request or command.
 * Every room state transition that reads and mutates runs inside one method of `Room` under the room's lock.
@@ -132,16 +161,19 @@ A player is in at most one room. A room's own check cannot see another room's se
 
 * [`Room.cs`](../../Basil.Application.Multiplayer/Objects/Rooms/Room.cs): live room and `ScopeTo`
 * [`ScopedRoom.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoom.cs): caller, role and room-privilege scope
-* [`ScopedRoomMembers.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomMembers.cs), [`ScopedRoomSlots.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomSlots.cs), [`ScopedRoomRounds.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomRounds.cs), [`ScopedRoomSettings.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomSettings.cs), [`ScopedRoomAuthority.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomAuthority.cs): caller-authorized room parts
+* [`ScopedRoomMembers.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomMembers.cs), [`ScopedRoomSlots.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomSlots.cs), [`ScopedRoomRounds.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomRounds.cs), [`ScopedRoomSettings.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomSettings.cs), [`ScopedRoomAuthority.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomAuthority.cs), [`ScopedRoomHostControls.cs`](../../Basil.Application.Multiplayer/Capabilities/Rooms/ScopedRoomHostControls.cs): caller-authorized room parts
 * [`Lobby.cs`](../../Basil.Application.Multiplayer/Registry/Lobby.cs), [`Room.cs`](../../Basil.Application.Multiplayer/Objects/Rooms/Room.cs): system-owned room operations
 * [`Room.cs`](../../Basil.Domain/Multiplayer/Room/Room.cs): the rules of the room on its own (the Domain half)
 * [`RoomPrivileges.cs`](../../Basil.Domain/Multiplayer/Room/RoomPrivileges.cs): the room roles
+* [`RoomKind.cs`](../../Basil.Domain/Multiplayer/Room/RoomKind.cs): the two kinds of room
 * [`CheckRoundStart.cs`](../../Basil.Application.Multiplayer/Messages/CheckRoundStart.cs): asks whether a connection may start rounds, without starting one
 * [`StartRoomCountdown.cs`](../../Basil.Application.Multiplayer/Messages/StartRoomCountdown.cs), [`CancelRoomCountdown.cs`](../../Basil.Application.Multiplayer/Messages/CancelRoomCountdown.cs): the countdown requests, answered by BasilBot
 * [`RoomCountdowns.cs`](../../Basil.Infrastructure.Bot/Workers/RoomCountdowns.cs), [`RoomCountdown.cs`](../../Basil.Application.Bot/Objects/RoomCountdown.cs): the countdown timers and their marks
 * [`Lobby.cs`](../../Basil.Application.Multiplayer/Registry/Lobby.cs), [`ScopedLobby.cs`](../../Basil.Application.Multiplayer/Capabilities/ScopedLobby.cs): lobby-owned lifetime and caller-scoped operations
 
 ## See also
+
+* [`user-stories.md`](../user-stories.md): the specification of the two kinds of room
 
 * [`chat.md`](chat.md): channel ownership and room chat
 * [`privileges.md`](privileges.md): account privileges and room-manager privileges

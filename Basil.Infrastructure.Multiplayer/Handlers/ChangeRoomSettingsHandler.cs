@@ -9,6 +9,6 @@ internal sealed class ChangeRoomSettingsHandler : IRequestHandler<ChangeRoomSett
 	public ValueTask<RoomActionResult> Handle(ChangeRoomSettings request, CancellationToken ct)
 	{
 		return new ValueTask<RoomActionResult>(
-			request.Room.ScopeTo(request.Actor).Settings.ChangeAsync(request.Wanted));
+			request.Room.ScopeTo(request.Actor).HostControls.ChangeSettingsAsync(request.Wanted));
 	}
 }

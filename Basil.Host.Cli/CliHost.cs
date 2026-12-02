@@ -74,7 +74,8 @@ internal sealed class LiveSuggestions(SessionRegistry registry, Lobby lobby, Gen
 		return resource.ToLowerInvariant() switch
 		{
 			"users" => registry.Online.Values.Select(user => user.Record.Id.ToString()).Order(),
-			"rooms" => lobby.Rooms.Keys.Order().Select(id => id.ToString()),
+			"rooms" => lobby.Rooms.Values.Where(room => room.MatchId is not null).Select(room => room.MatchId!.Value).Order()
+				.Select(id => id.ToString()),
 			"channels" => channels.All.Values.Select(channel => channel.Name).Order(),
 			"theme" => themes.Names,
 			_ => []

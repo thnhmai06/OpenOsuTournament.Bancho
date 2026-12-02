@@ -69,13 +69,14 @@ public sealed class RoomSlots : IReadOnlyList<RoomSlot>
 		return (RoomActionResult.Ok, (from.Index, to.Index));
 	}
 
-	/// <summary>Moves a player to an open slot regardless of the slot lock and of a round in progress; refused when the room is closed, the player holds no slot, or the target is missing, locked or taken.</summary>
+	/// <summary>Moves a player to an open slot regardless of the slot lock; refused when the room is closed, a round is in progress, the player holds no slot, or the target is missing, locked or taken.</summary>
 	/// <param name="player">The player to move.</param>
 	/// <param name="index">The 1-based index of the target slot.</param>
 	/// <returns>The outcome and the move made, or <see langword="null"/> when the player already holds that slot.</returns>
 	public (RoomActionResult Outcome, (int From, int To)? Move) MovePlayer(UserRecord player, int index)
 	{
 		if (_room.IsClosed) return (RoomActionResult.RoomClosed, null);
+		if (_room.Rounds.InProgress) return (RoomActionResult.InProgress, null);
 		if (Find(player) is not { } from) return (RoomActionResult.NotInRoom, null);
 		if (SlotAt(index) is not { } to) return (RoomActionResult.SlotNotOpen, null);
 		if (ReferenceEquals(from, to)) return (RoomActionResult.Ok, null);
@@ -181,13 +182,14 @@ public sealed class RoomSlots : IReadOnlyList<RoomSlot>
 		return (RoomActionResult.Ok, slot.Index, team);
 	}
 
-	/// <summary>Puts a player on a team; refused when the room is closed, the room is not in a team mode or the player holds no slot.</summary>
+	/// <summary>Puts a player on a team; refused when the room is closed, a round is in progress, the room is not in a team mode or the player holds no slot.</summary>
 	/// <param name="player">The player.</param>
 	/// <param name="team">The team.</param>
 	/// <returns>The outcome and the player's slot index, or <see langword="null"/> when the team did not change.</returns>
 	public (RoomActionResult Outcome, int? Changed) SetTeam(UserRecord player, GameTeam team)
 	{
 		if (_room.IsClosed) return (RoomActionResult.RoomClosed, null);
+		if (_room.Rounds.InProgress) return (RoomActionResult.InProgress, null);
 		if (!_room.Settings.Editable.TeamType.IsTeamMode()) return (RoomActionResult.NoTeams, null);
 		if (Find(player) is not { Player: not null } slot) return (RoomActionResult.NotInRoom, null);
 		if (slot.Team == team) return (RoomActionResult.Ok, null);
@@ -228,7 +230,7 @@ public sealed class RoomSlots : IReadOnlyList<RoomSlot>
 		return (RoomActionResult.Ok, true);
 	}
 
-	/// <summary>Toggles the lock of one slot, evicting its player when it locks; refused when the room is closed, the slot does not exist or the actor holds the slot.</summary>
+	/// <summary>Toggles the lock of one slot, evicting its player when it locks; refused when the room is closed, a round is in progress, the slot does not exist or the actor holds the slot.</summary>
 	/// <param name="actor">The user acting, who cannot lock their own slot; <see langword="null"/> when no user acts.</param>
 	/// <param name="index">The 1-based index of the slot.</param>
 	/// <param name="now">The time of the change.</param>
@@ -237,6 +239,7 @@ public sealed class RoomSlots : IReadOnlyList<RoomSlot>
 		UserRecord? actor, int index, DateTimeOffset now)
 	{
 		if (_room.IsClosed) return (RoomActionResult.RoomClosed, 0, false, null, null);
+		if (_room.Rounds.InProgress) return (RoomActionResult.InProgress, 0, false, null, null);
 		if (SlotAt(index) is not { } slot) return (RoomActionResult.SlotNotOpen, 0, false, null, null);
 		if (actor is not null && actor.Equals(slot.Player)) return (RoomActionResult.OwnSlot, 0, false, null, null);
 

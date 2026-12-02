@@ -4,6 +4,7 @@ using System.Collections.Frozen;
 using Basil.Application.Beatmaps.Persistence;
 using Basil.Application.Bot.Commands;
 using Basil.Application.Bot.Registry;
+using Basil.Application.Chat.Objects;
 using Basil.Application.Multiplayer.Objects.Rooms;
 using Basil.Application.Multiplayer.Registry;
 using Basil.Application.Users.Persistence;
@@ -91,7 +92,7 @@ internal sealed partial class MpCommands(
 			return false;
 		}
 
-		context = NameRoom(context, room.Id);
+		context = NameRoom(context, room);
 
 		return subcommand.ToLowerInvariant() switch
 		{
@@ -126,13 +127,19 @@ internal sealed partial class MpCommands(
 		};
 	}
 
-	private static CommandContext NameRoom(CommandContext context, int roomId)
+	/// <summary>Gets what names a room in a reply: its match id for a tournament room, its name for a normal one, which has none.</summary>
+	private static string LabelOf(Room room)
 	{
-		var prefix = context.Replies.Text(BotReply.MpRoomPrefix, new { room = roomId });
+		return room.MatchId?.ToString() ?? room.Settings.Name;
+	}
+
+	private static CommandContext NameRoom(CommandContext context, Room room)
+	{
+		var prefix = context.Replies.Text(BotReply.MpRoomPrefix, new { room = LabelOf(room) });
 
 		return context with
 		{
-			Say = context.Channel == RoomChannelRules.NameFor(roomId)
+			Say = context.Channel == RoomChannel.NameOf(room)
 				? context.Say
 				: (text, ct) => context.Say(NameLines(text), ct),
 			SayPrivately = (text, ct) => context.SayPrivately(NameLines(text), ct)
@@ -152,9 +159,13 @@ internal sealed partial class MpCommands(
 		var actor = context.Actor;
 
 		// (a) Channel takes precedence: if sent in #mp_{id}, use that room
-		if (context.Channel is not null && RoomChannelRules.TryParse(context.Channel, out var channelRoomId))
+		if (context.Channel is not null)
 		{
-			var channelRoom = lobby.Find(channelRoomId);
+			var channelRoom = RoomChannelRules.TryParse(context.Channel, out var channelMatchId)
+				? lobby.Find(channelMatchId)
+				: RoomChannelRules.TryParseNormal(context.Channel, out var channelWireId)
+					? lobby.FindByWireId(channelWireId)
+					: null;
 			if (channelRoom is not null) return channelRoom;
 		}
 
@@ -163,7 +174,9 @@ internal sealed partial class MpCommands(
 		if (targeted is not null)
 		{
 			// The remembered room must still be open and viewable by the typist.
-			if (ReferenceEquals(lobby.Find(targeted.Id), targeted) && targeted.CanBeViewedBy(actor)) return targeted;
+			if (targeted.MatchId is { } targetedId && ReferenceEquals(lobby.Find(targetedId), targeted) &&
+			    targeted.CanBeViewedBy(actor))
+				return targeted;
 			targets.Clear(context.Sender.Id);
 		}
 

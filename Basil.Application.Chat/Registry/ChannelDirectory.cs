@@ -1,5 +1,6 @@
 using Basil.Application.Chat.Messages;
 using Basil.Application.Chat.Objects;
+using Basil.Domain.Multiplayer.Room;
 using Basil.Application.Multiplayer.Registry;
 using Basil.Application.Sessions.Objects;
 using Basil.Application.Sessions.Registry;
@@ -46,7 +47,7 @@ public sealed class ChannelDirectory
 
 		var privileges = actor.EffectivePrivileges(_clock.GetUtcNow());
 		foreach (var room in _lobby.Rooms.Values)
-			if (!room.IsClosed && room.Involves(actor, privileges))
+			if (room is { IsClosed: false, Kind: RoomKind.Tournament } && room.Involves(actor, privileges))
 				yield return _roomChannels.Of(room);
 	}
 

@@ -40,6 +40,25 @@ public sealed partial class Room
 		return State.CanBeViewedBy(actor.Record, actor.EffectivePrivileges(Now));
 	}
 
+	/// <summary>Gets whether a connection may read the room's chat: the people in a normal room, everyone in a public tournament room, only the people in a private one.</summary>
+	public bool CanBeViewedBy(Session connection, UserPrivileges privileges)
+	{
+		return State.CanBeViewedBy(connection.Record, privileges);
+	}
+
+	/// <summary>Gets whether a connection may write in the room's chat: the people in a normal room; in a tournament room its players, referees and creator, and tournament staff, except that a tourney client writes only as an actual referee or creator.</summary>
+	public bool MayChat(Session connection, UserPrivileges privileges)
+	{
+		if (Kind is RoomKind.Normal) return State.Involves(connection.Record, privileges);
+
+		var moderator = State.Members.Find(connection.Record)?.Has(RoomPrivileges.Moderators) is true &&
+		                privileges.Allows(UserPrivileges.Player);
+		if (connection is TourneySession) return moderator;
+
+		return moderator || State.Slots.Find(connection.Record) is not null ||
+		       privileges.Allows(UserPrivileges.Tournament);
+	}
+
 	private RoomActionResult LeaveSeat(StableSession actor)
 	{
 		if (Seated(actor) is not { } record) return RoomActionResult.NotInRoom;

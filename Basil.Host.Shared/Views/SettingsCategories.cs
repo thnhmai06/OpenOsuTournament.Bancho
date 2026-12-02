@@ -18,6 +18,7 @@ public static class SettingsCategories
 			["uploads"] = Category(s => s.Uploads, (s, v) => s with { Uploads = v }),
 			["beatmaps"] = Category(s => s.Beatmaps, (s, v) => s with { Beatmaps = v }),
 			["multiplayer"] = Category(s => s.Multiplayer, (s, v) => s with { Multiplayer = v }),
+			["rooms"] = Category(s => s.Rooms, (s, v) => s with { Rooms = v }),
 			["bot"] = Category(s => s.Bot, (s, v) => s with { Bot = v }),
 			["cors"] = Category(s => s.Cors, (s, v) => s with { Cors = v })
 		};

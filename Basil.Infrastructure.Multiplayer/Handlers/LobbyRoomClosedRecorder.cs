@@ -12,6 +12,9 @@ internal sealed class LobbyRoomClosedRecorder(
 {
 	public async ValueTask Handle(LobbyRoomClosed @event, CancellationToken ct)
 	{
+		// A normal room keeps no report.
+		if (@event.Room.Match is null) return;
+
 		if (@event.AbortedRound is { } abortedRound)
 			await rounds.CreateOrUpdateAsync(abortedRound);
 		await matchEvents.RecordAsync(

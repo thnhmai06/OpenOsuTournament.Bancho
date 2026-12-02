@@ -170,7 +170,7 @@ internal enum BotReply
 
 
 	// ── !mp make / makeprivate ─────────────────────────────────────────────────────────────
-	[Reply("Created room #{room} {name}{privacy, select, private { (private)} other {}}. You are now targeting it. Join {channel} to chat in it.", "room", "name", "privacy", "channel")]
+	[Reply("Created room #{room} {name}{privacy, select, private { (private)} other {}}. You are now targeting it. Join {channel} to chat in it. Invite link: osump://{wire}/{password}", "room", "name", "privacy", "channel", "wire", "password")]
 	MpCreatedMatch,
 
 	[Reply("{name}'s room", "name")]
@@ -526,6 +526,15 @@ internal enum BotReply
 
 	[Reply("That user created this room.")]
 	MpTargetIsCreator,
+
+	[Reply("A room has at most {max} referees.", "max")]
+	MpTooManyReferees,
+
+	[Reply("Only tournament rooms have referees.")]
+	MpNotTournament,
+
+	[Reply("The room password is now {password}.", "password")]
+	MpPasswordNow,
 
 	[Reply("That user is playing in this room.")]
 	MpTargetIsPlayer,

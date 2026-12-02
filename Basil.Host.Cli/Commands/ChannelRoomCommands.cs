@@ -208,7 +208,7 @@ internal static class ChannelRoomCommands
 			call.Bool("private") ?? false), call.CancellationToken);
 		if (result != LobbyResult.Ok) return call.Refuse(result);
 
-		call.Output.Ok($"Opened room {room!.Id}.");
+		call.Output.Ok($"Opened room {room!.MatchId}.");
 		return ExitCodes.Success;
 	}
 

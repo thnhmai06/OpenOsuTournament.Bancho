@@ -8,14 +8,14 @@ namespace Basil.Application.Multiplayer.Objects.Rooms;
 
 public sealed partial class Room
 {
-	internal RoomJoinResult JoinClaiming(StableSession actor, string password, bool managesAnyRoom)
+	internal RoomJoinResult JoinClaiming(StableSession actor, string password, bool skipPassword)
 	{
 		var lobby = Context.Lobby;
 		if (!lobby.TryClaim(actor, this)) return RoomJoinResult.InAnotherRoom;
 
 		try
 		{
-			return Join(actor, password, managesAnyRoom);
+			return Join(actor, password, skipPassword);
 		}
 		finally
 		{
@@ -23,7 +23,7 @@ public sealed partial class Room
 		}
 	}
 
-	internal RoomJoinResult Join(StableSession actor, string password, bool managesAnyRoom)
+	internal RoomJoinResult Join(StableSession actor, string password, bool skipPassword)
 	{
 		using (Enter())
 		{
@@ -33,19 +33,19 @@ public sealed partial class Room
 			if (stale is not null && (ReferenceEquals(stale, actor) || stale.IsOpen))
 				return RoomJoinResult.AlreadySeated;
 
-			if (JoinRefusal(actor, password, managesAnyRoom) is { } refusal) return refusal;
+			if (JoinRefusal(actor, password, skipPassword) is { } refusal) return refusal;
 
 			return TakeSeat(actor, stale);
 		}
 	}
 
-	private RoomJoinResult? JoinRefusal(StableSession actor, string password, bool managesAnyRoom)
+	private RoomJoinResult? JoinRefusal(StableSession actor, string password, bool skipPassword)
 	{
 		if (Members.Banned.Contains(actor.Record)) return RoomJoinResult.Banned;
 
 		if (RoomOf(actor) is { } other && !ReferenceEquals(other, this)) return RoomJoinResult.InAnotherRoom;
 		if (Members.Observers.Any(observer => observer.Record.Equals(actor.Record))) return RoomJoinResult.IsObserver;
-		if (!managesAnyRoom && !State.Settings.PasswordMatches(password)) return RoomJoinResult.WrongPassword;
+		if (!skipPassword && !State.Settings.PasswordMatches(password)) return RoomJoinResult.WrongPassword;
 
 		return null;
 	}

@@ -242,13 +242,13 @@ public sealed class RoomRounds
 		return allLoaded || allSkipped ? new RoomRoundProgress(round, allLoaded, allSkipped, false) : null;
 	}
 
-	/// <summary>Stops the round in progress waiting for players who have not loaded the beatmap <see cref="RoomRules.LoadTimeout"/> after the first player loaded: they return to not ready and no score is awaited from them.</summary>
-	/// <remarks>The round ends when nobody is left playing. Nothing happens while nobody has loaded, before the timeout, or when every playing player has loaded.</remarks>
+	/// <summary>Stops the round in progress waiting for players who have not loaded the beatmap <see cref="RoomRules.LoadTimeout"/> after the first player loaded, or after the round started when nobody has loaded: they return to not ready and no score is awaited from them.</summary>
+	/// <remarks>The round ends when nobody is left playing. Nothing happens before the timeout or when every playing player has loaded.</remarks>
 	/// <param name="now">The time of the check.</param>
 	/// <returns>What changed, or <see langword="null"/> when no round is in progress or nobody was dropped.</returns>
 	public RoomRoundProgress? DropUnloaded(DateTimeOffset now)
 	{
-		if (CurrentRound is not { } round || FirstLoadedAt is not { } first || now - first < RoomRules.LoadTimeout) return null;
+		if (CurrentRound is not { } round || now - (FirstLoadedAt ?? round.StartedAt) < RoomRules.LoadTimeout) return null;
 
 		var dropped = _room.Slots.Where(s => s is { Status: RoomSlotStatus.Playing, Loaded: not true }).ToList();
 		if (dropped.Count == 0) return null;

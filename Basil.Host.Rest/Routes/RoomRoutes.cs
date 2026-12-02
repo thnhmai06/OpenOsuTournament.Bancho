@@ -21,11 +21,11 @@ internal static class RoomRoutes
 
 		rooms.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<RoomView>().WithSummary("List rooms.")
 			.WithDescription("""
-			                 `query` uses the room search syntax: free text matches the room's name; `host:`, `creator:` and `player:` take an account name or id; `status:` takes `open`, `locked` or `playing`; `mode:` takes `standard`, `taiko`, `catch` or `mania`; `password:` takes `yes` or `no`. Rooms are ordered by id. Private rooms are listed only for those who may view them.
+			                 Lists tournament rooms only. `query` uses the room search syntax: free text matches the room's name; `host:`, `creator:` and `player:` take an account name or id; `status:` takes `open`, `locked` or `playing`; `mode:` takes `standard`, `taiko`, `catch` or `mania`; `password:` takes `yes` or `no`. Rooms are ordered by id. Private rooms are listed only for those who may view them. Rooms are identified by the id of their match.
 			                 """);
-		rooms.MapPost("/", CreateAsync).Takes<CreateRoomRequest>().Returns<RoomView>(201).WithSummary("Create a room.")
+		rooms.MapPost("/", CreateAsync).Takes<CreateRoomRequest>().Returns<CreatedRoomView>(201).WithSummary("Create a room.")
 			.WithDescription("""
-			                 The caller becomes the creator of the room, and its host when their game client is online and in no room. While room creation is locked, only room managers can create one.
+			                 Opens a tournament room; only a caller with tournament management can. The caller becomes its creator, and its host when their game client is online and in no room. A room without a password is given a random one, which the answer carries with the invite link. While room creation is locked, nobody can create a room.
 			                 """);
 		rooms.MapGet("/{id:int}", GetAsync).Returns<RoomView>().WithSummary("Get a room.")
 			.WithDescription(
@@ -111,6 +111,6 @@ internal static class RoomRoutes
 				request.Name, request.Password ?? string.Empty, RoomSource.Api,
 				request.IsPrivate ?? false),
 			context.RequestAborted);
-		return result == LobbyResult.Ok ? Api.Created(RoomView.Of(room!)) : result.Refusal();
+		return result == LobbyResult.Ok ? Api.Created(CreatedRoomView.Of(room!)) : result.Refusal();
 	}
 }

@@ -24,7 +24,7 @@ public readonly struct ScopedRoom
 		Privileges = snapshot.Privileges;
 		Room = room;
 		_global = snapshot.Global;
-		ManagesAnyRoom = _global.Allows(UserPrivileges.Tournament);
+		ManagesAnyRoom = _global.Allows(UserPrivileges.Tournament) && room.Kind is RoomKind.Tournament;
 	}
 
 	public Room Room { get; }
@@ -39,15 +39,20 @@ public readonly struct ScopedRoom
 
 	public ScopedRoomMembers Members => new(this);
 
+	public ScopedRoomHostControls HostControls => new(this);
+
+	/// <summary>Gets the roles that manage this room: its host when normal, its referees and creator when a tournament room.</summary>
+	internal RoomPrivileges Managers => Room.State.Managers;
+
 	internal bool ManagesAnyRoom { get; }
 
 	private static (UserPrivileges Global, RoomPrivileges Privileges) Snapshot(Room room, Session actor)
 	{
 		var global = actor.EffectivePrivileges(room.Context.Clock.GetUtcNow());
 
-		// Managing every room acts with the creator's authority, joined or not. Otherwise a user without the player
-		// privilege has no room privileges.
-		var privileges = global.Allows(UserPrivileges.Tournament)
+		// Managing every tournament room acts with the creator's authority, joined or not; a normal room gives that
+		// power to nobody. Otherwise a user without the player privilege has no room privileges.
+		var privileges = global.Allows(UserPrivileges.Tournament) && room.Kind is RoomKind.Tournament
 			? RoomPrivileges.Creator
 			: global.Allows(UserPrivileges.Player)
 				? RoleGroups(room, actor)
@@ -67,6 +72,9 @@ public readonly struct ScopedRoom
 		// Host: reference equals
 		if (ReferenceEquals(actor, room.Host))
 			privileges |= RoomPrivileges.Host;
+
+		// Referee and Creator exist only in a tournament room.
+		if (room.Kind is not RoomKind.Tournament) return privileges;
 
 		// Referee: managed by but not creator
 		if (room.IsManagedBy(actor.Record) && !Equals(room.Creator, actor.Record))
@@ -88,9 +96,11 @@ public readonly struct ScopedRoom
 		return RoomActionResult.Denied;
 	}
 
+	/// <summary>Tells whether the caller holds one of the roles a command asks for; the manager roles it names mean the roles that manage this kind of room.</summary>
+	/// <param name="roles">The roles the command asks for.</param>
 	public RoomActionResult MayAct(RoomPrivileges roles)
 	{
-		return Require(roles) ?? RoomActionResult.Ok;
+		return Require(roles & (Managers | RoomPrivileges.Player)) ?? RoomActionResult.Ok;
 	}
 
 	public bool CanView => Room.CanBeViewedBy(Actor);
@@ -104,6 +114,6 @@ public readonly struct ScopedRoom
 
 	public Task<RoomActionResult> CloseAsync()
 	{
-		return Task.FromResult(Require(RoomPrivileges.Moderators) ?? Room.Close(Actor.Record));
+		return Task.FromResult(Require(Managers) ?? Room.Close(Actor.Record));
 	}
 }

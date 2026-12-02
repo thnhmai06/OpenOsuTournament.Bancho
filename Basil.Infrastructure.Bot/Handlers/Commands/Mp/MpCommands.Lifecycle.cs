@@ -2,7 +2,7 @@ using Basil.Application.Bot.Replies;
 using Basil.Application.Bot.Commands;
 using Basil.Application.Multiplayer.Messages;
 using Basil.Application.Multiplayer.Objects;
-using Basil.Domain.Chat;
+using Basil.Application.Chat.Objects;
 using Basil.Domain.Multiplayer.Room;
 using Room = Basil.Application.Multiplayer.Objects.Rooms.Room;
 
@@ -32,8 +32,8 @@ internal sealed partial class MpCommands
 		await context.Reply(BotReply.MpCreatedMatch,
 			new
 			{
-				room = room.Id, name = room.Settings.Name, privacy = isPrivate ? "private" : "public",
-				channel = RoomChannelRules.NameFor(room.Id)
+				room = LabelOf(room), name = room.Settings.Name, privacy = isPrivate ? "private" : "public",
+				channel = RoomChannel.NameOf(room), wire = room.WireId, password = room.Settings.Password
 			},
 			ct);
 		return true;
@@ -58,8 +58,7 @@ internal sealed partial class MpCommands
 			return false;
 		}
 
-		var password = args.Count > 1 ? string.Join(' ', args.Skip(1)) : string.Empty;
-		var outcome = await sender.Send(new JoinRoom(actor, room, password), ct);
+		var outcome = await sender.Send(new RejoinRoom(actor, room), ct);
 		if (outcome != RoomJoinResult.Ok)
 		{
 			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);

@@ -11,7 +11,7 @@ namespace Basil.Domain.Multiplayer.Room;
 /// <param name="Freemods">Whether players choose their own mods.</param>
 /// <param name="TeamType">The new team type.</param>
 /// <param name="WinCondition">The new win condition.</param>
-/// <param name="Password">The new password; empty removes it.</param>
+/// <param name="Password">The new password; empty removes it, which a tournament room refuses.</param>
 /// <param name="Size">The number of usable slots, from <see cref="RoomRules.MinPlayers"/> to <see cref="RoomRules.MaxPlayers"/>.</param>
 /// <param name="ClearBeatmap">Whether to remove the beatmap.</param>
 /// <param name="IsPrivate">Whether the room is private.</param>
@@ -36,7 +36,7 @@ public sealed record RoomSettingsChange(
 		return new RoomSettingsChange(Mods: mods ?? GameMods.NoMod, Freemods: freemods ?? false);
 	}
 
-	/// <summary>Gets whether the change touches something a round plays with: the beatmap, mode, mods, freemods, team type or win condition.</summary>
+	/// <summary>Gets whether the change touches something a round plays with: the beatmap, mode, mods, freemods, team type, win condition or size.</summary>
 	public bool AltersTheRound => Beatmap is not null || ClearBeatmap || Mode is not null || Mods is not null ||
-	                              Freemods is not null || TeamType is not null || WinCondition is not null;
+	                              Freemods is not null || TeamType is not null || WinCondition is not null || Size is not null;
 }

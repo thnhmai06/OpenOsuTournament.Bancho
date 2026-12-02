@@ -13,8 +13,7 @@ public readonly struct ScopedRoomSettings
 
 	public RoomActionResult? RequireConfigure(RoomSettingsChange change)
 	{
-		// Making the room private is for moderators; every other change is for the staff.
-		return _scoped.Require(change.IsPrivate is not null ? RoomPrivileges.Moderators : RoomPrivileges.Staff);
+		return _scoped.Require(_scoped.Managers);
 	}
 
 	public Task<RoomActionResult> ConfigureAsync(RoomSettingsChange change)
@@ -22,15 +21,9 @@ public readonly struct ScopedRoomSettings
 		return Task.FromResult(RequireConfigure(change) ?? _scoped.Room.Configure(_scoped.Actor, change));
 	}
 
-	public Task<RoomActionResult> ChangeAsync(WantedRoomSettings wanted)
-	{
-		return Task.FromResult(_scoped.Require(RoomPrivileges.Staff) ??
-		                       _scoped.Room.ChangeSettings(_scoped.Actor, wanted));
-	}
-
 	public Task<RoomActionResult> SetLockedAsync(bool locked)
 	{
-		return Task.FromResult(_scoped.Require(RoomPrivileges.Moderators) ??
+		return Task.FromResult(_scoped.Require(_scoped.Managers) ??
 		                       _scoped.Room.SetLocked(locked));
 	}
 }

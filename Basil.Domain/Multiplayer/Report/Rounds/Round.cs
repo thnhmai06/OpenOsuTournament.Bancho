@@ -45,15 +45,17 @@ public sealed class Round : IMatchEntry, IEquatable<Round>
 	/// <summary>Gets or sets when the round ended, or <see langword="null"/> while it is running.</summary>
 	public required DateTimeOffset? EndedAt { get; set; }
 
-	/// <summary>Gets the match the round belongs to.</summary>
-	public required MatchRecord Match { get; init; }
+	/// <summary>Gets the match the round belongs to, or <see langword="null"/> for a round of a normal room, which keeps no match.</summary>
+	public required MatchRecord? Match { get; init; }
+
+	MatchRecord IMatchEntry.Match => Match ?? throw new InvalidOperationException("A round of a normal room belongs to no match.");
 
 	DateTimeOffset IMatchEntry.Timestamp => StartedAt;
 
 	public bool Equals(Round? other)
 	{
 		if (other is null) return false;
-		return Match.Equals(other.Match) && Index == other.Index;
+		return Equals(Match, other.Match) && Index == other.Index;
 	}
 
 	public override bool Equals(object? obj)

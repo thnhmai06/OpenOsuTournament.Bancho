@@ -1,3 +1,4 @@
+using Basil.Application.Chat.Objects;
 using Basil.Application.Bot.Replies;
 using Basil.Application.Bot.Commands;
 using Basil.Application.Bot.Objects;
@@ -93,7 +94,7 @@ internal sealed partial class MpCommands
 
 	private static bool IsRoomChannel(CommandContext context, Room room)
 	{
-		return context.Channel == RoomChannelRules.NameFor(room.Id);
+		return context.Channel == RoomChannel.NameOf(room);
 	}
 
 	private async Task<bool> AbortAsync(CommandContext context, Room room, CancellationToken ct)

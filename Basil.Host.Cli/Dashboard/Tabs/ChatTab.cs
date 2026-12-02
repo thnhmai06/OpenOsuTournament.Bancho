@@ -273,7 +273,8 @@ internal sealed class ChatTab : ITabView, ISelectable, IJumpable
 		var general = _services.GetRequiredService<GeneralChannelRegistry>().All;
 		var query = _channelSeen.Trim();
 		var names = _feed.Channels().Union(general.Keys, StringComparer.OrdinalIgnoreCase)
-			.Union(lobby.Rooms.Keys.Select(id => $"#mp_{id}"), StringComparer.OrdinalIgnoreCase)
+			.Union(lobby.Rooms.Values.Where(room => room.MatchId is not null).Select(room => $"#mp_{room.MatchId}"),
+				StringComparer.OrdinalIgnoreCase)
 			.Union(_openedDms, StringComparer.OrdinalIgnoreCase)
 			.Where(name => query.Length == 0 || name.Contains(query, StringComparison.OrdinalIgnoreCase)).Order()
 			.ToList();
@@ -456,7 +457,7 @@ internal sealed class ChatTab : ITabView, ISelectable, IJumpable
 		var players = new List<MemberItem>();
 		var others = new List<MemberItem>();
 		if (_current.StartsWith("#mp_") && int.TryParse(_current[4..], out var id) &&
-		    _services.GetRequiredService<Lobby>().Rooms.TryGetValue(id, out var room))
+		    _services.GetRequiredService<Lobby>().Find(id) is { } room)
 		{
 			var host = room.State.Members.Host?.Record;
 			referees.Add(new MemberItem(room.Creator.Value.Name, string.Empty,

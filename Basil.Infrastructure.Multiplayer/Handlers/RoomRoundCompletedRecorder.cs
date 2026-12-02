@@ -8,6 +8,9 @@ internal sealed class RoomRoundCompletedRecorder(IRoundRepository rounds) : INot
 {
 	public async ValueTask Handle(RoomRoundCompleted @event, CancellationToken ct)
 	{
+		// A normal room keeps no report.
+		if (@event.Room.Match is null) return;
+
 		await rounds.CreateOrUpdateAsync(@event.Round);
 	}
 }

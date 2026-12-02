@@ -129,15 +129,16 @@ nickname `502`, and a change `501`. There are no user modes and no `+o`/`+v`: no
 | Channel | IRC name | Rules |
 | --- | --- | --- |
 | General | the configured name, for example `#osu` | Read and write privileges come from the channel's configured privileges. |
-| Room | `#mp_{room id}` | Opens and closes with the room. |
+| Room | `#mp_{match id}` | Tournament rooms only; opens and closes with the room. A normal room's channel (`#multiplayer` in the osu! client) is internal: it is never listed and cannot be joined from IRC. |
 | Spectator | `#spec_{user id}` | Never joinable from IRC: `473`. |
 | Private message | the nickname, no `#` | A message to a nickname goes to that user's private-message channel, which every connection of the user shares. |
 
 * `JOIN` of an unknown or closed channel is `403`; of a channel the connection may not read `473`. Joining a channel the
   connection is already in does nothing.
-* A room channel can be read by a connection that takes part in the room: a seated player, an observing osu!tourney
-  client, the creator or a referee whose privileges include `Player`, or an account with `Tournament`. Writing needs
-  the same involvement. `JOIN #mp_5` is `473` when the room exists and
+* A public tournament room's channel can be read by anyone; a private one by a connection that takes part in the room: a
+  seated player, an observing osu!tourney client, the creator or a referee whose privileges include `Player`, or an
+  account with `Tournament`. Writing needs a seat, the referee or creator role, or `Tournament`; a tourney client is
+  read only unless its account is an actual referee or creator. `JOIN #mp_5` is `473` when the room exists and
   the caller may not enter, `403` when it does not exist. `LIST` lists only the room channels the connection could join.
 * A creator or referee joins the room channel with an ordinary `JOIN` and stays in it after leaving a slot.
 * `LIST` shows the visible general channels the connection may read, and the joinable room channels.

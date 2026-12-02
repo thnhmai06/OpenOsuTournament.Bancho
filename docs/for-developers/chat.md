@@ -17,7 +17,7 @@ This page describes the application model and its authorization rules. It does n
 | Spectator | `SpectatorChannel` | `SpectatorChannels`, one per watched `StableSession` | The host and its spectators |
 | Private message | `PmChannel` | `PmChannels`, one per online user | The recipient's connections, except osu!tourney connections |
 
-General channels use configured names such as `#osu`; room and spectator channels use `#mp_{room id}` and `#spec_{user id}`. A private-message channel uses its owner's name without `#`. The room channel opens and closes with its room. A spectator channel is opened for a watched client when its first spectator joins and closed when that client closes. Chat opens a private-message channel when the online user is first needed and closes it when the user goes offline. The `User` owns the away message and private-message settings shared across its connections.
+General channels use configured names such as `#osu`; a tournament room channel uses `#mp_{match id}`, a normal room has an internal channel (`#mp_r{wire id}`, shown as `#multiplayer` in the osu! client) that only its people can read, and spectator channels use `#spec_{user id}`. A private-message channel uses its owner's name without `#`. The room channel opens and closes with its room. A spectator channel is opened for a watched client when its first spectator joins and closed when that client closes. Chat opens a private-message channel when the online user is first needed and closes it when the user goes offline. The `User` owns the away message and private-message settings shared across its connections.
 
 ## Read and write rules
 
@@ -26,11 +26,11 @@ Each kind of channel decides who may read and write it (`CanRead` and `CanWrite`
 | Kind | Read | Write |
 |---|---|---|
 | General | Effective privileges satisfy `ReadPrivileges` | Effective privileges satisfy `WritePrivileges` |
-| Room | A room participant or an account with effective `Tournament` | A room participant or an account with effective `Tournament` |
+| Room | Normal room: its people. Tournament room: whoever may view it (everyone, or the people of a private one) | Normal room: its people. Tournament room: its players, referees, creator and accounts with effective `Tournament`; a tourney client only as an actual referee or creator |
 | Spectator | The spectated player or one of that player's spectators | The spectated player or one of that player's spectators |
 | Private message | The recipient's connection, except osu!tourney | An open connection with effective `Player` |
 
-For a room channel, participants include seated players, registered observers, and the room's creator or referees when their room permissions are effective. `Tournament` also grants access across rooms. These are account permissions, not authority inferred from the connection type.
+For a room channel, participants include seated players, registered observers, and the creator or referees of a tournament room when their room permissions are effective. `Tournament` grants access across tournament rooms only; it gives nothing in a normal room. These are account permissions, not authority inferred from the connection type. See [`multiplayer.md`](multiplayer.md) for the two kinds of room.
 
 ## Acting on a channel
 

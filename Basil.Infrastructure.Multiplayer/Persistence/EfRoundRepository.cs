@@ -65,7 +65,7 @@ internal sealed class EfRoundRepository(DatabaseSession database, IRoundScoreRep
 	{
 		return new RoundRow
 		{
-			MatchId = round.Match.Id,
+			MatchId = round.Match!.Id,
 			Number = round.Index,
 			BeatmapHash = round.BeatmapHash.HashValue,
 			Mode = (int)round.Settings.Mode,

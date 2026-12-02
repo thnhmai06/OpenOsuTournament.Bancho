@@ -68,15 +68,14 @@ internal sealed class UsersSource(IServiceProvider services, TimeProvider clock)
 		DateTimeOffset now)
 	{
 		var mask = user is null ? (ulong)record.Value.Privileges : (ulong)user.EffectivePrivileges(now);
-		var room = user is null
-			? string.Empty
+		var seated = user is null
+			? null
 			: lobby.Rooms.Values.FirstOrDefault(r =>
-				r.Slots.Any(slot => slot.Player is not null && slot.Player.Equals(user.Record)))?.Id is { } id
-				? $"#{id}"
-				: string.Empty;
+				r.Slots.Any(slot => slot.Player is not null && slot.Player.Equals(user.Record)));
+		var room = seated is null ? string.Empty : seated.MatchId is { } id ? $"#{id}" : seated.Settings.Name;
 		var managed = string.Join(", ", lobby.Rooms.Values
-			.Where(r => r.Creator.Id == record.Id || r.Referees.Any(x => x.Id == record.Id))
-			.Select(r => $"#{r.Id}"));
+			.Where(r => r.MatchId is not null && (r.Creator.Id == record.Id || r.Referees.Any(x => x.Id == record.Id)))
+			.Select(r => $"#{r.MatchId}"));
 		return new UserItem(record.Id, record.Value.Name, record.Value.Country.ToAcronym().ToUpperInvariant(),
 			((UserPrivileges)mask).ToString(), mask,
 			user is null

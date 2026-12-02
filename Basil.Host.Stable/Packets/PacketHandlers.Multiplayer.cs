@@ -41,7 +41,7 @@ internal sealed partial class PacketHandlers
 			ClientPacketType.MatchChangeTeam => Ask(new ToggleTeam(osu, room), ct),
 			ClientPacketType.MatchNoBeatmap => Ask(new SetHasMap(osu, room, false), ct),
 			ClientPacketType.MatchHasBeatmap => Ask(new SetHasMap(osu, room, true), ct),
-			ClientPacketType.MatchStart => Ask(new StartRound(osu, room), ct),
+			ClientPacketType.MatchStart => Ask(new HostStartRound(osu, room), ct),
 			ClientPacketType.MatchLoadComplete => Ask(new MarkRoundLoaded(osu, room), ct),
 			ClientPacketType.MatchSkipRequest => Ask(new SkipRound(osu, room), ct),
 			ClientPacketType.MatchFailed => Ask(new FailRound(osu, room), ct),
@@ -50,7 +50,7 @@ internal sealed partial class PacketHandlers
 				TransferHostAsync(osu, room, reader.ReadInt32(), ct),
 			ClientPacketType.MatchInvite => InviteAsync(osu, room, reader.ReadInt32(), ct),
 			ClientPacketType.MatchChangePassword => Ask(
-				new ConfigureRoom(osu, room, new RoomSettingsChange(Password: reader.ReadMatch().Password)),
+				new ChangeRoomPassword(osu, room, reader.ReadMatch().Password),
 				ct),
 			ClientPacketType.MatchChangeSettings => ChangeSettingsAsync(osu, room, reader.ReadMatch(),
 				ct),
@@ -119,7 +119,7 @@ internal sealed partial class PacketHandlers
 	private Task TransferHostAsync(StableSession osu, Room room, int slot, CancellationToken ct)
 	{
 		return room.Slots.FirstOrDefault(candidate => candidate.Index == WireMap.SlotFromWire(slot)) is { } target && room.PlayerAt(target) is { } player
-			? Ask(new SetRoomHost(osu, room, player.Record.Id), ct)
+			? Ask(new TransferHost(osu, room, player.Record.Id), ct)
 			: Task.CompletedTask;
 	}
 
@@ -139,7 +139,7 @@ internal sealed partial class PacketHandlers
 	private async Task TourneyJoinAsync(Session actor, int matchId, CancellationToken ct)
 	{
 		if (lobby.FindByWireId(matchId) is not { IsClosed: false } room) return;
-		if (!await sender.Send(new CanViewMatch(actor, room.Match.Id), ct)) return;
+		if (room.MatchId is not { } roomMatchId || !await sender.Send(new CanViewMatch(actor, roomMatchId), ct)) return;
 		await sender.Send(new ObserveRoom(actor, room), ct);
 	}
 

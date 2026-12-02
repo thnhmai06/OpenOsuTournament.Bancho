@@ -9,7 +9,8 @@ internal sealed class FindRoomHandler(Lobby lobby) : IRequestHandler<FindRoom, R
 {
 	public async ValueTask<Room?> Handle(FindRoom request, CancellationToken ct)
 	{
-		return lobby.Find(request.RoomId) is { } room && await lobby.ScopeTo(request.Actor).CanViewAsync(room.Match, ct)
+		return lobby.Find(request.RoomId) is { Match: { } match } room &&
+		       await lobby.ScopeTo(request.Actor).CanViewAsync(match, ct)
 			? room
 			: null;
 	}

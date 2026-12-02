@@ -17,7 +17,7 @@ internal sealed class EfRoundScoreRepository(DatabaseSession database, IScoreRep
 		var row = new RoundScoreRow
 		{
 			ScoreId = roundScore.Score.Id,
-			MatchId = round.Match.Id,
+			MatchId = round.Match!.Id,
 			RoundNumber = round.Index,
 			Team = roundScore.Team is { } team ? (int)team : null
 		};
@@ -31,7 +31,7 @@ internal sealed class EfRoundScoreRepository(DatabaseSession database, IScoreRep
 	{
 		if (rounds.Count == 0) return [];
 
-		var matchId = rounds.First().Match.Id;
+		var matchId = rounds.First().Match!.Id;
 		var byIndex = rounds.ToDictionary(round => round.Index);
 		var indexes = byIndex.Keys.ToArray();
 		var rows = await database.ReadAsync((MultiplayerDbContext context) => context.RoundScores
@@ -53,7 +53,7 @@ internal sealed class EfRoundScoreRepository(DatabaseSession database, IScoreRep
 	public async Task<IReadOnlyList<RoundScore>> ListAsync(Round round, CancellationToken ct = default)
 	{
 		var rows = await database.ReadAsync((MultiplayerDbContext context) => context.RoundScores
-			.Where(rs => rs.MatchId == round.Match.Id && rs.RoundNumber == round.Index)
+			.Where(rs => rs.MatchId == round.Match!.Id && rs.RoundNumber == round.Index)
 			.OrderBy(rs => rs.ScoreId)
 			.Take(ListLimits.Ceiling)
 			.ToListAsync(ct), ct);

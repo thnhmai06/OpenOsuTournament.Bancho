@@ -22,8 +22,6 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 {
 	private const int MaxRoomId = ushort.MaxValue;
 
-	internal const int MaxRoomsPerCreator = 4;
-
 	public static readonly TimeSpan EmptyRoomTimeout = TimeSpan.FromMinutes(15);
 
 	public static readonly TimeSpan EmptyRoomWarningBefore = TimeSpan.FromMinutes(5);
@@ -48,14 +46,14 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 
 	internal ConcurrentSet<StableSession> MutableWatchers => _watchers;
 
-	/// <summary>Gets the rooms the lobby shows to its watchers: the open rooms that are not private.</summary>
-	public IEnumerable<Room> ListedRooms => _rooms.Values.Where(room => room is { IsClosed: false, Settings.IsPrivate: false });
+	/// <summary>Gets the rooms the lobby shows to its watchers: the open normal rooms; a tournament room is never listed.</summary>
+	public IEnumerable<Room> ListedRooms => _rooms.Values.Where(room => room is { IsClosed: false, Kind: RoomKind.Normal });
 
-	/// <summary>Gets the lobby watchers who are told about changes of a room: none when the room is private.</summary>
+	/// <summary>Gets the lobby watchers who are told about changes of a room: none when the room is a tournament room.</summary>
 	/// <param name="room">The room.</param>
 	public IReadOnlyCollection<StableSession> WatchersOf(Room room)
 	{
-		return room.Settings.IsPrivate ? [] : _watchers;
+		return room.Kind is RoomKind.Tournament ? [] : _watchers;
 	}
 
 	Room? IRoomLobbyPort.RoomOf(StableSession player)
@@ -93,17 +91,19 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 		return _rooms.Any(pair => pair.Value.AwaitsScore(player, beatmap));
 	}
 
-	public Room? Find(int id)
+	/// <summary>Finds an open tournament room by the id of its match; a normal room has none.</summary>
+	/// <param name="matchId">The id of the match.</param>
+	public Room? Find(int matchId)
 	{
-		return _rooms.TryGetValue(id, out var room) && !room.IsClosed ? room : null;
+		// ponytail: scans every room; add a match index if room counts grow large.
+		return _rooms.Values.FirstOrDefault(room => room.MatchId == matchId && !room.IsClosed);
 	}
 
 	/// <summary>Finds an open room by the number the osu! client sees on its wire.</summary>
 	/// <param name="wireId">The room number of the osu! client.</param>
 	public Room? FindByWireId(int wireId)
 	{
-		// ponytail: scans every room; the osu! client asks only when a player joins or a tourney client looks.
-		return _rooms.Values.FirstOrDefault(room => room.WireId == wireId && !room.IsClosed);
+		return _rooms.TryGetValue(wireId, out var room) && !room.IsClosed ? room : null;
 	}
 
 	public Room? RoomOf(StableSession player)
@@ -154,13 +154,13 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 	internal void Add(Room room)
 	{
 		using var scope = _sync.EnterScope();
-		_rooms[room.Id] = room;
+		_rooms[room.WireId] = room;
 		_reserved.Remove(room.WireId);
 	}
 
 	internal bool Remove(Room room)
 	{
-		return _rooms.TryRemove(new KeyValuePair<int, Room>(room.Id, room));
+		return _rooms.TryRemove(new KeyValuePair<int, Room>(room.WireId, room));
 	}
 
 	internal Lock.Scope Enter()
@@ -185,6 +185,13 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 
 	internal void Emptied(Room room)
 	{
+		// A normal room is freed at once when its last player leaves; a tournament room waits out the empty clock.
+		if (room.Kind is RoomKind.Normal)
+		{
+			Close(room, null);
+			return;
+		}
+
 		Context.Events.Publish(new LobbyRoomClosingAnnounced(room, StartEmptyClock(room)));
 	}
 
@@ -225,8 +232,16 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 		foreach (var room in _rooms.Select(pair => pair.Value).ToArray())
 		{
 			using var scope = room.Enter();
-			if (room.IsClosed || room.EmptySince is not { } since || room.Slots.Any(slot => slot.Player is not null))
+			if (room.IsClosed || room.Slots.Any(slot => slot.Player is not null)) continue;
+
+			if (room.Kind is RoomKind.Normal)
+			{
+				Close(room, null);
+				closed++;
 				continue;
+			}
+
+			if (room.EmptySince is not { } since) continue;
 
 			var closesAt = since + EmptyRoomTimeout;
 			var now = Context.Clock.GetUtcNow();
@@ -245,9 +260,11 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 		return closed;
 	}
 
-	internal bool TooManyRooms(UserRecord creator)
+	internal async Task<bool> TooManyTournamentRoomsAsync(UserRecord creator, CancellationToken ct = default)
 	{
-		return _rooms.Count(pair => creator.Equals(pair.Value.Creator)) >= MaxRoomsPerCreator;
+		var max = (await Context.Settings.GetAsync(ct)).Rooms.MaxTournamentRoomsPerAccount;
+		return _rooms.Values.Count(room => room is { IsClosed: false, Kind: RoomKind.Tournament } &&
+		                                   creator.Equals(room.Creator)) >= max;
 	}
 
 	internal async Task<bool> IsRoomCreationLockedAsync(CancellationToken ct = default)
@@ -256,37 +273,41 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 	}
 
 	internal async Task<(Room? Room, LobbyResult Outcome)> OpenRoomAsync(UserRecord creator, StableSession? seat,
-		bool seatsFromGame, string name, string password, bool isPrivate, MatchSettings? settings)
+		RoomKind kind, string name, string password, bool isPrivate, MatchSettings? settings)
 	{
 		var now = Context.Clock.GetUtcNow();
-		if (seatsFromGame && RoomOf(seat!) is not null) return (null, LobbyResult.AlreadyInRoom);
+		if (kind is RoomKind.Normal && RoomOf(seat!) is not null) return (null, LobbyResult.AlreadyInRoom);
 
 		if (!MatchData.IsValidName(name)) throw new InvalidRoomSettingsException();
 
 		// ponytail: two concurrent opens by one creator can both pass the room limit; count reservations per creator if that matters.
 		if (Reserve() is not { } wireId) return (null, LobbyResult.NoRoomId);
 
-		var match = await CreateMatchAsync(wireId, name, creator, isPrivate, now);
-		var room = Establish(wireId, match, settings, password, seat);
+		var data = new MatchData
+		{
+			Name = name,
+			StartedAt = now,
+			EndedAt = null,
+			Creator = creator,
+			IsPrivate = isPrivate && kind is RoomKind.Tournament
+		};
+		var match = kind is RoomKind.Tournament ? await CreateMatchAsync(wireId, data) : null;
+		data = match?.Value ?? data;
+		if (kind is RoomKind.Tournament && string.IsNullOrEmpty(password)) password = RoomPasswords.Generate();
+		var room = Establish(wireId, kind, data, match, settings, password, seat);
 
-		var closesAt = !room.Slots.Any(slot => slot.Player is not null) ? StartEmptyClock(room) : (DateTimeOffset?)null;
+		var closesAt = kind is RoomKind.Tournament && !room.Slots.Any(slot => slot.Player is not null)
+			? StartEmptyClock(room)
+			: (DateTimeOffset?)null;
 		Context.Events.Publish(new LobbyRoomOpened(room, room.Host, closesAt));
 		return (room, LobbyResult.Ok);
 	}
 
-	private async Task<MatchRecord> CreateMatchAsync(int wireId, string name, UserRecord creator, bool isPrivate,
-		DateTimeOffset now)
+	private async Task<MatchRecord> CreateMatchAsync(int wireId, MatchData data)
 	{
 		try
 		{
-			return await Context.Matches.CreateAsync(new MatchData
-			{
-				Name = name,
-				StartedAt = now,
-				EndedAt = null,
-				Creator = creator,
-				IsPrivate = isPrivate
-			});
+			return await Context.Matches.CreateAsync(data);
 		}
 		catch
 		{
@@ -295,14 +316,14 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 		}
 	}
 
-	private Room Establish(int wireId, MatchRecord match, MatchSettings? settings, string password,
-		StableSession? seat)
+	private Room Establish(int wireId, RoomKind kind, MatchData data, MatchRecord? match, MatchSettings? settings,
+		string password, StableSession? seat)
 	{
 		Room room;
 		using (Enter())
 		{
 			var context = new RoomContext(Context.Clock, Context.RoomEvents, this, Context.Users, Context.Settings);
-			room = new Room(wireId, match, settings ?? new MatchSettings(), context, password);
+			room = new Room(wireId, kind, data, match, settings ?? new MatchSettings(), context, password);
 			if (seat is not null && RoomOf(seat) is null && TryClaim(seat, room))
 				try
 				{
@@ -321,7 +342,7 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 
 	internal Room? OpenRoomOf(MatchRecord match)
 	{
-		return Rooms.Values.FirstOrDefault(room => !room.IsClosed && room.Match.Id == match.Id);
+		return Rooms.Values.FirstOrDefault(room => !room.IsClosed && room.MatchId == match.Id);
 	}
 
 	internal void Watch(StableSession connection)

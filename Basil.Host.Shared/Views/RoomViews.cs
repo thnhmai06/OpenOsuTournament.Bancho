@@ -37,7 +37,7 @@ public sealed record RoomView(
 	{
 		var host = room.State.Members.Host?.Record;
 		var settings = room.Settings.MatchSettings;
-		return new RoomView(room.Id, room.Settings.Name, room.Settings.IsPrivate,
+		return new RoomView(room.MatchId!.Value, room.Settings.Name, room.Settings.IsPrivate,
 			room.Settings.Password.Length > 0, room.Slots.Locked, room.Rounds.InProgress,
 			UserRef.Of(room.Creator),
 			host is null ? null : UserRef.Of(host), [.. room.Referees.Select(UserRef.Of)],
@@ -49,6 +49,16 @@ public sealed record RoomView(
 					slot.Mods, slot.Player is null ? null : UserRef.Of(slot.Player),
 					host is not null && host.Equals(slot.Player)))
 			]);
+	}
+}
+
+/// <summary>The answer to opening a tournament room: the room, the password it was given and the link that lets people in with it.</summary>
+public sealed record CreatedRoomView(RoomView Room, string Password, string InviteLink)
+{
+	public static CreatedRoomView Of(Room room)
+	{
+		return new CreatedRoomView(RoomView.Of(room), room.Settings.Password,
+			$"osump://{room.WireId}/{room.Settings.Password}");
 	}
 }
 

@@ -9,6 +9,9 @@ internal sealed class LobbyRoomOpenedRecorder(IMatchEventRepository matchEvents)
 {
 	public async ValueTask Handle(LobbyRoomOpened @event, CancellationToken ct)
 	{
+		// A normal room keeps no report.
+		if (@event.Room.Match is null) return;
+
 		await matchEvents.RecordAsync(
 			new MatchEvent(@event.Room.Match, MatchEventType.Created, @event.Timestamp, @event.Room.Creator));
 	}

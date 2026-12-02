@@ -28,6 +28,7 @@ internal sealed class EfSettingsRepository(
 		Of("uploads", settings => settings.Uploads, (settings, value) => settings with { Uploads = value }),
 		Of("beatmaps", settings => settings.Beatmaps, (settings, value) => settings with { Beatmaps = value }),
 		Of("multiplayer", settings => settings.Multiplayer, (settings, value) => settings with { Multiplayer = value }),
+		Of("rooms", settings => settings.Rooms, (settings, value) => settings with { Rooms = value }),
 		Of("bot", settings => settings.Bot, (settings, value) => settings with { Bot = value }),
 		Of("cors", settings => settings.Cors, (settings, value) => settings with { Cors = value }),
 		Of("menu_icon", settings => settings.MenuIcon, (settings, value) => settings with { MenuIcon = value })

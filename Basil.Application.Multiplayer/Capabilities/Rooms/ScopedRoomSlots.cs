@@ -24,7 +24,7 @@ public readonly struct ScopedRoomSlots
 
 	public async Task<RoomTargetResult> MoveAsync(int playerId, int index)
 	{
-		if (_scoped.Require(RoomPrivileges.Moderators) is not null) return RoomTargetResult.Denied;
+		if (_scoped.Require(_scoped.Managers) is not null) return RoomTargetResult.Denied;
 		return await _scoped.Room.Context.Users.FindAsync(playerId) is { } record
 			? RoomTargetResults.Of(_scoped.Room.MovePlayer(record, index))
 			: RoomTargetResult.NotFound;
@@ -32,7 +32,7 @@ public readonly struct ScopedRoomSlots
 
 	public Task<RoomActionResult> ArrangeAsync(IReadOnlyList<SlotArrangement> arrangement)
 	{
-		return Task.FromResult(_scoped.Require(RoomPrivileges.Moderators) ??
+		return Task.FromResult(_scoped.Require(_scoped.Managers) ??
 		                       _scoped.Room.ArrangeSlots(arrangement));
 	}
 
@@ -59,7 +59,7 @@ public readonly struct ScopedRoomSlots
 
 	public async Task<RoomTargetResult> SetTeamAsync(int playerId, GameTeam team)
 	{
-		if (_scoped.Require(RoomPrivileges.Moderators) is not null) return RoomTargetResult.Denied;
+		if (_scoped.Require(_scoped.Managers) is not null) return RoomTargetResult.Denied;
 		return await _scoped.Room.Context.Users.FindAsync(playerId) is { } record
 			? RoomTargetResults.Of(_scoped.Room.SetTeam(record, team))
 			: RoomTargetResult.NotFound;
@@ -70,11 +70,5 @@ public readonly struct ScopedRoomSlots
 		return Task.FromResult(_scoped.Actor is StableSession stable
 			? _scoped.Room.SetMods(stable, mods)
 			: RoomActionResult.NotInRoom);
-	}
-
-	public Task<RoomActionResult> ToggleLockAsync(int index)
-	{
-		return Task.FromResult(_scoped.Require(RoomPrivileges.Staff) ??
-		                       _scoped.Room.ToggleSlotLock(_scoped.Actor, index));
 	}
 }

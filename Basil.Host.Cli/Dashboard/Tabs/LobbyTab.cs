@@ -50,7 +50,7 @@ internal sealed class LobbySource(IServiceProvider services) : IListSource<RoomI
 		foreach (var room in found.Items)
 		{
 			var host = room.State.Members.Host?.Record;
-			open.Add(new RoomItem(room.Id, room.Settings.Name, room.Slots.Count(slot => slot.Player is not null),
+			open.Add(new RoomItem(room.MatchId!.Value, room.Settings.Name, room.Slots.Count(slot => slot.Player is not null),
 				room.Slots.Count(slot => !slot.Locked),
 				room.Rounds.InProgress ? "playing" : room.Slots.Locked ? "locked" : "waiting",
 				host?.Value.Name ?? string.Empty, room.Creator.Value.Name,

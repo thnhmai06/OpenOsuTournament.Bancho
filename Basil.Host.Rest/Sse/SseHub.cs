@@ -150,6 +150,16 @@ public sealed class SseHub(TimeProvider clock, SessionRegistry registry, ISender
 				stream.Complete();
 	}
 
+	/// <summary>Ends the streams of a root whose session the predicate does not keep; a stream without a session is ended too.</summary>
+	public void CloseUnless(string key, Func<ApiSession, bool> keeps)
+	{
+		if (!_roots.TryGetValue(key, out var root)) return;
+
+		foreach (var stream in root.Snapshot())
+			if (stream.Session is not { } session || !keeps(session))
+				stream.Complete();
+	}
+
 	public async Task<(SseStream? Stream, byte[]? Snapshot, IResult? Refusal)> OpenAsync(string key,
 		ApiSession? connection, Func<CancellationToken, Task<(object Data, string? Id)>> snapshot,
 		CancellationToken ct, Func<CancellationToken, Task<SsePoll>>? poll = null)

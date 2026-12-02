@@ -126,7 +126,7 @@ public sealed class DashboardSampler(IServiceProvider services, DashboardModel m
 	{
 		return
 		[
-			.. lobby.Rooms.Values.OrderBy(room => room.Id).Select(room => new RoomRow(room.Id, room.Settings.Name,
+			.. lobby.Rooms.Values.OrderBy(room => room.WireId).Select(room => new RoomRow(room.WireId, room.Settings.Name,
 				room.Slots.Count(slot => slot.Player is not null), room.Slots.Count(slot => !slot.Locked),
 				room.Rounds.InProgress ? "playing" : room.Slots.Locked ? "locked" : "waiting",
 				room.State.Members.Host?.Record.Value.Name ?? "-",
@@ -141,7 +141,7 @@ public sealed class DashboardSampler(IServiceProvider services, DashboardModel m
 	{
 		var room = lobby.Rooms.Values.FirstOrDefault(r =>
 			r.Slots.Any(slot => slot.Player is not null && slot.Player.Equals(user)));
-		return room is null ? "-" : $"#{room.Id}";
+		return room is null ? "-" : room.MatchId is { } id ? $"#{id}" : room.Settings.Name;
 	}
 
 	private static double Number(JsonObject json, string category, string name)

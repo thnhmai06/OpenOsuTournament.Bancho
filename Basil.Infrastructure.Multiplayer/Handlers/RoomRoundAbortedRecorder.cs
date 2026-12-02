@@ -8,6 +8,9 @@ internal sealed class RoomRoundAbortedRecorder(IRoundRepository rounds) : INotif
 {
 	public async ValueTask Handle(RoomRoundAborted @event, CancellationToken ct)
 	{
+		// A normal room keeps no report.
+		if (@event.Room.Match is null) return;
+
 		await rounds.CreateOrUpdateAsync(@event.Round);
 	}
 }

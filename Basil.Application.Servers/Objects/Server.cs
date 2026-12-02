@@ -85,10 +85,10 @@ public sealed partial class Server
 		if (Context.Chat.Registry.All.TryGetValue(name, out var general))
 			return general.IsClosed ? null : general;
 
-		if (!RoomChannelRules.TryParse(name, out var roomId)
-		    || !Context.Lobby.Rooms.TryGetValue(roomId, out var room)
-		    || room.IsClosed)
-			return null;
+		var room = RoomChannelRules.TryParse(name, out var matchId) ? Context.Lobby.Find(matchId)
+			: RoomChannelRules.TryParseNormal(name, out var wireId) ? Context.Lobby.FindByWireId(wireId)
+			: null;
+		if (room is null || room.IsClosed) return null;
 
 		var roomChannel = Context.RoomChannels.Of(room);
 		return room.IsClosed || roomChannel.IsClosed ? null : roomChannel;

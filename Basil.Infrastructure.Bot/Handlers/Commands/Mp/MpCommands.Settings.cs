@@ -20,7 +20,7 @@ internal sealed partial class MpCommands
 		var replies = context.Replies;
 		var lines = new List<string>
 		{
-			replies.Text(BotReply.MpSettingsRoomName, new { name = room.Settings.Name, room = room.Id }),
+			replies.Text(BotReply.MpSettingsRoomName, new { name = room.Settings.Name, room = LabelOf(room) }),
 			room.Settings.Beatmap is not { } beatmap
 				? replies.Text(BotReply.MpSettingsBeatmapNotSelected)
 				: replies.Text(BotReply.MpSettingsBeatmap, new { beatmap = beatmap.Id, name = beatmap.FullName }),
@@ -232,6 +232,16 @@ internal sealed partial class MpCommands
 		{
 			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);
 			return false;
+		}
+
+		if (room.Kind is RoomKind.Tournament)
+		{
+			await context.Reply(BotReply.MpChangedMatchPassword, ct);
+			// The channel may be read by viewers: a generated password goes to the typist alone.
+			if (args.Count == 0)
+				await context.SayPrivately(context.Replies.Text(BotReply.MpPasswordNow, new { password = room.Settings.Password }),
+					ct);
+			return true;
 		}
 
 		await context.Reply(args.Count == 0 ? BotReply.MpRemovedMatchPassword : BotReply.MpChangedMatchPassword,

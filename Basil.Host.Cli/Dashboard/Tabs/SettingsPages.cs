@@ -10,7 +10,7 @@ internal static class SettingsPages
 	[
 		("Server", ["general", "cors", "uploads"]),
 		("Accounts", ["locks", "sessions", "rateLimits"]),
-		("Gameplay", ["beatmaps", "multiplayer", "bot"]),
+		("Gameplay", ["beatmaps", "multiplayer", "rooms", "bot"]),
 		(Dashboard, ["dashboard"]),
 		(Configuration, [])
 	];

@@ -9,9 +9,12 @@ namespace Basil.Host.Rest.Sse;
 internal abstract class RoomLiveFeed<TEvent>(SseHub hub) : INotificationHandler<TEvent>
 	where TEvent : RoomEvent
 {
-	public ValueTask Handle(TEvent notification, CancellationToken ct)
+	public virtual ValueTask Handle(TEvent notification, CancellationToken ct)
 	{
-		var key = RoomRoutes.KeyOf(notification.Room.Id);
+		// A normal room has no match id and no live view.
+		if (notification.Room.MatchId is not { } matchId) return ValueTask.CompletedTask;
+
+		var key = RoomRoutes.KeyOf(matchId);
 		if (hub.IsWatched(key)) hub.Publish(key, new { type = "room", room = RoomView.Of(notification.Room) });
 		return ValueTask.CompletedTask;
 	}
@@ -37,7 +40,17 @@ internal sealed class RoomPlayerKickedLiveFeed(SseHub hub) : RoomLiveFeed<RoomPl
 
 internal sealed class RoomPlayerMovedLiveFeed(SseHub hub) : RoomLiveFeed<RoomPlayerMoved>(hub);
 
-internal sealed class RoomSettingsLiveFeed(SseHub hub) : RoomLiveFeed<RoomSettingsChanged>(hub);
+/// <summary>Sends the room to its streams when its settings change, and ends the streams of callers who can no longer view it when it becomes private.</summary>
+internal sealed class RoomSettingsLiveFeed(SseHub hub) : RoomLiveFeed<RoomSettingsChanged>(hub)
+{
+	public override ValueTask Handle(RoomSettingsChanged notification, CancellationToken ct)
+	{
+		if (notification.Change.IsPrivate is not null && notification.Room.MatchId is { } matchId)
+			hub.CloseUnless(RoomRoutes.KeyOf(matchId), session => notification.Room.CanBeViewedBy(session));
+
+		return base.Handle(notification, ct);
+	}
+}
 
 internal sealed class RoomHostLiveFeed(SseHub hub) : RoomLiveFeed<RoomHostChanged>(hub);
 
@@ -62,7 +75,7 @@ internal sealed class RoomClosedLiveFeed(SseHub hub) : INotificationHandler<Lobb
 {
 	public ValueTask Handle(LobbyRoomClosed notification, CancellationToken ct)
 	{
-		hub.Finish(RoomRoutes.KeyOf(notification.Room.Id), new { type = "closed" });
+		if (notification.Room.MatchId is { } matchId) hub.Finish(RoomRoutes.KeyOf(matchId), new { type = "closed" });
 		return ValueTask.CompletedTask;
 	}
 }

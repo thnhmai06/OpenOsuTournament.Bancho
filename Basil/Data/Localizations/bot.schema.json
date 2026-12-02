@@ -286,7 +286,7 @@
 		},
 		"MpCreatedMatch": {
 			"type": "string",
-			"description": "Confirms that !mp make or !mp makeprivate created a room and identifies the room and its chat channel.\n\nArguments:\n- {room}: The ID of the room created.\n- {name}: The name of the room created.\n- {privacy}: The room privacy state, either private or public.\n- {channel}: The room’s chat channel name."
+			"description": "Confirms that !mp make or !mp makeprivate created a room and identifies the room, its chat channel and its invite link.\n\nArguments:\n- {room}: The match ID of the room created.\n- {name}: The name of the room created.\n- {privacy}: The room privacy state, either private or public.\n- {channel}: The room’s chat channel name.\n- {wire}: The room number the osu! client uses in the invite link.\n- {password}: The room password."
 		},
 		"MpDefaultRoomName": {
 			"type": "string",
@@ -779,6 +779,18 @@
 		"MpTargetIsCreator": {
 			"type": "string",
 			"description": "Reports that the selected user created the room."
+		},
+		"MpTooManyReferees": {
+			"type": "string",
+			"description": "Reports that the room already has the most referees it can have.\n\nArguments:\n- {max}: The most referees a room has."
+		},
+		"MpNotTournament": {
+			"type": "string",
+			"description": "Reports that the command needs a tournament room, because a normal room has no referees."
+		},
+		"MpPasswordNow": {
+			"type": "string",
+			"description": "Tells the typist, privately, the new password after a tournament room generated one.\n\nArguments:\n- {password}: The new room password."
 		},
 		"MpTargetIsManager": {
 			"type": "string",

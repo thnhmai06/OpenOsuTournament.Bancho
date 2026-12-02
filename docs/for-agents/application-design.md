@@ -62,7 +62,7 @@ Rules for Domain and Application objects, capabilities, events and naming. Moved
   the operation, publishes the event and does the cross-object step; it never re-derives a rule the Domain already
   answers. Examples: `RoomSlots.ChangeSlot`, `RoomSettings.Configure`, `RoomMembers.Kick`, `RoomSlots.Leave`,
   `Room.Close`, `RoomSettings.PasswordMatches` (Domain) against `Room.Join`, the lobby, the score-wait timer and the
-  "manager of any room skips the password" decision (Application); `UserData.IsSilenced` (Domain) against
+  rejoin-without-password decision of a tournament room (Application); `UserData.IsSilenced` (Domain) against
   `UserSilence.ImposeAsync` (Application); `CountdownMarks`, `GeneralChannelChange.ApplyTo` (Domain).
   Players are `UserRecord` in Domain; the Application object keeps the map to the live sessions.
 * **Time-based state is lazy.** A rule that depends on the passage of time (a session silent past its expiry, one

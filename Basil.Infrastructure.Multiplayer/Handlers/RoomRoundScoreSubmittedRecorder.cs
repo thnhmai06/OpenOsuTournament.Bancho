@@ -9,6 +9,9 @@ internal sealed class RoomRoundScoreSubmittedRecorder(IRoundScoreRepository roun
 {
 	public async ValueTask Handle(RoomRoundScoreSubmitted @event, CancellationToken ct)
 	{
+		// A normal room keeps no report.
+		if (@event.Room.Match is null) return;
+
 		await roundScores.RecordAsync(@event.Score);
 	}
 }

@@ -79,5 +79,11 @@ public enum RoomActionResult : byte
 	TagNotAvailable,
 
 	/// <summary>The player is ready, so their mods cannot change until they are not ready.</summary>
-	PlayerReady
+	PlayerReady,
+
+	/// <summary>The room already has the most referees it can have.</summary>
+	TooManyReferees,
+
+	/// <summary>The action exists only in a tournament room.</summary>
+	NotTournament
 }

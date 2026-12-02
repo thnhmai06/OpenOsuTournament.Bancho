@@ -9,6 +9,9 @@ internal sealed class RoomHostChangedRecorder(IMatchEventRepository matchEvents)
 {
 	public async ValueTask Handle(RoomHostChanged @event, CancellationToken ct)
 	{
+		// A normal room keeps no report.
+		if (@event.Room.Match is null) return;
+
 		if (@event.Host is { } host)
 			await matchEvents.RecordAsync(
 				new MatchEvent(@event.Room.Match, MatchEventType.HostGranted, @event.Timestamp, @event.Actor,

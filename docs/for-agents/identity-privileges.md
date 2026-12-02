@@ -12,7 +12,7 @@ touching users, connections, privileges, silences or the bot.
   owner who must act on everyone is granted every privilege. Moderator, Developer and Tournament are three separate
   branches under Owner. Which privilege owns which action is [`privileges.md`](../for-developers/privileges.md); the
   specification is [`user-stories.md`](../user-stories.md).
-* **Room privileges are a separate concept.** `RoomPrivileges` (Domain) is the set of roles a user holds in one room (creator, referee, host, seated player). It is derived per room, never stored, and no account privilege is derived from it. A room scope only starts from the account's effective `UserPrivileges` (`Tournament` holds the creator role in every room, a missing `Player` holds no role). See [`multiplayer.md`](../for-developers/multiplayer.md).
+* **Room privileges are a separate concept.** `RoomPrivileges` (Domain) is the set of roles a user holds in one room (creator, referee, host, seated player). It is derived per room, never stored, and no account privilege is derived from it. A room scope only starts from the account's effective `UserPrivileges` (`Tournament` holds the creator role in every tournament room and no role in a normal room, a missing `Player` holds no role). See [`multiplayer.md`](../for-developers/multiplayer.md).
 * **Privilege checks require every bit** (`UserPrivileges.Allows`); an empty requirement is satisfied. A refusal is the
   outcome `Denied` and does not name the privileges.
 * **A silence is a stored end time, not a restriction.** `UserData.SilencedEnd` holds the moment a silence ends; no

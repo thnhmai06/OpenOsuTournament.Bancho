@@ -14,18 +14,18 @@ public readonly struct ScopedRoomRounds
 
 	public Task<RoomActionResult> StartAsync()
 	{
-		return Task.FromResult(_scoped.Require(RoomPrivileges.Staff) ??
+		return Task.FromResult(_scoped.Require(_scoped.Managers) ??
 		                       _scoped.Room.StartRound());
 	}
 
 	public RoomActionResult? RequireStart()
 	{
-		return _scoped.Require(RoomPrivileges.Staff);
+		return _scoped.Require(_scoped.Managers);
 	}
 
 	public Task<RoomActionResult> AbortAsync()
 	{
-		return Task.FromResult(_scoped.Require(RoomPrivileges.Staff) ??
+		return Task.FromResult(_scoped.Require(_scoped.Managers) ??
 		                       _scoped.Room.AbortRound());
 	}
 

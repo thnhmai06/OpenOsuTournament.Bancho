@@ -566,21 +566,23 @@ See [`docs/for-developers/multiplayer.md`](docs/for-developers/multiplayer.md) f
 
 #### Authority
 
-Referee, host, and creator are separate concepts.
+Referee, host, and creator are separate concepts, and a room is `Normal` or `Tournament` for its whole life
+(`RoomKind`; see [`docs/user-stories.md`](docs/user-stories.md)).
 
-Whoever creates a room is its creator, however it was created (in game, or through the API, directly or
-by a client acting for the user); every room has a creator. Creating a room needs `Player`. The
-creator is remembered on the match and ranks above referees; it is not added to the referee list. A creator
-who created the room in game is also its first host. When a room is opened through the API or BasilBot, a creator whose
-game client is online and not in any room is seated in the new room as host; a creator already in another
-room stays there and does not become host. Managing a room is for the creator and the referees (and
-`Tournament`, which acts with the creator's authority in every room); being the host does not
-grant management privileges. A creator or referee who has lost the `Player` privilege cannot manage. Every room
-operation with a privilege rule runs on `room.ScopeTo(actor)`, which checks authority, not the transport. BasilBot's `!mp` commands call these operations using the typist's connection.
+A normal room is opened from the osu! client by any `Player`; it has no creator role and no referees, and its host
+is its only manager. A tournament room is opened only with `UserPrivileges.Tournament` (`!mp make`, `!mp makeprivate`,
+`POST /v1/rooms`, the console). Whoever opens it is its creator, however it was opened; the creator is remembered on the
+match and ranks above referees; it is not added to the referee list. When a tournament room is opened, a creator whose
+game client is online and not in any room is seated in it as host; a creator already in another room stays there and does
+not become host. Managing a tournament room is for the creator and the referees (and `Tournament`, which acts with the
+creator's authority in every tournament room and in no normal room); in a tournament room the host keeps only the osu!
+client's host controls. A creator or referee who has lost the `Player` privilege cannot manage. Who manages a room is
+`Room.Managers`. Every room operation with a privilege rule runs on `room.ScopeTo(actor)`, which checks authority, not the
+transport. BasilBot's `!mp` commands call these operations using the typist's connection.
 
 Do not treat them as interchangeable.
 
-The creator has permanent match authority. Referee membership and host state have different lifecycles.
+The creator has permanent match authority in a tournament room. Referee membership and host state have different lifecycles.
 
 See [`docs/for-developers/multiplayer.md`](docs/for-developers/multiplayer.md) before changing match privileges or `!mp` authorization.
 

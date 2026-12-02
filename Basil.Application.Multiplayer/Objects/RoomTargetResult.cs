@@ -36,7 +36,11 @@ public enum RoomTargetResult : byte
 
 	TargetOffline,
 
-	Banned
+	Banned,
+
+	TooManyReferees,
+
+	NotTournament
 }
 
 internal static class RoomTargetResults
@@ -59,6 +63,8 @@ internal static class RoomTargetResults
 			RoomActionResult.SlotNotOpen => RoomTargetResult.SlotNotOpen,
 			RoomActionResult.RoomLocked => RoomTargetResult.RoomLocked,
 			RoomActionResult.NoTeams => RoomTargetResult.NoTeams,
+			RoomActionResult.TooManyReferees => RoomTargetResult.TooManyReferees,
+			RoomActionResult.NotTournament => RoomTargetResult.NotTournament,
 			_ => throw new UnreachableException($"An action on a target cannot return {result}.")
 		};
 	}

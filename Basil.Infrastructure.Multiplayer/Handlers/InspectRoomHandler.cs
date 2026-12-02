@@ -12,7 +12,7 @@ internal sealed class InspectRoomHandler(Lobby lobby) : IRequestHandler<InspectR
 		var observer = request.Room.ScopeTo(request.Actor).Members.CheckObserver();
 		if (observer is not RoomJoinResult.Ok) return observer;
 
-		return await lobby.ScopeTo(request.Actor).CanViewAsync(request.Room.Match, ct)
+		return request.Room.Match is { } match && await lobby.ScopeTo(request.Actor).CanViewAsync(match, ct)
 			? RoomJoinResult.Ok
 			: RoomJoinResult.Denied;
 	}

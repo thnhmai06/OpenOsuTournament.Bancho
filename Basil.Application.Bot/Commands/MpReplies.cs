@@ -11,14 +11,14 @@ internal static class MpReplies
 	{
 		return result == RoomActionResult.Denied
 			? replies.Text(BotReply.MpMissingPrivileges)
-			: replies.Text(Of(result), new { outcome = result.ToString() });
+			: replies.Text(Of(result), new { outcome = result.ToString(), max = RoomRules.MaxReferees });
 	}
 
 	public static string Describe(IReplies<BotReply> replies, LobbyResult result)
 	{
 		return result == LobbyResult.Denied
 			? replies.Text(BotReply.MpPlayersOnly)
-			: replies.Text(Of(result), new { outcome = result.ToString() });
+			: replies.Text(Of(result), new { outcome = result.ToString(), max = RoomRules.MaxReferees });
 	}
 
 	public static BotReply Of(LobbyResult outcome)
@@ -37,7 +37,7 @@ internal static class MpReplies
 	{
 		return result == RoomJoinResult.Denied
 			? replies.Text(BotReply.MpPlayersOnly)
-			: replies.Text(Of(result), new { outcome = result.ToString() });
+			: replies.Text(Of(result), new { outcome = result.ToString(), max = RoomRules.MaxReferees });
 	}
 
 	public static BotReply Of(RoomJoinResult outcome)
@@ -62,7 +62,7 @@ internal static class MpReplies
 	{
 		return result == RoomInviteResult.Denied
 			? replies.Text(BotReply.MpMissingPrivileges)
-			: replies.Text(Of(result), new { outcome = result.ToString() });
+			: replies.Text(Of(result), new { outcome = result.ToString(), max = RoomRules.MaxReferees });
 	}
 
 	public static BotReply Of(RoomInviteResult outcome)
@@ -81,7 +81,7 @@ internal static class MpReplies
 	{
 		return result == RoomTargetResult.Denied
 			? replies.Text(BotReply.MpMissingPrivileges)
-			: replies.Text(Of(result), new { outcome = result.ToString() });
+			: replies.Text(Of(result), new { outcome = result.ToString(), max = RoomRules.MaxReferees });
 	}
 
 	public static BotReply Of(RoomTargetResult outcome)
@@ -102,6 +102,8 @@ internal static class MpReplies
 			RoomTargetResult.NoTeams => BotReply.MpMatchHasNoTeams,
 			RoomTargetResult.Banned => BotReply.MpTargetIsBanned,
 			RoomTargetResult.TargetOffline => BotReply.MpTargetNotOnline,
+			RoomTargetResult.TooManyReferees => BotReply.MpTooManyReferees,
+			RoomTargetResult.NotTournament => BotReply.MpNotTournament,
 			_ => BotReply.MpGenericFailed
 		};
 	}
@@ -133,6 +135,8 @@ internal static class MpReplies
 			RoomActionResult.NotInProgress => BotReply.MpMatchNotInProgress,
 			RoomActionResult.RoundMismatch => BotReply.MpScoreNotCurrentRound,
 			RoomActionResult.RoomClosed => BotReply.MpMatchClosed,
+			RoomActionResult.TooManyReferees => BotReply.MpTooManyReferees,
+			RoomActionResult.NotTournament => BotReply.MpNotTournament,
 			_ => BotReply.MpGenericFailed
 		};
 	}

@@ -16,7 +16,7 @@ the wire value. Nothing is derived, translated or configured in between.
 |---|---|
 | `Player` | Playing and chatting (public and private messages), creating and joining rooms, spectating, submitting scores, uploading beatmapsets and screenshots |
 | `Supporter` | Downloading beatmapsets from the game client; osu!tourney also needs it |
-| `Tournament` | Managing tournament rooms and the people in them, viewing private matches, creating rooms past the creation limit, osu!tourney, managing and viewing hidden beatmapsets. No power over accounts |
+| `Tournament` | Managing tournament rooms and the people in them, viewing private tournament matches, opening tournament rooms, osu!tourney, managing and viewing hidden beatmapsets. No power over accounts |
 | `Moderator` | Acting on accounts under it (name, country, avatar, password, silence, sign-out, `Supporter`), reading sessions and login history, messaging anyone, announcements, chat channels, screenshots, the menu, banners, icon and FAQ, the people sections of the settings |
 | `Developer` | The technical sections of the settings, diagnostics, reloading beatmaps and calculating the pp of stored scores. No power over people |
 | `Owner` | Everything the console does: creating and deleting accounts, granting every privilege but `Player`, managing Moderators, Developers and Tournament staff |

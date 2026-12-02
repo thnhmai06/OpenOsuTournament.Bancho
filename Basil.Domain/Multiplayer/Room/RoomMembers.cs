@@ -14,14 +14,16 @@ public sealed class RoomMembers : IReadOnlyCollection<RoomUser>
 	internal RoomMembers(Room room)
 	{
 		_room = room;
-		Creator = new RoomUser(room.Match.Value.Creator, RoomPrivileges.Creator);
-		_members.Add(Creator);
+		// A normal room has no creator role: its opener is an ordinary member once seated.
+		var tournament = room.Kind is RoomKind.Tournament;
+		Creator = new RoomUser(room.Data.Creator, tournament ? RoomPrivileges.Creator : RoomPrivileges.Viewer);
+		if (tournament) _members.Add(Creator);
 	}
 
 	/// <summary>Gets the users banned from the room.</summary>
 	public IReadOnlySet<UserRecord> Banned => _banned;
 
-	/// <summary>Gets the member who created the room.</summary>
+	/// <summary>Gets the member who created the room; holds the creator role only in a tournament room.</summary>
 	public RoomUser Creator { get; }
 
 	/// <summary>Gets the current host, or <see langword="null"/> when the room has none.</summary>
@@ -65,14 +67,16 @@ public sealed class RoomMembers : IReadOnlyCollection<RoomUser>
 		return RoomActionResult.Ok;
 	}
 
-	/// <summary>Makes a user a referee, admitting them when they are not taking part; refused when the room is closed, the user is banned, the creator or already a referee.</summary>
+	/// <summary>Makes a user a referee, admitting them when they are not taking part; refused when the room is closed or normal, the user is banned, the creator or already a referee, or the room has <see cref="RoomRules.MaxReferees"/> referees.</summary>
 	/// <param name="user">The user to make a referee.</param>
 	public RoomActionResult AddReferee(RoomUser user)
 	{
 		if (_room.IsClosed) return RoomActionResult.RoomClosed;
+		if (_room.Kind is not RoomKind.Tournament) return RoomActionResult.NotTournament;
 		if (_banned.Contains(user.Record)) return RoomActionResult.Banned;
 		if (Creator.Equals(user)) return RoomActionResult.IsCreator;
 		if (Find(user.Record)?.Has(RoomPrivileges.Referee) is true) return RoomActionResult.AlreadyReferee;
+		if (Referees.Count() >= RoomRules.MaxReferees) return RoomActionResult.TooManyReferees;
 
 		Grant(user, RoomPrivileges.Referee);
 		return RoomActionResult.Ok;

@@ -10,6 +10,9 @@ internal sealed class RoomRefereeAddedRecorder(IMatchEventRepository matchEvents
 {
 	public async ValueTask Handle(RoomRefereeAdded @event, CancellationToken ct)
 	{
+		// A normal room keeps no report.
+		if (@event.Room.Match is null) return;
+
 		await matchEvents.RecordAsync(
 			new MatchEvent(@event.Room.Match, MatchEventType.RefAdded, @event.Timestamp, @event.Actor, @event.Referee));
 	}
