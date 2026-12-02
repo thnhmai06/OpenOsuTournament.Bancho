@@ -689,21 +689,24 @@ Typical paths:
 
 For the owner (2026-12-02, from the W17 triage). None blocks W18 to W22.
 
-* **Q1 (F-036).** `Basil/Data/appsettings.json` ships `Trace` for every source since `990d670c6`. Was that meant for
-  development only? Proposal: ship `Information` for Basil and `Warning` for the framework, as `logging.md` says.
+* **Q1 (F-036).** `Basil/Data/appsettings.json` ships `Trace` for every source since `990d670c6`.
+  *Answered (2026-12-02):* ship `Information` for Basil and `Warning` for the framework, as `logging.md` says.
 * **Q2 (F-037).** `logging.md` says there are no per-session log files, while D24 asked for one per connection session.
-  Which one holds now?
   *Answered:* the owner removed per-session logs in `990d670c6`; `logging.md` is right and D24's per-session file is dropped.
-* **Q3 (F-120).** `CHANGELOG.md` was removed in `f8c75b63b`, but `release.yml` refuses a tag without its section. Drop
-  the step and write the release notes another way, or bring the file back?
-* **Q4 (F-102).** nginx sends HSTS with the self-signed default certificate. Send it only when the operator mounts
-  their own certificate?
-* **Q5 (W18).** The console and an Owner hold no power in a normal room (they are not its host). Should they be able to close it or run its commands?
-* **Q6 (W18).** Anticheat alerts of a normal room go to nobody. Send them to Moderators, as the stories' table of the two kinds of room says?
-* **A6 (TC-3 against "Effective power").** Every tourney client holds `Tournament`, and `Tournament` acts as the
-  creator in every tournament room, yet TC-3 makes the tourney client read-only in `#mp` unless the account is a
-  referee. W18 follows TC-3 literally: a tourney client session writes in `#mp` only when the account holds the
-  Referee or Creator role of that room; the same account writes from IRC or the osu! client as the creator.
+* **Q3 (F-120).** `CHANGELOG.md` was removed, but `release.yml` refused a tag without its section.
+  *Answered:* the release notes come from GitHub (`5df3bfbbb`).
+* **Q4 (F-102).** nginx sends HSTS with the self-signed default certificate.
+  *Answered (2026-12-02):* the default configuration sends no HSTS; the operator turns it on with their own certificate.
+* **Q5 (W18).** *Answered (2026-12-02):* the console and an Owner hold the host's full management power in a normal room.
+* **Q6 (W18).** *Answered (2026-12-02):* an anticheat alert of a normal room is posted publicly in the room's chat; one of
+  a tournament room goes to the room's staff.
+* **A6 (TC-3).** *Answered (2026-12-02):* `Tournament` writes in `#mp` of every tournament room from every client,
+  the tourney client included; TC-3 changes accordingly.
+* **Q7.** *Answered (2026-12-02):* an Owner bypasses every lock (`Locks`), `Rooms` and `Beatmapsets` included; this
+  replaces "the `Rooms` lock has no exemption".
+* **Q8.** *Answered (2026-12-02):* Moderators and Owners may view every private tournament match (report, stream, `#mp`).
+* **Q9.** *Answered (2026-12-02):* BasilBot has no command chains: one message is one command (`&&`, `;` and
+  parentheses are gone with W22's tiers, merged changes and all-or-none people changes).
 
 ## Roadmap
 
