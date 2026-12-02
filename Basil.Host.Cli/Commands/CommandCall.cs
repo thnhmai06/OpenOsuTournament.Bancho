@@ -1,6 +1,7 @@
 using Basil.Application.Sessions.Registry;
 using System.Globalization;
 using Basil.Application.Sessions.Objects;
+using Basil.Shared.Utilities;
 
 namespace Basil.Host.Cli.Commands;
 
@@ -128,16 +129,7 @@ public sealed class CommandCall(
 	{
 		if (!options.TryGetValue(name, out var text)) return null;
 
-		if (text.Length > 1 &&
-		    double.TryParse(text[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out var amount) &&
-		    amount > 0)
-			switch (char.ToLowerInvariant(text[^1]))
-			{
-				case 's': return TimeSpan.FromSeconds(amount);
-				case 'm': return TimeSpan.FromMinutes(amount);
-				case 'h': return TimeSpan.FromHours(amount);
-				case 'd': return TimeSpan.FromDays(amount);
-			}
+		if (DurationText.TryParse(text, out var duration)) return duration;
 
 		throw CommandException.Invalid($"--{name} must be a duration such as 30m, 12h or 7d.");
 	}

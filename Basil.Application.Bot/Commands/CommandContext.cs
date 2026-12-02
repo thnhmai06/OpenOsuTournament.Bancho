@@ -15,9 +15,12 @@ internal sealed record CommandContext(
 {
 	public UserRecord Sender => Actor.Record;
 
+	/// <summary>Gets whether the command was typed in a room's channel.</summary>
+	public bool InRoomChannel =>
+		Channel is not null && (RoomChannelRules.TryParse(Channel, out _) || RoomChannelRules.TryParseNormal(Channel, out _));
+
 	/// <summary>Gets whether a reply to an unknown command may be said here: in a private message or in a room channel, never in a public channel.</summary>
-	public bool AnswersUnknownCommands =>
-		Channel is null || RoomChannelRules.TryParse(Channel, out _) || RoomChannelRules.TryParseNormal(Channel, out _);
+	public bool AnswersUnknownCommands => Channel is null || InRoomChannel;
 
 	public Task Reply(BotReply reply, CancellationToken ct)
 	{

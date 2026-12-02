@@ -72,6 +72,32 @@ Multiplayer commands use the `!mp` prefix:
 
 The exact subcommands and argument syntax are defined by the generated BasilBot documentation.
 
+### A room session
+
+A room command acts on the room whose channel you type it in. You open a tournament room with `!mp make` (or
+`!mp makeprivate`) in a private message to BasilBot; the answer is private and carries the room's password and invite
+link. Then you manage the room from its channel:
+
+```text
+!mp make Semifinal 1                          (private message: opens the room)
+!mp map 75; !mp mods HD; !mp size 4           (in the room's channel)
+!mp addref Alice && !mp invite Bob
+!mp start 30
+```
+
+`!mp join <MatchId>`, typed in a private message, takes the creator or a referee back into a tournament room they left,
+without its password. In a normal room, opened from the osu! client, its host types the commands in `#multiplayer`.
+
+Room commands, and only they, can be chained in one message. `&&` runs the right side only if the left side
+succeeded, `;` runs every side, they group from left to right, and parentheses go first. `;` sides run in a fixed
+order, whatever the written order: room setup, then the map, then the mods, then people, then the read-only commands,
+then stopping a round, then starting one, and `close` last. The changes of one of the first four steps are applied
+together: if any of them is refused, none is applied. A chain has at most 32 commands and 8 levels of parentheses, and
+each command counts against the chat allowance.
+
+Moderators silence users under them with `!silence <user> <duration> <reason>`, for example `!silence Alice 30m
+spamming`, and lift it with `!unsilence <user>`. The duration is a number and `s`, `m`, `h` or `d`.
+
 ---
 
 ## Reply text

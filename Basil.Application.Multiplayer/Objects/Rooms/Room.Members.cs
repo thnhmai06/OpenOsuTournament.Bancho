@@ -100,13 +100,21 @@ public sealed partial class Room
 		}
 	}
 
-	internal RoomInviteResult Invite(UserRecord actor, UserSessions target)
+	internal RoomInviteResult CheckInvite(UserSessions target)
 	{
 		using (Enter())
 		{
 			if (IsClosed) return RoomInviteResult.RoomClosed;
-			if (!target.Connections.Any(connection => connection.IsOpen)) return RoomInviteResult.TargetOffline;
-			if (Slots.Find(target.Record) is not null) return RoomInviteResult.AlreadyInRoom;
+			if (target.Stable is not { IsOpen: true }) return RoomInviteResult.TargetOffline;
+			return Slots.Find(target.Record) is not null ? RoomInviteResult.AlreadyInRoom : RoomInviteResult.Ok;
+		}
+	}
+
+	internal RoomInviteResult Invite(UserRecord actor, UserSessions target)
+	{
+		using (Enter())
+		{
+			if (CheckInvite(target) is var refusal and not RoomInviteResult.Ok) return refusal;
 
 			Emit(new RoomPlayerInvited(this, actor, target.Record));
 			return RoomInviteResult.Ok;

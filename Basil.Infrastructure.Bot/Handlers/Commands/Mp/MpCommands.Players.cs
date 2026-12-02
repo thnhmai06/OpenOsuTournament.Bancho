@@ -1,8 +1,6 @@
+using Basil.Application.Bot.Commands;
 using Basil.Application.Bot.Replies;
 using Basil.Application.Multiplayer.Objects;
-using Basil.Application.Bot.Commands;
-using Basil.Application.Multiplayer.Messages;
-using Basil.Application.Users;
 using Basil.Domain.Game;
 using Basil.Domain.Multiplayer.Room;
 using Room = Basil.Application.Multiplayer.Objects.Rooms.Room;
@@ -11,240 +9,108 @@ namespace Basil.Infrastructure.Bot.Handlers.Commands.Mp;
 
 internal sealed partial class MpCommands
 {
-	// ── !mp move ─────────────────────────────────────────────────────────────────────────
+	// ── tier 4: what changes the people of the room ──────────────────────────────────────
 
-	private async Task<bool> MoveAsync(CommandContext context, Room room, IReadOnlyList<string> args,
-		CancellationToken ct)
+	/// <summary>Reads a command of the people tier into the change it asks for, saying why when it is malformed or names nobody.</summary>
+	private async Task<PeopleStep?> PreparePeopleAsync(CommandContext context, Room room, string subcommand,
+		IReadOnlyList<string> args, CancellationToken ct)
 	{
-		var actor = context.Actor;
-		if (args.Count < 2 || !int.TryParse(args[^1], out var slot) || slot is < 1 or > RoomRules.MaxPlayers)
+		if (subcommand == "clearhost")
+			return new PeopleStep(subcommand, new RoomPeopleChange(RoomPeopleAction.ClearHost),
+				_ => context.Reply(BotReply.MpClearedMatchHost, ct));
+
+		GameTeam? team = null;
+		var slot = 0;
+		var nameArguments = args;
+		switch (subcommand)
 		{
-			await context.Reply(BotReply.MpMoveUsage, ct);
-			return false;
+			case "move":
+				if (args.Count < 2 || !int.TryParse(args[^1], out slot) || slot is < 1 or > RoomRules.MaxPlayers)
+				{
+					await context.Reply(BotReply.MpMoveUsage, ct);
+					return null;
+				}
+
+				nameArguments = [.. args.Take(args.Count - 1)];
+				break;
+			case "team":
+				if (args.Count < 2 || args[^1].ToLowerInvariant() is not ("red" or "blue"))
+				{
+					await context.Reply(BotReply.MpTeamUsage, ct);
+					return null;
+				}
+
+				team = args[^1].Equals("red", StringComparison.OrdinalIgnoreCase) ? GameTeam.Red : GameTeam.Blue;
+				nameArguments = [.. args.Take(args.Count - 1)];
+				break;
+			default:
+				if (args.Count < 1)
+				{
+					await context.Reply(UsageOf(subcommand), ct);
+					return null;
+				}
+
+				break;
 		}
 
-		var rawTarget = string.Join(' ', args.Take(args.Count - 1));
-		var target = await ResolveUserAsync(rawTarget, ct);
+		// The command was authorized before this, so looking the name up tells the typist nothing they may not know.
+		var target = await ResolveUserAsync(string.Join(' ', nameArguments), ct);
 		if (target is null)
 		{
 			await context.Reply(BotReply.MpUserNotFound, ct);
-			return false;
+			return null;
 		}
 
-		var outcome = await sender.Send(new MovePlayer(actor, room, target.Id, slot), ct);
-		if (outcome != RoomTargetResult.Ok)
+		var player = target.Value.Name;
+		var change = new RoomPeopleChange(ActionOf(subcommand), target.Id, slot, team);
+		return new PeopleStep(subcommand, change, _ => subcommand switch
 		{
-			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);
-			return false;
-		}
-
-		await context.Reply(BotReply.MpMovedToSlot, new { player = target.Value.Name, slot }, ct);
-		return true;
+			"move" => context.Reply(BotReply.MpMovedToSlot, new { player, slot }, ct),
+			"team" => context.Reply(BotReply.MpMovedToTeam,
+				new { player, team = team == GameTeam.Red ? "Red" : "Blue" }, ct),
+			"host" => context.Reply(BotReply.MpChangedMatchHost, new { player }, ct),
+			"invite" => context.Reply(BotReply.MpInvitedToRoom, new { player }, ct),
+			"kick" => context.Reply(BotReply.MpKickedFromMatch, new { player }, ct),
+			"ban" => context.Reply(BotReply.MpBannedPlayerFromMatch, new { player }, ct),
+			"unban" => context.Reply(BotReply.MpUnbannedFromMatch, new { player }, ct),
+			"addref" => context.Reply(BotReply.MpAddedReferee, new { player }, ct),
+			_ => context.Reply(BotReply.MpRemovedReferee, new { player }, ct)
+		});
 	}
 
-	// ── !mp host / clearhost ──────────────────────────────────────────────────────────────
-
-	private async Task<bool> HostAsync(CommandContext context, Room room, IReadOnlyList<string> args,
-		CancellationToken ct)
+	private static RoomPeopleAction ActionOf(string subcommand)
 	{
-		var actor = context.Actor;
-		if (args.Count < 1)
+		return subcommand switch
 		{
-			await context.Reply(BotReply.MpHostUsage, ct);
-			return false;
-		}
-
-		var rawTarget = string.Join(' ', args);
-		var target = await ResolveUserAsync(rawTarget, ct);
-		if (target is null)
-		{
-			await context.Reply(BotReply.MpUserNotFound, ct);
-			return false;
-		}
-
-		var outcome = await sender.Send(new SetRoomHost(actor, room, target.Id), ct);
-		if (outcome != RoomActionResult.Ok)
-		{
-			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);
-			return false;
-		}
-
-		await context.Reply(BotReply.MpChangedMatchHost, new { player = target.Value.Name }, ct);
-		return true;
+			"invite" => RoomPeopleAction.Invite,
+			"host" => RoomPeopleAction.SetHost,
+			"move" => RoomPeopleAction.Move,
+			"team" => RoomPeopleAction.SetTeam,
+			"kick" => RoomPeopleAction.Kick,
+			"ban" => RoomPeopleAction.Ban,
+			"unban" => RoomPeopleAction.Unban,
+			"addref" => RoomPeopleAction.AddReferee,
+			_ => RoomPeopleAction.RemoveReferee
+		};
 	}
 
-	private async Task<bool> ClearHostAsync(CommandContext context, Room room,
-		CancellationToken ct)
+	private static BotReply UsageOf(string subcommand)
 	{
-		var outcome = await sender.Send(new SetRoomHost(context.Actor, room, null), ct);
-		if (outcome != RoomActionResult.Ok)
+		return subcommand switch
 		{
-			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);
-			return false;
-		}
-
-		await context.Reply(BotReply.MpClearedMatchHost, ct);
-		return true;
-	}
-
-	// ── !mp invite ───────────────────────────────────────────────────────────────────────
-
-	private async Task<bool> InviteAsync(CommandContext context, Room room, IReadOnlyList<string> args,
-		CancellationToken ct)
-	{
-		var actor = context.Actor;
-		if (args.Count < 1)
-		{
-			await context.Reply(BotReply.MpInviteUsage, ct);
-			return false;
-		}
-
-		var rawTarget = string.Join(' ', args);
-		var target = await ResolveUserAsync(rawTarget, ct);
-		if (target is null)
-		{
-			await context.Reply(BotReply.MpUserNotFound, ct);
-			return false;
-		}
-
-		var outcome = await sender.Send(new InvitePlayer(actor, room, target.Id), ct);
-		if (outcome != RoomInviteResult.Ok)
-		{
-			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);
-			return false;
-		}
-
-		await context.Reply(BotReply.MpInvitedToRoom, new { player = target.Value.Name }, ct);
-		return true;
-	}
-
-	// ── !mp kick / ban / unban ────────────────────────────────────────────────────────────
-
-	private async Task<bool> KickAsync(CommandContext context, Room room, IReadOnlyList<string> args,
-		CancellationToken ct)
-	{
-		var actor = context.Actor;
-		if (args.Count < 1)
-		{
-			await context.Reply(BotReply.MpKickUsage, ct);
-			return false;
-		}
-
-		var rawTarget = string.Join(' ', args);
-		var target = await ResolveUserAsync(rawTarget, ct);
-		if (target is null)
-		{
-			await context.Reply(BotReply.MpUserNotFound, ct);
-			return false;
-		}
-
-		var outcome = await sender.Send(new KickPlayer(actor, room, target.Id), ct);
-		if (outcome != RoomTargetResult.Ok)
-		{
-			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);
-			return false;
-		}
-
-		await context.Reply(BotReply.MpKickedFromMatch, new { player = target.Value.Name }, ct);
-		return true;
-	}
-
-	private async Task<bool> BanAsync(CommandContext context, Room room, IReadOnlyList<string> args,
-		CancellationToken ct)
-	{
-		var actor = context.Actor;
-		if (args.Count < 1)
-		{
-			await context.Reply(BotReply.MpBanUsage, ct);
-			return false;
-		}
-
-		var rawTarget = string.Join(' ', args);
-		var target = await ResolveUserAsync(rawTarget, ct);
-		if (target is null)
-		{
-			await context.Reply(BotReply.MpUserNotFound, ct);
-			return false;
-		}
-
-		var outcome = await sender.Send(new BanPlayer(actor, room, target.Id), ct);
-		if (outcome != RoomTargetResult.Ok)
-		{
-			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);
-			return false;
-		}
-
-		await context.Reply(BotReply.MpBannedPlayerFromMatch, new { player = target.Value.Name }, ct);
-		return true;
-	}
-
-	private async Task<bool> UnbanAsync(CommandContext context, Room room, IReadOnlyList<string> args,
-		CancellationToken ct)
-	{
-		var actor = context.Actor;
-		if (args.Count < 1)
-		{
-			await context.Reply(BotReply.MpUnbanUsage, ct);
-			return false;
-		}
-
-		var rawTarget = string.Join(' ', args);
-		var target = await ResolveUserAsync(rawTarget, ct);
-		if (target is null)
-		{
-			await context.Reply(BotReply.MpUserNotFound, ct);
-			return false;
-		}
-
-		var outcome = await sender.Send(new UnbanPlayer(actor, room, target.Id), ct);
-		if (outcome != RoomTargetResult.Ok)
-		{
-			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);
-			return false;
-		}
-
-		await context.Reply(BotReply.MpUnbannedFromMatch, new { player = target.Value.Name }, ct);
-		return true;
-	}
-
-	// ── !mp team ─────────────────────────────────────────────────────────────────────────
-
-	private async Task<bool> SetTeamAsync(CommandContext context, Room room, IReadOnlyList<string> args,
-		CancellationToken ct)
-	{
-		var actor = context.Actor;
-		if (args.Count < 2)
-		{
-			await context.Reply(BotReply.MpTeamUsage, ct);
-			return false;
-		}
-
-		var teamArg = args[^1].ToLowerInvariant();
-		if (teamArg is not ("red" or "blue"))
-		{
-			await context.Reply(BotReply.MpTeamUsage, ct);
-			return false;
-		}
-
-		var rawTarget = string.Join(' ', args.Take(args.Count - 1));
-		var target = await ResolveUserAsync(rawTarget, ct);
-		if (target is null)
-		{
-			await context.Reply(BotReply.MpUserNotFound, ct);
-			return false;
-		}
-
-		var team = teamArg == "red" ? GameTeam.Red : GameTeam.Blue;
-		var outcome = await sender.Send(new SetPlayerTeam(actor, room, target.Id, team), ct);
-		if (outcome != RoomTargetResult.Ok)
-		{
-			await context.Say(MpReplies.Describe(context.Replies, outcome), ct);
-			return false;
-		}
-
-		var teamDisplay = char.ToUpperInvariant(teamArg[0]) + teamArg[1..];
-		await context.Reply(BotReply.MpMovedToTeam, new { player = target.Value.Name, team = teamDisplay },
-			ct);
-		return true;
+			"invite" => BotReply.MpInviteUsage,
+			"host" => BotReply.MpHostUsage,
+			"kick" => BotReply.MpKickUsage,
+			"ban" => BotReply.MpBanUsage,
+			"unban" => BotReply.MpUnbanUsage,
+			"addref" => BotReply.MpAddRefUsage,
+			_ => BotReply.MpRemoveRefUsage
+		};
 	}
 }
+
+/// <summary>A command that changes the people of the room, read and ready to be applied together with others of its tier.</summary>
+/// <param name="Command">The subcommand, for naming it in a refusal.</param>
+/// <param name="Change">What it asks for.</param>
+/// <param name="Confirm">Says what the command did once it is applied.</param>
+internal sealed record PeopleStep(string Command, RoomPeopleChange Change, Func<CancellationToken, Task> Confirm);

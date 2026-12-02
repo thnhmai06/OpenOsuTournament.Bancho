@@ -33,7 +33,7 @@ internal sealed class AnticheatAnnouncer(
 		await server.SayAsync(channels.Of(room), channelMessage, ct: ct);
 
 		var pmMessage = replies.Text(BotReply.AnnounceAnticheatFlagPm,
-			new { room = room.MatchId?.ToString() ?? room.Settings.Name, name = room.Settings.Name, player = playerName, reason });
+			new { room = room.MatchId is { } matchId ? "#" + matchId : replies.Text(BotReply.MpThisRoom), name = room.Settings.Name, player = playerName, reason });
 		await WhisperStaffAsync(room, pmMessage, ct);
 	}
 

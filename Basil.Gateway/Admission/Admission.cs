@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net;
 using Basil.Application.Sessions.Objects;
 using Basil.Application.Sessions.Registry;
+using Basil.Application.Sessions.Services;
 using Basil.Application.Shared.Settings;
 using Basil.Domain.Users;
 using SessionType = Basil.Domain.Sessions.SessionType;
@@ -18,7 +19,7 @@ namespace Basil.Gateway.Admission;
 ///     user's allowance for that kind. A caller names the user's <see cref="Session"/>; the guard picks the allowance.
 /// </summary>
 public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, SessionRegistry sessions,
-	ISettingsRepository settings, TimeProvider clock, LoadSignal? load = null)
+	ISettingsRepository settings, TimeProvider clock, LoadSignal? load = null) : IChatAllowance
 {
 	/// <summary>The counter of refused requests, tagged with the kind of work and the reason.</summary>
 	public const string DeniedName = "basil.admission.denied";
@@ -98,6 +99,12 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 		return rate.TryAcquire(rule, subject, count, window)
 			? AdmissionDecision.Allow
 			: Deny(rule.ToString(), AdmissionDenial.RateExceeded, window);
+	}
+
+	/// <inheritdoc/>
+	public bool TryTake(Session session)
+	{
+		return Admit(RateRule.Chat, session).Allowed;
 	}
 
 	/// <summary>Tells whether an open osu! client is at the address; the osu-web uploads of the client are taken in only then.</summary>

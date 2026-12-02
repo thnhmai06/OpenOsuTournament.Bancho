@@ -20,6 +20,7 @@ public static class DependencyInjection
 			services.AddSingleton<RoomAnnouncements>();
 			services.AddSingleton<MpCommands>();
 			services.AddSingleton<ChannelCommands>();
+			services.AddSingleton<SilenceCommands>();
 			services.AddSingleton<ChatCommands>();
 			services.AddSingleton<CommandWorker>();
 			services.AddHostedService(sp => sp.GetRequiredService<CommandWorker>());

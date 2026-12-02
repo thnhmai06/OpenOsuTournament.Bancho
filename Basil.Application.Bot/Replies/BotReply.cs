@@ -77,7 +77,7 @@ internal enum BotReply
 	[Reply("Anti-cheat flag for {player}: {reason}", "player", "reason")]
 	AnnounceAnticheatFlagRoom,
 
-	[Reply("Anti-cheat flag in room #{room} {name} for {player}: {reason}", "room", "name", "player", "reason")]
+	[Reply("Anti-cheat flag in {room} ({name}) for {player}: {reason}", "room", "name", "player", "reason")]
 	AnnounceAnticheatFlagPm,
 
 
@@ -124,11 +124,54 @@ internal enum BotReply
 
 
 	// ── Chain errors ─────────────────────────────────────────────────────────────────────────
-	[Reply("Chains are only allowed for !mp commands.")]
-	BotChainOnlyMpAllowed,
+	[Reply("{command} cannot be chained.", "command")]
+	BotChainRefusedCommand,
 
-	[Reply("Chains are not allowed in #lobby.")]
-	BotChainNotInLobby,
+	[Reply("The chain is not well formed: check the parentheses and that no side is empty.")]
+	BotChainSyntax,
+
+	[Reply("A chain has at most {max} commands.", "max")]
+	BotChainTooLong,
+
+	[Reply("A chain has at most {max} levels of parentheses.", "max")]
+	BotChainTooDeep,
+
+	[Reply("Too many commands. The chain stopped before {command}.", "command")]
+	BotChainRateLimited,
+
+	[Reply("None of the changes in this step were applied. {part}: {reason}", "part", "reason")]
+	MpChainTierRefused,
+
+	// ── !silence / !unsilence ────────────────────────────────────────────────────────────────
+	[Reply("Usage: !silence <user> <duration> <reason>, for example !silence Alice 30m spamming")]
+	BotSilenceUsage,
+
+	[Reply("Usage: !unsilence <user>")]
+	BotUnsilenceUsage,
+
+	[Reply("Silenced {user} for {duration}.", "user", "duration")]
+	BotSilenced,
+
+	[Reply("Lifted the silence of {user}.", "user")]
+	BotUnsilenced,
+
+	[Reply("Only a moderator can do that.")]
+	BotSilenceDenied,
+
+	[Reply("You can only do that to users under you.")]
+	BotSilenceNotUnder,
+
+	[Reply("BasilBot cannot be silenced.")]
+	BotSilenceSystemAccount,
+
+	[Reply("You cannot do that to yourself.")]
+	BotSilenceSelf,
+
+	[Reply("The server refused that: {outcome}.", "outcome")]
+	BotSilenceRefused,
+
+	[Reply("Commands: {commands}. Type !help <command> for its usage.", "commands")]
+	BotHelpList,
 
 	[Reply("Usage: !channel list | create <#name> [topic=<text>] [read=<mask>] [write=<mask>] [autojoin=<true|false>] [visible=<true|false>] | set <#name> <option>=<value>... | delete <#name>")]
 	ChannelUsage,
@@ -165,12 +208,12 @@ internal enum BotReply
 
 
 	// ── room scope ─────────────────────────────────────────────────────────────────────────
-	[Reply("[#{room}] ", "room")]
+	[Reply("[{room}] ", "room")]
 	MpRoomPrefix,
 
 
 	// ── !mp make / makeprivate ─────────────────────────────────────────────────────────────
-	[Reply("Created room #{room} {name}{privacy, select, private { (private)} other {}}. You are now targeting it. Join {channel} to chat in it. Invite link: osump://{wire}/{password}", "room", "name", "privacy", "channel", "wire", "password")]
+	[Reply("Created room #{room} {name}{privacy, select, private { (private)} other {}}. Join {channel} to chat in it. Invite link: osump://{wire}/{password}", "room", "name", "privacy", "channel", "wire", "password")]
 	MpCreatedMatch,
 
 	[Reply("{name}'s room", "name")]
@@ -178,7 +221,7 @@ internal enum BotReply
 
 
 	// ── !mp join ───────────────────────────────────────────────────────────────────────────
-	[Reply("Usage: !mp join <id> [password]")]
+	[Reply("Usage: !mp join <MatchId>")]
 	MpJoinUsage,
 
 	[Reply("No active room with id {room}.", "room")]
@@ -203,22 +246,9 @@ internal enum BotReply
 	MpRoomsLocked,
 
 
-	// ── !mp in ─────────────────────────────────────────────────────────────────────────────
-	[Reply("You are not targeting any room right now.")]
-	MpNotScopedToAnyMatch,
-
-	[Reply("Usage: !mp in [room_id]")]
-	MpInUsage,
-
-	[Reply("No active room with id #{room}.", "room")]
-	MpNoActiveRoomWithHashId,
-
-	[Reply("Now targeting room #{room} {name}.", "room", "name")]
-	MpNowTargetingMatch,
-
-
+	
 	// ── !mp settings ──────────────────────────────────────────────────────────────────────
-	[Reply("Room name: {name} (#{room})", "name", "room")]
+	[Reply("Room name: {name} ({room})", "name", "room")]
 	MpSettingsRoomName,
 
 	[Reply("Beatmap: {beatmap} {name}", "beatmap", "name")]
@@ -471,21 +501,30 @@ internal enum BotReply
 
 
 	// ── dispatch errors ────────────────────────────────────────────────────────────────────
+	[Reply("Send that command in the room's channel.")]
+	MpNotInRoomChannel,
+
+	[Reply("Send that command in a private message or a general channel, not in a room's channel.")]
+	MpOutsideRoomChannelOnly,
+
+	[Reply("this room")]
+	MpThisRoom,
+
+	[Reply("This room has no referees.")]
+	MpRoomHasNoReferees,
+
+	[Reply("Unknown mod: {mod}.", "mod")]
+	MpUnknownMod,
+
 	[Reply("Unknown !mp subcommand: {subcommand}. Type !mp help to see the subcommands.", "subcommand")]
 	MpUnknownMpSubcommand,
-
-	[Reply("!mp in only works in a private message to BasilBot.")]
-	MpMpInDmOnly,
-
-	[Reply("You are not in a room. Join one, or target one with !mp in <id> in a private message.")]
-	MpNotInARoom,
 
 	[Reply("That could not be done ({outcome}).", "outcome")]
 	MpGenericFailed,
 
 
 	// ── outcome replies ───────────────────────────────────────────────────────────────────
-	[Reply("Only the creator or a referee of the room can do that.")]
+	[Reply("You may not do that in this room.")]
 	MpMissingPrivileges,
 
 	[Reply("Only a player can do that.")]
@@ -512,7 +551,7 @@ internal enum BotReply
 	[Reply("That player is banned from this room. Unban them first.")]
 	MpTargetIsBanned,
 
-	[Reply("That player is not online.")]
+	[Reply("That player is not in game.")]
 	MpTargetNotOnline,
 
 	[Reply("That player cannot be invited by you.")]
@@ -604,17 +643,20 @@ internal enum BotReply
 	[Reply("manage the general channels (needs privilege)")]
 	BotHelpChannel,
 
+	[Reply("silence a user for a time, with a reason (moderators, on users under them)")]
+	BotHelpSilence,
+
+	[Reply("end the silence of a user (moderators, on users under them)")]
+	BotHelpUnsilence,
+
 	[Reply("create a public room and become its creator")]
 	MpHelpMake,
 
 	[Reply("create a private room and become its creator")]
 	MpHelpMakeprivate,
 
-	[Reply("join a room")]
+	[Reply("re-enter a tournament room you created or referee, without its password")]
 	MpHelpJoin,
-
-	[Reply("target a room from a private message; omit the id to clear the target")]
-	MpHelpIn,
 
 	[Reply("show the room's id, name, map, team type, win condition, mods, size, host, referees, lock, privacy and slots")]
 	MpHelpSettings,
@@ -659,7 +701,7 @@ internal enum BotReply
 	MpHelpListrefs,
 
 	[Reply("list players banned from this room")]
-	MpHelpBanlist,
+	MpHelpListbans,
 
 	[Reply("assign a user's team")]
 	MpHelpTeam,

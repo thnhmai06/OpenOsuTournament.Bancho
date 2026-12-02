@@ -246,6 +246,32 @@ public static class ModsExtensions
 		return mods;
 	}
 
+	/// <summary>Reads mods from their two-letter acronyms written one after another, refusing any text that is not an acronym.</summary>
+	/// <param name="s">The acronyms, in any letter case; <c>NM</c> names no mod.</param>
+	/// <param name="mods">The mods named, or <see cref="GameMods.NoMod"/> when the text is refused.</param>
+	/// <param name="unknown">The first piece of the text that names no mod, or <see langword="null"/> when the text is accepted.</param>
+	/// <returns><see langword="true"/> when every acronym is a mod; the result is not checked for conflicts.</returns>
+	public static bool TryParseStrict(string s, out GameMods mods, out string? unknown)
+	{
+		mods = GameMods.NoMod;
+		unknown = null;
+		var read = GameMods.NoMod;
+
+		for (var i = 0; i < s.Length; i += 2)
+		{
+			var chunk = s.Substring(i, Math.Min(2, s.Length - i)).ToUpperInvariant();
+			if (ModStrToMod.TryGetValue(chunk, out var mod)) read |= mod;
+			else if (chunk != "NM")
+			{
+				unknown = chunk;
+				return false;
+			}
+		}
+
+		mods = read;
+		return true;
+	}
+
 	/// <summary>Reads mods from the space-separated tokens of a now-playing description, such as <c>+Hidden +DoubleTime</c>.</summary>
 	/// <param name="s">The tokens, in any letter case.</param>
 	/// <param name="mode">The mode the mods are used in.</param>

@@ -3,13 +3,15 @@ using Basil.Application.Shared.Replies;
 using System.Collections.Frozen;
 using Basil.Application.Beatmaps.Persistence;
 using Basil.Application.Bot.Commands;
-using Basil.Application.Bot.Registry;
 using Basil.Application.Chat.Objects;
-using Basil.Application.Multiplayer.Objects.Rooms;
+using Basil.Application.Multiplayer.Messages;
+using Room = Basil.Application.Multiplayer.Objects.Rooms.Room;
 using Basil.Application.Multiplayer.Registry;
+using Basil.Application.Sessions.Services;
 using Basil.Application.Users.Persistence;
 using Basil.Domain.Chat;
 using Basil.Domain.Game;
+using Basil.Domain.Multiplayer.Room;
 using Basil.Domain.Users;
 using Mediator;
 
@@ -19,42 +21,82 @@ internal sealed partial class MpCommands(
 	Lobby lobby,
 	IUserRepository users,
 	IBeatmapRepository beatmaps,
-	MpTargets targets,
+	IChatAllowance allowance,
 	ISender sender)
 {
 	private static readonly FrozenSet<string> NonChainableSubcommands =
-		new[] { "", "help", "make", "makeprivate", "in", "join" }
+		new[] { "", "help", "make", "makeprivate", "join" }
 			.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+	// The order a chain runs commands in (see the command chains of the user stories): setup, map, mods, people, then
+	// the read-only commands, stopping a round, starting one, and closing the room.
+	private static readonly FrozenDictionary<string, int> Tiers = new Dictionary<string, int>
+	{
+		["set"] = 1, ["size"] = 1, ["name"] = 1, ["password"] = 1, ["private"] = 1, ["lock"] = 1, ["unlock"] = 1,
+		["map"] = 2,
+		["mods"] = 3,
+		["invite"] = 4, ["host"] = 4, ["clearhost"] = 4, ["move"] = 4, ["team"] = 4, ["kick"] = 4, ["ban"] = 4,
+		["unban"] = 4, ["addref"] = 4, ["removeref"] = 4,
+		["settings"] = 5, ["listrefs"] = 5, ["listbans"] = 5,
+		["abort"] = 6, ["aborttimer"] = 6,
+		["timer"] = 7, ["start"] = 7,
+		["close"] = 8
+	}.ToFrozenDictionary();
 
 	public async Task<bool> ExecuteAsync(CommandContext context, IReadOnlyList<string> args,
 		CancellationToken ct)
 	{
-		var subcommand = args.Count > 0 ? args[0] : "";
+		var subcommand = args.Count > 0 ? args[0].ToLowerInvariant() : "";
 		var subArgs = args.Count > 1 ? args.Skip(1).ToArray() : Array.Empty<string>();
 
-		if (subcommand.Equals("help", StringComparison.OrdinalIgnoreCase) || subcommand.Length == 0)
+		if (subcommand is "" or "help")
 		{
 			await context.SayPrivately(Help(context.Replies, subArgs), ct);
 			return true;
 		}
 
+		return await Guarded(context, ct, async () =>
+		{
+			if (subcommand is "make" or "makeprivate" or "join")
+			{
+				if (context.InRoomChannel)
+				{
+					await context.Reply(BotReply.MpOutsideRoomChannelOnly, ct);
+					return false;
+				}
+
+				return subcommand switch
+				{
+					"make" => await MakeAsync(context, subArgs, false, ct),
+					"makeprivate" => await MakeAsync(context, subArgs, true, ct),
+					_ => await JoinAsync(context, subArgs, ct)
+				};
+			}
+
+			if (!Tiers.ContainsKey(subcommand)) return await UnknownSubcommandAsync(context, args[0], ct);
+
+			if (RoomOf(context) is not { } room)
+			{
+				await context.Reply(BotReply.MpNotInRoomChannel, ct);
+				return false;
+			}
+
+			return await RunInRoomAsync(NameRoom(context, room), room, subcommand, subArgs, ct);
+		});
+	}
+
+	private static async Task<bool> Guarded(CommandContext context, CancellationToken ct, Func<Task<bool>> run)
+	{
 		try
 		{
-			return subcommand.ToLowerInvariant() switch
-			{
-				"make" => await MakeAsync(context, subArgs, false, ct),
-				"makeprivate" => await MakeAsync(context, subArgs, true, ct),
-				"join" => await JoinAsync(context, subArgs, ct),
-				"in" => await InAsync(context, subArgs, ct),
-				_ => await ScopedAsync(context, subcommand, subArgs, ct)
-			};
+			return await run();
 		}
 		catch (InvalidModsException)
 		{
 			await context.Reply(BotReply.MpInvalidMods, ct);
 			return false;
 		}
-		catch (Basil.Domain.Multiplayer.Room.InvalidRoomSettingsException)
+		catch (InvalidRoomSettingsException)
 		{
 			await context.Reply(BotReply.MpSettingsInvalid, ct);
 			return false;
@@ -63,18 +105,23 @@ internal sealed partial class MpCommands(
 
 	private static string Help(IReplies<BotReply> replies, IReadOnlyList<string> args)
 	{
-		if (args.Count == 0)
-			return replies.Text(BotReply.MpHelpList,
-				new
-				{
-					commands = string.Join(", ",
-						CommandCatalog.All.Where(command => command.Path.StartsWith("mp ", StringComparison.Ordinal))
-							.Select(command => command.Path[3..]))
-				});
+		if (args.Count == 0) return HelpList(replies);
 
 		var subcommand = args[0].ToLowerInvariant();
 		return CommandCatalog.Line(replies, "mp " + subcommand) ??
 		       replies.Text(BotReply.MpUnknownMpSubcommand, new { subcommand = args[0] });
+	}
+
+	/// <summary>Gets the one-message list of the <c>!mp</c> subcommands.</summary>
+	public static string HelpList(IReplies<BotReply> replies)
+	{
+		return replies.Text(BotReply.MpHelpList,
+			new
+			{
+				commands = string.Join(", ",
+					CommandCatalog.All.Where(command => command.Path.StartsWith("mp ", StringComparison.Ordinal))
+						.Select(command => command.Path[3..]))
+			});
 	}
 
 	public static bool IsChainable(string subcommand)
@@ -82,107 +129,100 @@ internal sealed partial class MpCommands(
 		return !NonChainableSubcommands.Contains(subcommand);
 	}
 
-	private async Task<bool> ScopedAsync(CommandContext context, string subcommand, IReadOnlyList<string> args,
-		CancellationToken ct)
+	private async Task<bool> RunInRoomAsync(CommandContext context, Room room, string subcommand,
+		IReadOnlyList<string> args, CancellationToken ct)
 	{
-		var room = ResolveRoom(context);
-		if (room is null)
-		{
-			await context.Reply(BotReply.MpNotInARoom, ct);
-			return false;
-		}
+		return Tiers[subcommand] <= 4
+			? await RunTierAsync(context, room, Tiers[subcommand], [(subcommand, args)], ct)
+			: await RunActionAsync(context, room, subcommand, args, ct);
+	}
 
-		context = NameRoom(context, room);
+	private async Task<bool> RunActionAsync(CommandContext context, Room room, string subcommand,
+		IReadOnlyList<string> args, CancellationToken ct)
+	{
+		if (await RefusedAsync(context, room, subcommand, ct)) return false;
 
-		return subcommand.ToLowerInvariant() switch
+		return subcommand switch
 		{
 			"settings" => await SettingsAsync(context, room, ct),
-			"lock" => await SetLockedAsync(context, room, true, ct),
-			"unlock" => await SetLockedAsync(context, room, false, ct),
-			"private" => await PrivateAsync(context, room, args, ct),
-			"size" => await SetSizeAsync(context, room, args, ct),
-			"move" => await MoveAsync(context, room, args, ct),
-			"host" => await HostAsync(context, room, args, ct),
-			"clearhost" => await ClearHostAsync(context, room, ct),
-			"name" => await SetNameAsync(context, room, args, ct),
-			"password" => await SetPasswordAsync(context, room, args, ct),
-			"invite" => await InviteAsync(context, room, args, ct),
-			"addref" => await AddRefereeAsync(context, room, args, ct),
-			"removeref" => await RemoveRefereeAsync(context, room, args, ct),
 			"listrefs" => await ListRefsAsync(context, room, ct),
-			"banlist" => await BanListAsync(context, room, ct),
-			"team" => await SetTeamAsync(context, room, args, ct),
-			"map" => await SetMapAsync(context, room, args, ct),
-			"mods" => await SetModsAsync(context, room, args, ct),
-			"set" => await SetAsync(context, room, args, ct),
+			"listbans" => await ListBansAsync(context, room, ct),
 			"start" => await StartAsync(context, room, args, ct),
 			"timer" => await TimerAsync(context, room, args, ct),
 			"aborttimer" => await AbortTimerAsync(context, room, ct),
 			"abort" => await AbortAsync(context, room, ct),
-			"kick" => await KickAsync(context, room, args, ct),
-			"ban" => await BanAsync(context, room, args, ct),
-			"unban" => await UnbanAsync(context, room, args, ct),
 			"close" => await CloseAsync(context, room, ct),
 			_ => await UnknownSubcommandAsync(context, subcommand, ct)
 		};
 	}
 
-	/// <summary>Gets what names a room in a reply: its match id for a tournament room, its name for a normal one, which has none.</summary>
-	private static string LabelOf(Room room)
+	/// <summary>Gets what names a room in a reply: its match id for a tournament room, "this room" for a normal one, which has none.</summary>
+	private static string LabelOf(CommandContext context, Room room)
 	{
-		return room.MatchId?.ToString() ?? room.Settings.Name;
+		return room.MatchId is { } matchId ? "#" + matchId : context.Replies.Text(BotReply.MpThisRoom);
 	}
 
+	// A private line names the room it is about, because the typist reads it among other messages.
 	private static CommandContext NameRoom(CommandContext context, Room room)
 	{
-		var prefix = context.Replies.Text(BotReply.MpRoomPrefix, new { room = LabelOf(room) });
+		var prefix = context.Replies.Text(BotReply.MpRoomPrefix, new { room = LabelOf(context, room) });
 
 		return context with
 		{
-			Say = context.Channel == RoomChannel.NameOf(room)
-				? context.Say
-				: (text, ct) => context.Say(NameLines(text), ct),
-			SayPrivately = (text, ct) => context.SayPrivately(NameLines(text), ct)
+			SayPrivately = (text, ct) => context.SayPrivately(
+				string.Join('\n', text.Split('\n').Select(line => line.Length == 0 ? line : prefix + line)), ct)
 		};
-
-		string NameLines(string text)
-		{
-			return string.Join('\n',
-				text.Split('\n').Select(line => line.Length == 0 ? line : prefix + line));
-		}
 	}
 
 	// ── scope resolution ─────────────────────────────────────────────────────────────────
 
-	private Room? ResolveRoom(CommandContext context)
+	// A room command acts on the room whose channel it was typed in; the osu! client's #multiplayer reaches the room
+	// channel already.
+	private Room? RoomOf(CommandContext context)
 	{
-		var actor = context.Actor;
+		if (context.Channel is null) return null;
 
-		// (a) Channel takes precedence: if sent in #mp_{id}, use that room
-		if (context.Channel is not null)
+		return RoomChannelRules.TryParse(context.Channel, out var matchId)
+			? lobby.Find(matchId)
+			: RoomChannelRules.TryParseNormal(context.Channel, out var wireId)
+				? lobby.FindByWireId(wireId)
+				: null;
+	}
+
+	// ── authority ────────────────────────────────────────────────────────────────────────
+
+	// Asks the room's capability whether the typist may give the command, before anything the command names is looked
+	// up, so a refused typist learns nothing; the capability stays the one rule, the bot adds none.
+	private async Task<bool> RefusedAsync(CommandContext context, Room room, string subcommand, CancellationToken ct)
+	{
+		if (subcommand is "addref" or "removeref" or "listrefs" && room.Kind is not RoomKind.Tournament)
 		{
-			var channelRoom = RoomChannelRules.TryParse(context.Channel, out var channelMatchId)
-				? lobby.Find(channelMatchId)
-				: RoomChannelRules.TryParseNormal(context.Channel, out var channelWireId)
-					? lobby.FindByWireId(channelWireId)
-					: null;
-			if (channelRoom is not null) return channelRoom;
+			await context.Reply(BotReply.MpRoomHasNoReferees, ct);
+			return true;
 		}
 
-		// (b) PM scope: !mp in <id> sets a target room
-		var targeted = targets.Get(context.Sender.Id);
-		if (targeted is not null)
+		var allowed = subcommand switch
 		{
-			// The remembered room must still be open and viewable by the typist.
-			if (targeted.MatchId is { } targetedId && ReferenceEquals(lobby.Find(targetedId), targeted) &&
-			    targeted.CanBeViewedBy(actor))
-				return targeted;
-			targets.Clear(context.Sender.Id);
-		}
+			"settings" or "listbans" => room.ScopeTo(context.Actor).CanView
+				? RoomActionResult.Ok
+				: RoomActionResult.Denied,
+			_ => await sender.Send(new MayCommandRoom(context.Actor, room, RolesFor(subcommand)), ct)
+		};
+		if (allowed == RoomActionResult.Ok) return false;
 
-		// (c) Seated room: where the sender is currently playing
-		var seated = actor.Siblings.Stable is { } client ? lobby.RoomOf(client) : null;
-		return seated;
+		await context.Say(MpReplies.Describe(context.Replies, allowed), ct);
+		return true;
+	}
+
+	private static RoomPrivileges RolesFor(string subcommand)
+	{
+		return subcommand switch
+		{
+			"invite" => RoomPrivileges.Player | RoomPrivileges.Staff,
+			"addref" or "removeref" => RoomPrivileges.Creator,
+			"listrefs" => RoomPrivileges.Moderators,
+			_ => RoomPrivileges.Staff
+		};
 	}
 
 	// ── unknown subcommand ───────────────────────────────────────────────────────────────
@@ -196,10 +236,8 @@ internal sealed partial class MpCommands(
 
 	// ── helpers ──────────────────────────────────────────────────────────────────────────
 
-	private async ValueTask<UserRecord?> ResolveUserAsync(string raw, CancellationToken ct)
+	private ValueTask<UserRecord?> ResolveUserAsync(string raw, CancellationToken ct)
 	{
-		if (raw.StartsWith('#') && int.TryParse(raw[1..], out var id))
-			return await users.GetAsync(id, ct);
-		return await users.GetByNameAsync(raw, ct);
+		return users.ResolveAsync(raw, ct);
 	}
 }

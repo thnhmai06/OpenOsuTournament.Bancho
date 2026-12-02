@@ -14,6 +14,7 @@ internal sealed class ChatCommands(
 	IFaqStorage faqs,
 	MpCommands mpCommands,
 	ChannelCommands channelCommands,
+	SilenceCommands silenceCommands,
 	Random random)
 {
 	public const string CommandPrefix = "!";
@@ -29,61 +30,40 @@ internal sealed class ChatCommands(
 		if (!hasPrefix && !isPrivate)
 			return false;
 
-		// Rebuild with prefix so the splitter sees every segment as a full command
-		var commandText = hasPrefix ? text : CommandPrefix + text;
-		var segments = CommandLine.Split(commandText);
-
-		if (segments.Count == 1)
-			return await ExecuteSingleAsync(context, segments[0].Text, ct);
-
-		if (!await IsChainAllowedAsync(context, segments, ct)) return false;
-
-		return await ExecuteChainAsync(context, segments, ct);
-	}
-
-	private static async Task<bool> IsChainAllowedAsync(CommandContext context, IReadOnlyList<CommandSegment> segments,
-		CancellationToken ct)
-	{
-		if (context.Channel == GeneralChannel.LobbyName)
+		var parse = CommandLine.Parse(text);
+		if (parse.Error is not ChainError.None)
 		{
-			await context.Reply(BotReply.BotChainNotInLobby, ct);
+			await ReplyToChainErrorAsync(context, parse.Error, ct);
 			return false;
 		}
 
-		foreach (var segment in segments)
-		{
-			var stripped = StripPrefix(segment.Text);
-			var tokens = CommandLine.Tokenize(stripped);
-			if (tokens.Count != 0
-			    && string.Equals(tokens[0], "mp", StringComparison.OrdinalIgnoreCase)
-			    && tokens.Count >= 2 && MpCommands.IsChainable(tokens[1])) continue;
+		if (parse.Root is ChainCommand single)
+			return await ExecuteSingleAsync(context, single.Text, ct);
 
-			await context.Reply(BotReply.BotChainOnlyMpAllowed, ct);
+		foreach (var command in parse.Commands)
+		{
+			var tokens = CommandLine.Tokenize(StripPrefix(command.Text));
+			if (tokens.Count >= 2 && string.Equals(tokens[0], "mp", StringComparison.OrdinalIgnoreCase)
+			    && MpCommands.IsChainable(tokens[1])) continue;
+
+			var name = tokens.Count >= 2 && string.Equals(tokens[0], "mp", StringComparison.OrdinalIgnoreCase)
+				? "!mp " + tokens[1]
+				: "!" + (tokens.Count > 0 ? tokens[0] : string.Empty);
+			await context.Reply(BotReply.BotChainRefusedCommand, new { command = name }, ct);
 			return false;
 		}
 
-		return true;
+		return await mpCommands.ExecuteChainAsync(context, parse.Root!, ct);
 	}
 
-	private async Task<bool> ExecuteChainAsync(CommandContext context, IReadOnlyList<CommandSegment> segments,
-		CancellationToken ct)
+	private static Task ReplyToChainErrorAsync(CommandContext context, ChainError error, CancellationToken ct)
 	{
-		var succeeded = true;
-		foreach (var segment in segments)
+		return error switch
 		{
-			if (segment.Operator == ChainOperator.And && !succeeded)
-				break;
-
-			var stripped = StripPrefix(segment.Text);
-			var tokens = CommandLine.Tokenize(stripped);
-			if (tokens.Count == 0)
-				continue;
-
-			var args = tokens.Skip(1).ToArray();
-			succeeded = await mpCommands.ExecuteAsync(context, args, ct);
-		}
-
-		return succeeded;
+			ChainError.TooLong => context.Reply(BotReply.BotChainTooLong, new { max = CommandLine.MaxCommands }, ct),
+			ChainError.TooDeep => context.Reply(BotReply.BotChainTooDeep, new { max = CommandLine.MaxDepth }, ct),
+			_ => context.Reply(BotReply.BotChainSyntax, ct)
+		};
 	}
 
 	private static string StripPrefix(string segmentText)
@@ -112,6 +92,8 @@ internal sealed class ChatCommands(
 			"faq" => await HandleFaqAsync(context, args, ct),
 			"mp" => await mpCommands.ExecuteAsync(context, args, ct),
 			"channel" => await channelCommands.ExecuteAsync(context, args, ct),
+			"silence" => await silenceCommands.SilenceAsync(context, args, ct),
+			"unsilence" => await silenceCommands.UnsilenceAsync(context, args, ct),
 			_ => await UnknownAsync(context, tokens[0], ct)
 		};
 	}
@@ -127,14 +109,19 @@ internal sealed class ChatCommands(
 	{
 		if (args.Count == 0)
 		{
-			await context.SayPrivately(CommandCatalog.Lines(context.Replies, ""), ct);
+			await context.ReplyPrivately(BotReply.BotHelpList,
+				new
+				{
+					commands = string.Join(", ",
+						CommandCatalog.All.Where(command => !command.Path.Contains(' ')).Select(command => command.Path))
+				}, ct);
 			return true;
 		}
 
 		var topic = args[0].TrimStart('!').ToLowerInvariant();
 		if (topic == "mp")
 		{
-			await context.SayPrivately(CommandCatalog.Lines(context.Replies, "mp"), ct);
+			await context.SayPrivately(MpCommands.HelpList(context.Replies), ct);
 			return true;
 		}
 

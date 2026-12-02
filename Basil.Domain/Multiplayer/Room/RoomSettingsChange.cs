@@ -36,6 +36,24 @@ public sealed record RoomSettingsChange(
 		return new RoomSettingsChange(Mods: mods ?? GameMods.NoMod, Freemods: freemods ?? false);
 	}
 
+	/// <summary>Combines this change with a later one into a single change; where both set the same member, the later one wins.</summary>
+	/// <param name="later">The change that was asked for after this one.</param>
+	public RoomSettingsChange Merge(RoomSettingsChange later)
+	{
+		return new RoomSettingsChange(
+			later.Name ?? Name,
+			later.Beatmap ?? Beatmap,
+			later.Mode ?? Mode,
+			later.Mods ?? Mods,
+			later.Freemods ?? Freemods,
+			later.TeamType ?? TeamType,
+			later.WinCondition ?? WinCondition,
+			later.Password ?? Password,
+			later.Size ?? Size,
+			ClearBeatmap || later.ClearBeatmap,
+			later.IsPrivate ?? IsPrivate);
+	}
+
 	/// <summary>Gets whether the change touches something a round plays with: the beatmap, mode, mods, freemods, team type, win condition or size.</summary>
 	public bool AltersTheRound => Beatmap is not null || ClearBeatmap || Mode is not null || Mods is not null ||
 	                              Freemods is not null || TeamType is not null || WinCondition is not null || Size is not null;

@@ -1,4 +1,3 @@
-using Basil.Application.Bot.Registry;
 using Basil.Application.Bot.Replies;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -11,7 +10,6 @@ public static class DependencyInjection
 	{
 		services.AddSingleton(Random.Shared);
 		services.TryAddSingleton(TimeProvider.System);
-		services.AddSingleton<MpTargets>();
 		return services;
 	}
 }

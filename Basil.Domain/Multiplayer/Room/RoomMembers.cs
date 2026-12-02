@@ -71,26 +71,40 @@ public sealed class RoomMembers : IReadOnlyCollection<RoomUser>
 	/// <param name="user">The user to make a referee.</param>
 	public RoomActionResult AddReferee(RoomUser user)
 	{
+		if (CheckAddReferee(user) is var refusal and not RoomActionResult.Ok) return refusal;
+
+		Grant(user, RoomPrivileges.Referee);
+		return RoomActionResult.Ok;
+	}
+
+	/// <summary>Tells whether <see cref="AddReferee"/> would accept the user, without changing anything.</summary>
+	/// <param name="user">The user to make a referee.</param>
+	public RoomActionResult CheckAddReferee(RoomUser user)
+	{
 		if (_room.IsClosed) return RoomActionResult.RoomClosed;
 		if (_room.Kind is not RoomKind.Tournament) return RoomActionResult.NotTournament;
 		if (_banned.Contains(user.Record)) return RoomActionResult.Banned;
 		if (Creator.Equals(user)) return RoomActionResult.IsCreator;
 		if (Find(user.Record)?.Has(RoomPrivileges.Referee) is true) return RoomActionResult.AlreadyReferee;
-		if (Referees.Count() >= RoomRules.MaxReferees) return RoomActionResult.TooManyReferees;
-
-		Grant(user, RoomPrivileges.Referee);
-		return RoomActionResult.Ok;
+		return Referees.Count() >= RoomRules.MaxReferees ? RoomActionResult.TooManyReferees : RoomActionResult.Ok;
 	}
 
 	/// <summary>Takes the referee role from a user; refused when the room is closed or the user is not a referee.</summary>
 	/// <param name="user">The user to remove as referee.</param>
 	public RoomActionResult RemoveReferee(RoomUser user)
 	{
-		if (_room.IsClosed) return RoomActionResult.RoomClosed;
-		if (Find(user.Record)?.Has(RoomPrivileges.Referee) is not true) return RoomActionResult.NotReferee;
+		if (CheckRemoveReferee(user) is var refusal and not RoomActionResult.Ok) return refusal;
 
 		Revoke(user, RoomPrivileges.Referee);
 		return RoomActionResult.Ok;
+	}
+
+	/// <summary>Tells whether <see cref="RemoveReferee"/> would accept the user, without changing anything.</summary>
+	/// <param name="user">The user to remove as referee.</param>
+	public RoomActionResult CheckRemoveReferee(RoomUser user)
+	{
+		if (_room.IsClosed) return RoomActionResult.RoomClosed;
+		return Find(user.Record)?.Has(RoomPrivileges.Referee) is true ? RoomActionResult.Ok : RoomActionResult.NotReferee;
 	}
 
 	/// <summary>Makes a user the host, or leaves the room without a host; refused when the room is closed or the user holds no slot.</summary>
@@ -98,13 +112,20 @@ public sealed class RoomMembers : IReadOnlyCollection<RoomUser>
 	/// <returns>The outcome, and whether the host changed.</returns>
 	public (RoomActionResult Outcome, bool Changed) SetHost(RoomUser? host)
 	{
-		if (_room.IsClosed) return (RoomActionResult.RoomClosed, false);
-		if (host is not null && _room.Slots.Find(host.Record) is null) return (RoomActionResult.NotInRoom, false);
+		if (CheckSetHost(host) is var refusal and not RoomActionResult.Ok) return (refusal, false);
 		if (Equals(Host, host)) return (RoomActionResult.Ok, false);
 
 		if (Host is { } previous) Revoke(previous, RoomPrivileges.Host);
 		if (host is not null) Grant(host, RoomPrivileges.Host);
 		return (RoomActionResult.Ok, true);
+	}
+
+	/// <summary>Tells whether <see cref="SetHost"/> would accept the host, without changing anything.</summary>
+	/// <param name="host">The new host, or <see langword="null"/> for no host.</param>
+	public RoomActionResult CheckSetHost(RoomUser? host)
+	{
+		if (_room.IsClosed) return RoomActionResult.RoomClosed;
+		return host is not null && _room.Slots.Find(host.Record) is null ? RoomActionResult.NotInRoom : RoomActionResult.Ok;
 	}
 
 	/// <summary>Removes a player from their slot; refused when the room is closed, the player is the creator or a referee, or holds no slot.</summary>
@@ -114,12 +135,19 @@ public sealed class RoomMembers : IReadOnlyCollection<RoomUser>
 	public (RoomActionResult Outcome, int Slot, RoomRoundProgress? Progress)
 		Kick(RoomUser player, DateTimeOffset now)
 	{
-		if (_room.IsClosed) return (RoomActionResult.RoomClosed, 0, null);
-		if (Find(player.Record)?.Has(RoomPrivileges.Moderators) is true) return (RoomActionResult.IsManager, 0, null);
-		if (_room.Slots.Find(player.Record) is null) return (RoomActionResult.NotInRoom, 0, null);
+		if (CheckKick(player) is var refusal and not RoomActionResult.Ok) return (refusal, 0, null);
 
 		var slot = _room.Slots.Vacate(player.Record)!;
 		return (RoomActionResult.Ok, slot.Index, _room.Rounds.Advance(now));
+	}
+
+	/// <summary>Tells whether <see cref="Kick"/> would accept the player, without changing anything.</summary>
+	/// <param name="player">The player to remove.</param>
+	public RoomActionResult CheckKick(RoomUser player)
+	{
+		if (_room.IsClosed) return RoomActionResult.RoomClosed;
+		if (Find(player.Record)?.Has(RoomPrivileges.Moderators) is true) return RoomActionResult.IsManager;
+		return _room.Slots.Find(player.Record) is null ? RoomActionResult.NotInRoom : RoomActionResult.Ok;
 	}
 
 	/// <summary>Bans a user, removing them from their slot and from the room; refused when the room is closed or the user is the creator or a referee.</summary>
@@ -129,8 +157,7 @@ public sealed class RoomMembers : IReadOnlyCollection<RoomUser>
 	public (RoomActionResult Outcome, bool Added, int? Vacated, RoomRoundProgress? Progress) Ban(RoomUser player,
 		DateTimeOffset now)
 	{
-		if (_room.IsClosed) return (RoomActionResult.RoomClosed, false, null, null);
-		if (Find(player.Record)?.Has(RoomPrivileges.Moderators) is true) return (RoomActionResult.IsManager, false, null, null);
+		if (CheckBan(player) is var refusal and not RoomActionResult.Ok) return (refusal, false, null, null);
 		if (!_banned.Add(player.Record)) return (RoomActionResult.Ok, false, null, null);
 
 		int? vacated = null;
@@ -145,12 +172,30 @@ public sealed class RoomMembers : IReadOnlyCollection<RoomUser>
 		return (RoomActionResult.Ok, true, vacated, progress);
 	}
 
+	/// <summary>Tells whether <see cref="Ban"/> would accept the user, without changing anything.</summary>
+	/// <param name="player">The user to ban.</param>
+	public RoomActionResult CheckBan(RoomUser player)
+	{
+		if (_room.IsClosed) return RoomActionResult.RoomClosed;
+		return Find(player.Record)?.Has(RoomPrivileges.Moderators) is true ? RoomActionResult.IsManager : RoomActionResult.Ok;
+	}
+
 	/// <summary>Lifts the ban on a user; refused when the room is closed or the user is not banned.</summary>
 	/// <param name="player">The user to unban.</param>
 	public RoomActionResult Unban(RoomUser player)
 	{
+		if (CheckUnban(player) is var refusal and not RoomActionResult.Ok) return refusal;
+
+		_banned.Remove(player.Record);
+		return RoomActionResult.Ok;
+	}
+
+	/// <summary>Tells whether <see cref="Unban"/> would accept the user, without changing anything.</summary>
+	/// <param name="player">The user to unban.</param>
+	public RoomActionResult CheckUnban(RoomUser player)
+	{
 		if (_room.IsClosed) return RoomActionResult.RoomClosed;
-		return _banned.Remove(player.Record) ? RoomActionResult.Ok : RoomActionResult.NotBanned;
+		return _banned.Contains(player.Record) ? RoomActionResult.Ok : RoomActionResult.NotBanned;
 	}
 
 	/// <summary>Adds roles to a user, admitting the user when not yet taking part.</summary>

@@ -100,13 +100,25 @@
 			"type": "string",
 			"description": "Lists the available FAQ entry names when a user requests the list.\n\nArguments:\n- {entries}: The names of the available FAQ entries."
 		},
-		"BotChainNotInLobby": {
+		"BotChainRateLimited": {
 			"type": "string",
-			"description": "Reports that command chains cannot be run in #lobby."
+			"description": "Reports that a chain stopped because the typist used up the chat allowance.\n\nArguments:\n- {command}: The command being discussed."
 		},
-		"BotChainOnlyMpAllowed": {
+		"BotChainRefusedCommand": {
 			"type": "string",
-			"description": "Reports that command chains can contain only !mp commands that support chaining."
+			"description": "Refuses a chain that contains a command that cannot be chained.\n\nArguments:\n- {command}: The command being discussed."
+		},
+		"BotChainSyntax": {
+			"type": "string",
+			"description": "Reports that a chain has unbalanced parentheses or an empty side."
+		},
+		"BotChainTooDeep": {
+			"type": "string",
+			"description": "Reports that a chain has more levels of parentheses than allowed.\n\nArguments:\n- {max}: The most the rule allows."
+		},
+		"BotChainTooLong": {
+			"type": "string",
+			"description": "Reports that a chain has more commands than allowed.\n\nArguments:\n- {max}: The most the rule allows."
 		},
 		"BotFaqUsage": {
 			"type": "string",
@@ -124,6 +136,10 @@
 			"type": "string",
 			"description": "Describes the !help command in the help list."
 		},
+		"BotHelpList": {
+			"type": "string",
+			"description": "Lists the commands in one message for !help.\n\nArguments:\n- {commands}: The commands being listed."
+		},
 		"BotHelpMp": {
 			"type": "string",
 			"description": "Describes the !mp command in the help list."
@@ -131,6 +147,14 @@
 		"BotHelpRoll": {
 			"type": "string",
 			"description": "Describes the !roll command in the help list."
+		},
+		"BotHelpSilence": {
+			"type": "string",
+			"description": "The help text for the !silence command."
+		},
+		"BotHelpUnsilence": {
+			"type": "string",
+			"description": "The help text for the !unsilence command."
 		},
 		"BotHelpWhere": {
 			"type": "string",
@@ -156,9 +180,45 @@
 			"type": "string",
 			"description": "Shows the !roll syntax when max is not a positive whole number."
 		},
+		"BotSilenceDenied": {
+			"type": "string",
+			"description": "Reports that the typist may not silence or unsilence accounts."
+		},
+		"BotSilenceNotUnder": {
+			"type": "string",
+			"description": "Reports that the account is not under the typist."
+		},
+		"BotSilenceRefused": {
+			"type": "string",
+			"description": "Explains why !silence or !unsilence was refused for a reason with no wording of its own.\n\nArguments:\n- {outcome}: The outcome identifying why the operation was refused or failed."
+		},
+		"BotSilenceSelf": {
+			"type": "string",
+			"description": "Reports that the typist aimed the command at themselves."
+		},
+		"BotSilenceSystemAccount": {
+			"type": "string",
+			"description": "Reports that BasilBot cannot be the target of the command."
+		},
+		"BotSilenceUsage": {
+			"type": "string",
+			"description": "Shows the !silence syntax when the command is called without valid arguments."
+		},
+		"BotSilenced": {
+			"type": "string",
+			"description": "Confirms that an account was silenced.\n\nArguments:\n- {user}: The name of the account.\n- {duration}: The length of the silence as the typist wrote it."
+		},
 		"BotUnknownCommand": {
 			"type": "string",
 			"description": "Reports an unrecognized command. It is sent in private messages or room channels, not public channels.\n\nArguments:\n- {command}: The unrecognized command entered by the user."
+		},
+		"BotUnsilenceUsage": {
+			"type": "string",
+			"description": "Shows the !unsilence syntax when the command is called without valid arguments."
+		},
+		"BotUnsilenced": {
+			"type": "string",
+			"description": "Confirms that the silence of an account was lifted.\n\nArguments:\n- {user}: The name of the account."
 		},
 		"BotWhereIsIn": {
 			"type": "string",
@@ -252,6 +312,10 @@
 			"type": "string",
 			"description": "Reports that the caller cannot invite the selected user under the room’s invitation rules."
 		},
+		"MpChainTierRefused": {
+			"type": "string",
+			"description": "Reports that a step of a chain, whose changes are applied together, was refused as a whole.\n\nArguments:\n- {part}: The command that was refused, or the commands of the step.\n- {reason}: Why it was refused."
+		},
 		"MpChangedBeatmap": {
 			"type": "string",
 			"description": "Confirms that the room’s selected beatmap was changed.\n\nArguments:\n- {artist}: The selected beatmap’s artist.\n- {title}: The selected beatmap’s song title.\n- {version}: The selected beatmap’s difficulty name."
@@ -340,10 +404,6 @@
 			"type": "string",
 			"description": "The help text for the !mp ban command."
 		},
-		"MpHelpBanlist": {
-			"type": "string",
-			"description": "The help text for the !mp banlist command."
-		},
 		"MpHelpClearhost": {
 			"type": "string",
 			"description": "The help text for the !mp clearhost command."
@@ -356,17 +416,13 @@
 			"type": "string",
 			"description": "The help text for the !mp host command."
 		},
-		"MpHelpIn": {
-			"type": "string",
-			"description": "The help text for the !mp in command."
-		},
 		"MpHelpInvite": {
 			"type": "string",
 			"description": "The help text for the !mp invite command."
 		},
 		"MpHelpJoin": {
 			"type": "string",
-			"description": "The help text for the !mp join command."
+			"description": "The help text for the !mp join command, which takes a tournament room's creator or referee back into it."
 		},
 		"MpHelpKick": {
 			"type": "string",
@@ -375,6 +431,10 @@
 		"MpHelpList": {
 			"type": "string",
 			"description": "The help text for the !mp list command.\n\nArguments:\n- {commands}: The list of subcommands being shown."
+		},
+		"MpHelpListbans": {
+			"type": "string",
+			"description": "The help text for the !mp listbans command."
 		},
 		"MpHelpListrefs": {
 			"type": "string",
@@ -459,10 +519,6 @@
 		"MpHostUsage": {
 			"type": "string",
 			"description": "Shows the !mp host syntax when the command is called without valid arguments."
-		},
-		"MpInUsage": {
-			"type": "string",
-			"description": "Shows the !mp in syntax when the command is called without valid arguments."
 		},
 		"MpIncorrectPassword": {
 			"type": "string",
@@ -554,7 +610,7 @@
 		},
 		"MpMissingPrivileges": {
 			"type": "string",
-			"description": "Reports that the caller is not the room creator or a referee with management authority."
+			"description": "Reports that the caller may not give the command in the room."
 		},
 		"MpModsUsage": {
 			"type": "string",
@@ -572,17 +628,9 @@
 			"type": "string",
 			"description": "Confirms that a player was assigned to the specified team.\n\nArguments:\n- {player}: The name of the player affected or mentioned.\n- {team}: The team assigned to the player."
 		},
-		"MpMpInDmOnly": {
-			"type": "string",
-			"description": "Reports that !mp in can only be used in a private message to BasilBot."
-		},
 		"MpNameUsage": {
 			"type": "string",
 			"description": "Shows the !mp name syntax when the command is called without valid arguments."
-		},
-		"MpNoActiveRoomWithHashId": {
-			"type": "string",
-			"description": "Reports that no active room was found for the specified #ID.\n\nArguments:\n- {room}: The ID of the room searched for."
 		},
 		"MpNoActiveRoomWithId": {
 			"type": "string",
@@ -620,17 +668,13 @@
 			"type": "string",
 			"description": "Text used to indicate that no host or mod is set in !mp settings."
 		},
-		"MpNotInARoom": {
+		"MpNotInRoomChannel": {
 			"type": "string",
-			"description": "Reports that the caller is not in a room and must join or select one."
+			"description": "Reports that a room command was typed outside a room channel."
 		},
-		"MpNotScopedToAnyMatch": {
+		"MpOutsideRoomChannelOnly": {
 			"type": "string",
-			"description": "Reports that the caller has not selected a target room for !mp commands."
-		},
-		"MpNowTargetingMatch": {
-			"type": "string",
-			"description": "Confirms which room !mp in selected as the target.\n\nArguments:\n- {room}: The ID of the room selected as the target.\n- {name}: The name of the room selected as the target."
+			"description": "Reports that !mp make, !mp makeprivate or !mp join was typed in a room channel."
 		},
 		"MpOwnSlotLocked": {
 			"type": "string",
@@ -660,6 +704,10 @@
 			"type": "string",
 			"description": "Confirms that a user was removed from the room’s referee list.\n\nArguments:\n- {player}: The name of the player affected or mentioned."
 		},
+		"MpRoomHasNoReferees": {
+			"type": "string",
+			"description": "Reports that a normal room has no referees."
+		},
 		"MpRoomLimitReached": {
 			"type": "string",
 			"description": "Reports that the creator has reached the allowed limit for open rooms."
@@ -670,7 +718,7 @@
 		},
 		"MpRoomPrefix": {
 			"type": "string",
-			"description": "A prefix added to replies to identify the room they refer to.\n\nArguments:\n- {room}: The ID of the room being discussed."
+			"description": "A prefix added to private replies to identify the room they refer to.\n\nArguments:\n- {room}: The room, by its match ID for a tournament room or \"this room\" for a normal one."
 		},
 		"MpRoomsLocked": {
 			"type": "string",
@@ -722,7 +770,7 @@
 		},
 		"MpSettingsRoomName": {
 			"type": "string",
-			"description": "The !mp settings line showing the room name and ID.\n\nArguments:\n- {name}: The current room name.\n- {room}: The room ID."
+			"description": "The !mp settings line showing the room name and ID.\n\nArguments:\n- {name}: The current room name.\n- {room}: The room, by its match ID for a tournament room or \"this room\" for a normal one."
 		},
 		"MpSettingsSize": {
 			"type": "string",
@@ -780,6 +828,10 @@
 			"type": "string",
 			"description": "Reports that the selected user created the room."
 		},
+		"MpThisRoom": {
+			"type": "string",
+			"description": "The words that name a normal room, which has no match ID."
+		},
 		"MpTooManyReferees": {
 			"type": "string",
 			"description": "Reports that the room already has the most referees it can have.\n\nArguments:\n- {max}: The most referees a room has."
@@ -818,7 +870,7 @@
 		},
 		"MpTargetNotOnline": {
 			"type": "string",
-			"description": "Reports that the selected user is offline."
+			"description": "Reports that the selected user has no osu! client open."
 		},
 		"MpTargetNotPlaying": {
 			"type": "string",
@@ -843,6 +895,10 @@
 		"MpUnbannedFromMatch": {
 			"type": "string",
 			"description": "Confirms that a player was unbanned from the room.\n\nArguments:\n- {player}: The name of the player affected or mentioned."
+		},
+		"MpUnknownMod": {
+			"type": "string",
+			"description": "Reports which part of the mods text names no mod; nothing is changed.\n\nArguments:\n- {mod}: The part of the text that names no mod."
 		},
 		"MpUnknownMpSubcommand": {
 			"type": "string",

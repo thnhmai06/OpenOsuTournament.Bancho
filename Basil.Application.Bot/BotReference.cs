@@ -15,6 +15,12 @@ public static class BotReference
 			"A command runs with your own privileges, as in the osu! (stable) client. `!help` and `!mp help` answer in " +
 			"private messages. An unknown command is answered with a pointer to `!help` in a private message or in a room " +
 			"channel, and not at all in a public channel.").AppendLine();
+		text.AppendLine(
+			"A room command acts on the room whose channel it is typed in (`#multiplayer` in the osu! client); " +
+			"`!mp make`, `!mp makeprivate` and `!mp join` are typed in a private message or a general channel instead. " +
+			"Room commands may be chained in one message: `&&` runs the right side only when the left one succeeded, " +
+			"`;` runs every side, and parentheses group clauses. A chain has at most 32 commands and 8 levels of " +
+			"parentheses.").AppendLine();
 		Table(text, "Commands", command => !command.Path.Contains(' '));
 		Table(text, "Multiplayer commands (`!mp`)",
 			command => command.Path.StartsWith("mp ", StringComparison.Ordinal));

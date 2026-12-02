@@ -28,12 +28,11 @@ internal sealed partial class MpCommands
 			return false;
 		}
 
-		targets.Set(context.Sender.Id, room);
 		// The reply carries the password and the invite link, so only the typist reads it.
 		await context.SayPrivately(context.Replies.Text(BotReply.MpCreatedMatch,
 			new
 			{
-				room = LabelOf(room), name = room.Settings.Name, privacy = isPrivate ? "private" : "public",
+				room = room.MatchId, name = room.Settings.Name, privacy = isPrivate ? "private" : "public",
 				channel = RoomChannel.NameOf(room), wire = room.WireId, password = room.Settings.Password
 			}), ct);
 		return true;
@@ -51,8 +50,9 @@ internal sealed partial class MpCommands
 			return false;
 		}
 
+		// A room the typist may not view is answered as if it did not exist.
 		var room = lobby.Find(roomId);
-		if (room is null)
+		if (room is null || !room.ScopeTo(actor).CanView)
 		{
 			await context.Reply(BotReply.MpNoActiveRoomWithId, new { room = roomId }, ct);
 			return false;
@@ -65,45 +65,7 @@ internal sealed partial class MpCommands
 			return false;
 		}
 
-		targets.Set(context.Sender.Id, room);
 		await context.Reply(BotReply.MpJoinedMatch, new { room = roomId, name = room.Settings.Name }, ct);
-		return true;
-	}
-
-	// ── !mp in ───────────────────────────────────────────────────────────────────────────
-
-	private async Task<bool> InAsync(CommandContext context, IReadOnlyList<string> args,
-		CancellationToken ct)
-	{
-		if (context.Channel is not null)
-		{
-			await context.Reply(BotReply.MpMpInDmOnly, ct);
-			return false;
-		}
-
-		if (args.Count == 0)
-		{
-			targets.Clear(context.Sender.Id);
-			await context.Reply(BotReply.MpNotScopedToAnyMatch, ct);
-			return true;
-		}
-
-		if (!int.TryParse(args[0], out var roomId))
-		{
-			await context.Reply(BotReply.MpInUsage, ct);
-			return false;
-		}
-
-		var room = lobby.Find(roomId);
-		if (room is null || !room.CanBeViewedBy(context.Actor))
-		{
-			await context.Reply(BotReply.MpNoActiveRoomWithHashId, new { room = roomId }, ct);
-			return false;
-		}
-
-		targets.Set(context.Sender.Id, room);
-		await context.Reply(BotReply.MpNowTargetingMatch, new { room = roomId, name = room.Settings.Name },
-			ct);
 		return true;
 	}
 

@@ -61,8 +61,7 @@ internal sealed partial class MpCommands
 			return false;
 		}
 
-		// The room channel announces the abort itself; a typist elsewhere is told here.
-		if (!IsRoomChannel(context, room)) await context.Reply(BotReply.AnnounceCountdownCancelled, ct);
+		// The room channel announces the abort itself.
 		return true;
 	}
 
@@ -85,16 +84,8 @@ internal sealed partial class MpCommands
 			return false;
 		}
 
-		// The room channel announces the countdown itself; a typist elsewhere is told here.
-		if (!IsRoomChannel(context, room))
-			await context.Reply(startsRound ? BotReply.AnnounceCountdownStartedForRound : BotReply.AnnounceCountdownStarted,
-				new { seconds }, ct);
+		// The room channel announces the countdown itself.
 		return true;
-	}
-
-	private static bool IsRoomChannel(CommandContext context, Room room)
-	{
-		return context.Channel == RoomChannel.NameOf(room);
 	}
 
 	private async Task<bool> AbortAsync(CommandContext context, Room room, CancellationToken ct)
