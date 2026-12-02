@@ -584,6 +584,8 @@ Do not treat them as interchangeable.
 
 The creator has permanent match authority in a tournament room. Referee membership and host state have different lifecycles.
 
+Among accounts, `Moderator`, `Developer` and `Tournament` are three branches under `Owner`, none under another, and there is no restriction: `Player` is never removed and a Moderator silences. A slot is numbered 1 to 16 everywhere except on the osu! wire, which numbers from 0. The specification is [`docs/user-stories.md`](docs/user-stories.md).
+
 See [`docs/for-developers/multiplayer.md`](docs/for-developers/multiplayer.md) before changing match privileges or `!mp` authorization.
 
 #### Outcomes and refusals

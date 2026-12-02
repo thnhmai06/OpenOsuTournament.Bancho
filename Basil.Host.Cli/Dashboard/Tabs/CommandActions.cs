@@ -40,8 +40,12 @@ internal sealed class CommandActions(
 	{
 		_ = check().ContinueWith(task => post(() =>
 		{
-			if (task.IsFaulted) logger.LogWarning(task.Exception, "! error action check");
-			if (task is { IsCompletedSuccessfully: true, Result: true }) then();
+			if (task.IsFaulted)
+			{
+				logger.LogWarning(task.Exception, "! error action check");
+				toasts.Show(CheckReplies.Failed, ToastKind.Error);
+			}
+			else if (task is { IsCompletedSuccessfully: true, Result: true }) then();
 			else toasts.Show(otherwise, ToastKind.Warning);
 		}), TaskScheduler.Default);
 	}
@@ -101,4 +105,9 @@ internal sealed class CommandActions(
 	{
 		return text.Split('\n')[0].TrimEnd('\r');
 	}
+}
+
+internal static class CheckReplies
+{
+	public const string Failed = "The check could not be completed.";
 }

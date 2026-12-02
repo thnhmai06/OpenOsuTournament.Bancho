@@ -1,5 +1,4 @@
 using Basil.Domain.Users;
-using Basil.Host.Cli.Commands;
 using Microsoft.Extensions.Logging;
 
 namespace Basil.Host.Cli.Dashboard.Data;
@@ -55,9 +54,6 @@ public sealed class DashboardModel
 
 	public static readonly string[] ConnectionKinds = ["stable", "stabletourney", "irc", "api"];
 
-	private readonly List<OutputLine> _output = [];
-	private readonly Lock _outputGate = new();
-
 	public string Version { get; set; } = string.Empty;
 
 	public Series Cpu { get; } = new(HistorySeconds);
@@ -106,17 +102,6 @@ public sealed class DashboardModel
 	public bool LogPaused { get; set; }
 
 	internal IReadOnlyList<LogLine>? LogFrozen { get; set; }
-
-	public IReadOnlyList<OutputLine> Output
-	{
-		get
-		{
-			lock (_outputGate)
-			{
-				return [.. _output];
-			}
-		}
-	}
 
 	public string Notice { get; set; } = string.Empty;
 

@@ -137,7 +137,7 @@ update, take a `pg_dump` backup and copy `docker-data/Data`: migrations cannot b
 way back. An older Basil refuses to start on the data of a newer one.
 
 Changes to the Compose file or to the nginx configuration may come with a release within 1.x; they are written in that
-release's notes in [`CHANGELOG.md`](../../CHANGELOG.md).
+release's notes on the [releases page](https://github.com/thnhmai06/osuBasil/releases).
 
 ### Using the published image
 

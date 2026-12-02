@@ -73,8 +73,7 @@ hidden, a group with matches is open whether or not it was folded, and clearing 
 before. The footer reads `show 1–50 in 150+`; the `+` means more items exist than were loaded, because the database
 does not count them. The Sessions search only filters the open sessions (by name, id, address, client or kind) and never
 reads history. Names of accounts are coloured as the osu! chat console does, by the highest privilege: cyan for an
-owner or developer, red for a moderator, yellow for a supporter, light yellow for a player, grey for a restricted
-account.
+owner or developer, red for a moderator, yellow for a supporter, light yellow for a player.
 
 The Refresh button, `[↻ Refresh]` on the right of the frame border, reloads the tab and keeps the selected item. Only the
 list tabs have it: Monitor and About have nothing to reload, Chat updates itself, and Settings reads its values whenever
@@ -219,7 +218,7 @@ Console commands mirror the HTTP API one to one. There is a single rule, not a s
 * Values have the API's types. **A set of flags is written as names joined by commas** (`--privileges player,supporter`,
   `--types stable,irc`, or `none`), never as a number; the command box completes the names. An ordinary enum is its camelCase name; a boolean is `true` or `false`; a duration is `30m`, `12h` or `7d`.
 * Every list takes `--offset` and `--limit` as the API does (default 0 and 25, at most 100).
-* A route that returns a file or a stream (replays, beatmap files, avatars, the live `/live` and match streams) and the
+* A route that returns a file or a stream (replays, beatmap files, avatars, the live room, match and spectate streams) and the
   routes of one's own session (`/v1/auth/*`, `/v1/me`, `/v1/sessions`) have no
   command: the console is not signed in.
 

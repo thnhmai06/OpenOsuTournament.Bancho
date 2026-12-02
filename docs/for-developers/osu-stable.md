@@ -65,7 +65,7 @@ operation, so a class each would only add files.
 * Packets any osu! or tournament connection may send (logout, stats and presence requests, tournament match info and
   channel joins) are handled first.
 * Packets of a regular osu! client (`StableSession`: status, friends, away message, channels, messages, lobby, spectating,
-  multiplayer) follow; a tournament client (target: removed) does not send them.
+  multiplayer) follow; a tourney client does not send them.
 * The presence filter (`ReceiveUpdates`, packet 79) is applied: a client receives another user's presence and stats only
   when its filter includes them (`All`, `Friends` for its friends, `None` for no one; a client always receives its own).
   The default is `All`, so a client that never sends the packet sees everyone. `PresenceAudience` asks each open client
@@ -102,7 +102,7 @@ Handler ──► scoped Application operation ──► state change, event pub
 * Application publishes the event (a user came online, a member joined a channel, a room changed). The `Delivery` handlers of
   the host (one file each for users, chat and rooms, in `Basil.Host.Stable/Delivery/`) are the only consumers that know the packet form; they build the
   bytes once and queue them for every open osu! client among the recipients.
-* `RoomAudience` says who hears about a room: its players, its tournament observers (target: removed) and, for the lobby view, the clients
+* `RoomAudience` says who hears about a room: its players, its observing tourney clients and, for the lobby view, the clients
   watching the lobby.
 * Connections that are not osu! clients (API, IRC) are skipped by the `Outbox`; they get the same events through their own
   transports.
@@ -160,6 +160,14 @@ The same room events that feed the osu! (stable) packets also feed the HTTP live
 object rather than keeping copies of its state. The ordering that matters is that a state change publishes its event while
 the room lock is held, so a subscriber never sees an older state after a newer one. The SSE side is documented in
 [`sse.md`](sse.md).
+
+---
+
+## Sessions of the osu! client
+
+Stories: [ACC-4, ACC-5, SPEC-2](../user-stories.md). An osu! client has one session per account, a tourney
+client may hold several at once, and the sign-in of a tourney client needs `Tournament`. A silent session can be replaced after
+10 seconds and expires after 300 seconds (`SessionRules`). A client that spectates a second player moves to the new one.
 
 ---
 
