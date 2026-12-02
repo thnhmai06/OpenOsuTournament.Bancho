@@ -127,7 +127,7 @@ internal enum BotReply
 	[Reply("{command} cannot be chained.", "command")]
 	BotChainRefusedCommand,
 
-	[Reply("The chain is not well formed: check the parentheses and that no side is empty.")]
+	[Reply("Check the parentheses, and make sure neither side of the chain is empty.")]
 	BotChainSyntax,
 
 	[Reply("A chain has at most {max} commands.", "max")]
@@ -152,7 +152,7 @@ internal enum BotReply
 	[Reply("Silenced {user} for {duration}.", "user", "duration")]
 	BotSilenced,
 
-	[Reply("Lifted the silence of {user}.", "user")]
+	[Reply("{user} is no longer silenced.", "user")]
 	BotUnsilenced,
 
 	[Reply("Only a moderator can do that.")]
