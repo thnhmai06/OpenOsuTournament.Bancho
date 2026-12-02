@@ -40,5 +40,8 @@ public enum UserActionResult : byte
 	PlayerRequired,
 
 	/// <summary>The password is shorter than <see cref="PasswordRules.MinLength" /> or longer than <see cref="PasswordRules.MaxLength" />.</summary>
-	PasswordTooShort
+	PasswordTooShort,
+
+	/// <summary>A rank asked for is negative.</summary>
+	InvalidRank
 }

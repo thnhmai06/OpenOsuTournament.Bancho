@@ -38,9 +38,10 @@ internal static class StableView
 	public static void WritePresence(PacketWriter writer, UserSessions user, UserStats stats, DateTimeOffset now)
 	{
 		var client = user.Stable;
+		var mode = client?.Status.Detail?.Mode ?? GameMode.Standard;
 		writer.UserPresence(user.Record.Id, user.Record.Value.Name, client?.UtcOffset ?? 0,
 			(int)user.Record.Value.Country, Privileges(user.EffectivePrivileges(now)),
-			(int)(client?.Status.Detail?.Mode ?? GameMode.Standard), 0, 0, stats.Rank);
+			(int)mode, 0, 0, user.Record.Value.Ranks[mode]);
 	}
 
 	public static void WriteStats(PacketWriter writer, UserSessions user, UserStats stats)
@@ -52,7 +53,7 @@ internal static class StableView
 			(int)(detail?.Mods ?? GameMods.NoMod), (int)(detail?.Mode ?? GameMode.Standard),
 			detail?.BeatmapReference.Id ?? 0,
 			stats.RankedScore,
-			UserStats.Accuracy, stats.PlayCount, stats.TotalScore, stats.Rank, UserStats.Pp);
+			UserStats.Accuracy, stats.PlayCount, stats.TotalScore, user.Record.Value.Ranks[stats.Mode], UserStats.Pp);
 	}
 
 	public static RoomPacket Match(Room room)

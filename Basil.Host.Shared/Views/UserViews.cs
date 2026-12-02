@@ -1,4 +1,5 @@
 using Basil.Application.Users.Messages;
+using Basil.Domain.Game;
 using Basil.Domain.Sessions;
 using Basil.Domain.Users;
 using Mediator;
@@ -19,7 +20,8 @@ public sealed record UserView(
 	string Country,
 	UserPrivileges Privileges,
 	UserPrivileges EffectivePrivileges,
-	DateTimeOffset? SilencedUntil)
+	DateTimeOffset? SilencedUntil,
+	IReadOnlyDictionary<GameMode, int> Ranks)
 {
 	public static async Task<IReadOnlyList<UserView>> OfAsync(ISender sender, IReadOnlyList<UserRecord> records,
 		CancellationToken ct)
@@ -31,7 +33,8 @@ public sealed record UserView(
 	{
 		var record = standing.Record;
 		return new UserView(record.Id, record.Value.Name, record.Value.Country.ToAcronym().ToLowerInvariant(),
-			record.Value.Privileges, standing.EffectivePrivileges, standing.SilencedUntil);
+			record.Value.Privileges, standing.EffectivePrivileges, standing.SilencedUntil,
+			Enum.GetValues<GameMode>().ToDictionary(mode => mode, mode => record.Value.Ranks[mode]));
 	}
 }
 

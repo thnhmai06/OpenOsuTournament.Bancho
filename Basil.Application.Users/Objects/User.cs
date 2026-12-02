@@ -60,6 +60,7 @@ public sealed class User
 			Name = current.Name,
 			Country = current.Country,
 			Privileges = current.Privileges,
+			Ranks = current.Ranks,
 			SilencedEnd = current.SilencedEnd,
 			DeletedAt = current.DeletedAt
 		};
@@ -92,6 +93,14 @@ public sealed class User
 		await StoreChangeAsync(data => data.Privileges = privileges);
 		Apply(data => data.Privileges = privileges);
 		Context.Events.Publish(new UserPrivilegesChanged(Record, privileges));
+		return UserActionResult.Ok;
+	}
+
+	internal async Task<UserActionResult> SetRanksAsync(UserRanks ranks)
+	{
+		await StoreChangeAsync(data => data.Ranks = ranks);
+		Apply(data => data.Ranks = ranks);
+		Context.Events.Publish(new UserRanksChanged(Record, ranks));
 		return UserActionResult.Ok;
 	}
 }

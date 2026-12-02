@@ -444,7 +444,7 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
 8. Registration gives `Player` and `Supporter`; passwords of at least 8 characters.
 9. No restriction; `Player` is never removed; Moderators silence.
 10. Moderator, Developer and Tournament are three branches under Owner (= console); Moderators manage users under them
-    (name, country, avatar, password, silence, sign-out, `Supporter`); only Owner grants `Tournament`.
+    (password, silence, sign-out, `Supporter`; name, country, avatar and rank on any account, item 23); only Owner grants `Tournament`.
 11. osu!direct browsing and map download are separate, as bancho.py: download is open to every Player.
 12. BasilBot gains `!silence` and `!unsilence`.
 13. No remote room control: `!mp in` and `!mp out` go; room commands only in the room's channel; `!mp help` anywhere,
@@ -466,6 +466,10 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
     `Beatmapsets` and the others); no other privilege does (`Tournament` included). `owner`, 2026-12-02
 22. The console and an Owner hold the host's full management power in a normal room. Moderators and Owners read every
     private tournament room and match (record, report, stream, `#mp`) without gaining write or management. `owner`, 2026-12-02
+23. Rank is a stored value, one integer from 0 per game mode (0 shows no rank, duplicates allowed), set by hand by
+    `Moderator`, `Owner` or the console on any account but BasilBot's, themselves included, and searchable (`rank:`,
+    `mode:`). Name, country and avatar are changed by the account itself or by `Moderator` or `Owner` on any account;
+    password, silence, sign-out and privileges keep the "under" rule. `owner`, 2026-12-03
 
 ## Documents to update
 

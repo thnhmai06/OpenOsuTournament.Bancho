@@ -7,6 +7,7 @@ using Basil.Application.Shared.Paging;
 using Basil.Application.Shared.Settings;
 using Basil.Application.Users.Messages;
 using Basil.Application.Users.Persistence;
+using Basil.Domain.Game;
 using Basil.Domain.Sessions;
 using Basil.Domain.Users;
 using Basil.Gateway.Limits;
@@ -29,7 +30,7 @@ internal static class UserRoutes
 
 		users.MapGet("/{id:int}", GetAsync).Returns<UserView>().WithSummary("Get an account.")
 			.WithDescription(
-				"Includes the granted and the effective privileges and the end of the silence in force.");
+				"Includes the granted and the effective privileges, the end of the silence in force and the rank in each game mode.");
 
 		token.MapSpectate();
 		token.MapGet("/", SearchAsync).Admitted(WorkClass.Listing).ReturnsList<UserView>().WithSummary("Search accounts.")
@@ -39,7 +40,11 @@ internal static class UserRoutes
 		token.MapPatch("/{id:int}", PatchAsync).Takes<PatchUserRequest>().Returns<UserView>()
 			.Errors((403, "The caller may not change this account, or the account may not be changed this way.")).WithSummary("Update an account.")
 			.WithDescription(
-				"Only the fields sent change. `away` and `pmPrivate` can be changed by the account itself only, and an empty `away` clears the away message.");
+				"""
+				Only the fields sent change. `away` and `pmPrivate` can be changed by the account itself only, and an empty `away` clears the away message.
+
+				`ranks` maps game modes to ranks, whole numbers from 0; a mode left out keeps its rank, and 0 makes the game show no rank. Ranks are set by hand and two accounts may hold the same one. Changing ranks needs the Moderator or Owner privilege, and works on any account except the server's own bot.
+				""");
 		token.MapPut("/{id:int}/password", PasswordAsync).Takes<PasswordRequest>().WithSummary("Update the password of an account.")
 			.WithDescription("""
 			                 For one's own account the current password is required and every other session is closed; with `includeCurrent` the calling session is closed too. A Moderator or Owner changes the password of an account under them without the current one, and every session of that account is closed. The new password has 8 to 128 characters.
@@ -156,7 +161,7 @@ internal static class UserRoutes
 		var (request, refused) = await context.ReadBodyAsync<PatchUserRequest>();
 		if (refused is not null) return refused;
 
-		if (request is { Name: null, Country: null, Away: null, PmPrivate: null, Privileges: null })
+		if (request is { Name: null, Country: null, Away: null, PmPrivate: null, Privileges: null, Ranks: null })
 			return Api.Invalid("Send at least one field to change.");
 
 		var country = Targets.ParseCountry(request!.Country);
@@ -164,7 +169,7 @@ internal static class UserRoutes
 
 		var ct = context.RequestAborted;
 		var result = await sender.Send(new UpdateUser(context.Session(), id,
-			new UserChange(request.Name, country, request.Away, request.PmPrivate, request.Privileges)), ct);
+			new UserChange(request.Name, country, request.Away, request.PmPrivate, request.Privileges, request.Ranks)), ct);
 		if (result == UserActionResult.NotSelf)
 			return Api.Error(StatusCodes.Status403Forbidden, "notSelf", "Only the account itself can do this.");
 		if (result != UserActionResult.Ok) return result.Refusal();
@@ -333,7 +338,8 @@ internal static class UserRoutes
 		string? Country,
 		string? Away,
 		bool? PmPrivate,
-		UserPrivileges? Privileges);
+		UserPrivileges? Privileges,
+		Dictionary<GameMode, int>? Ranks);
 
 	public sealed record PasswordRequest(string? Current, string? New, bool? IncludeCurrent);
 

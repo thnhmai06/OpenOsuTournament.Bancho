@@ -62,6 +62,6 @@ public readonly struct ScopedUserProfile(ScopedUser scoped)
 		if (!scoped.IsSelf && !scoped.ManagesPeople) return (null, UserActionResult.Denied);
 		if (await scoped.ResolveAsync() is not { } user) return (null, UserActionResult.NotFound);
 
-		return scoped.IsSelf || scoped.Outranks(user) ? (user, default) : (null, UserActionResult.NotOutranking);
+		return (user, default);
 	}
 }

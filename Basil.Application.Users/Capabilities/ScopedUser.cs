@@ -3,6 +3,7 @@ using Basil.Application.Shared.Privileges;
 using Basil.Application.Shared.Settings;
 using Basil.Application.Users.Messages;
 using Basil.Application.Users.Registry;
+using Basil.Domain.Game;
 using Basil.Domain.Users;
 using User = Basil.Application.Users.Objects.User;
 
@@ -113,7 +114,20 @@ public readonly struct ScopedUser
 		return (target, default);
 	}
 
-	/// <summary>Applies a change to the account: every refusal known beforehand is answered before anything changes, then the name, country, away message, private-message setting and privileges are set in that order.</summary>
+	/// <summary>Checks a change of the target's ranks before it is made: the actor may manage people, the target is not BasilBot and every rank is valid; the target may be any account, the actor's own included.</summary>
+	/// <param name="ranks">The ranks asked for.</param>
+	/// <returns>The target when the change is allowed; otherwise the reason it is not.</returns>
+	internal async Task<(User? Target, UserActionResult Refusal)> GuardRanksAsync(IReadOnlyDictionary<GameMode, int> ranks)
+	{
+		if (!ManagesPeople) return (null, UserActionResult.Denied);
+		if (await ResolveAsync() is not { } target) return (null, UserActionResult.NotFound);
+		if (target.Record.Id == BasilBot.Id) return (null, UserActionResult.SystemAccount);
+		if (ranks.Values.Any(rank => !UserRanks.IsValid(rank))) return (null, UserActionResult.InvalidRank);
+
+		return (target, default);
+	}
+
+	/// <summary>Applies a change to the account: every refusal known beforehand is answered before anything changes, then the name, country, away message, private-message setting, privileges and ranks are set in that order.</summary>
 	/// <param name="change">What to change.</param>
 	public async Task<UserActionResult> UpdateAsync(UserChange change)
 	{
@@ -138,6 +152,15 @@ public readonly struct ScopedUser
 			user ??= target;
 		}
 
+		var ranks = change.Ranks;
+		if (ranks is not null)
+		{
+			var (target, refusal) = await GuardRanksAsync(ranks);
+			if (target is null) return refusal;
+
+			user ??= target;
+		}
+
 		user ??= await ResolveAsync();
 		if (user is null) return UserActionResult.NotFound;
 
@@ -147,6 +170,13 @@ public readonly struct ScopedUser
 		if (change.Away is not null) user.Profile.SetAway(change.Away.Length == 0 ? null : change.Away);
 		if (change.PmPrivate is { } pmPrivate) user.Profile.SetPmPrivate(pmPrivate);
 		if (privileges is { } set) await user.SetPrivilegesAsync(set);
+		if (ranks is not null)
+		{
+			var held = user.Record.Value.Ranks;
+			foreach (var (mode, rank) in ranks) held = held.With(mode, rank);
+			await user.SetRanksAsync(held);
+		}
+
 		return UserActionResult.Ok;
 	}
 

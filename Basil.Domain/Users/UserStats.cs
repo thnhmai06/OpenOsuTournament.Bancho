@@ -13,9 +13,6 @@ public sealed class UserStats : IEquatable<UserStats>
 	/// <summary>The user's performance points; it is a fixed 727 until the server calculates it.</summary>
 	public static int Pp => 727;
 
-	/// <summary>The user's rank in the mode; it is the user's identifier until the server calculates ranks.</summary>
-	public int Rank => UserId;
-
 	/// <summary>The identifier of the user the statistics belong to.</summary>
 	public required int UserId { get; init; }
 

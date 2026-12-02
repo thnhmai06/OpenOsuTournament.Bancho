@@ -1,4 +1,5 @@
 using Basil.Application.Shared.Actors;
+using Basil.Domain.Game;
 using Basil.Domain.Users;
 using Mediator;
 
@@ -17,9 +18,11 @@ public sealed record UpdateUser(IActor Actor, int TargetId, UserChange Change) :
 /// <param name="Away">The new away message; empty clears it.</param>
 /// <param name="PmPrivate">Whether the account takes private messages only from friends.</param>
 /// <param name="Privileges">The new privileges.</param>
+/// <param name="Ranks">The new rank for each game mode listed; a mode left out keeps its rank, and every rank is 0 or more.</param>
 public sealed record UserChange(
 	string? Name = null,
 	Country? Country = null,
 	string? Away = null,
 	bool? PmPrivate = null,
-	UserPrivileges? Privileges = null);
+	UserPrivileges? Privileges = null,
+	IReadOnlyDictionary<GameMode, int>? Ranks = null);

@@ -6,6 +6,7 @@ using Basil.Application.Sessions.Persistence;
 using Basil.Application.Shared.Paging;
 using Basil.Application.Users.Messages;
 using Basil.Application.Users.Persistence;
+using Basil.Domain.Game;
 using Basil.Domain.Sessions;
 using Basil.Domain.Users;
 using Basil.Host.Shared.Views;
@@ -54,6 +55,9 @@ internal static class UserCommands
 				new OptionDef("pmPrivate", "Block private messages from strangers.", OptionKind.Bool),
 				new OptionDef("privileges", "The granted privileges as names joined by commas, such as player,supporter.",
 					OptionKind.Mask, Choices: FlagNames.Of(typeof(UserPrivileges)).Select(flag => flag.Name).ToList()),
+				new OptionDef("rank", "The rank in the mode given by --mode; 0 shows no rank.", OptionKind.Int),
+				new OptionDef("mode", "The game mode --rank is for (default standard).",
+					Choices: Enum.GetNames<GameMode>().Select(name => name.ToLowerInvariant()).ToList()),
 				new OptionDef("password", "A new plain password; every session of the account is closed.", Secret: true)
 			],
 			Run = SetAsync
@@ -208,8 +212,18 @@ internal static class UserCommands
 				? parsed
 				: throw CommandException.Invalid("--country must be a two-letter code.");
 
+		IReadOnlyDictionary<GameMode, int>? ranks = null;
+		if (call.Int("rank") is { } rank)
+		{
+			var mode = GameMode.Standard;
+			if (call.Text("mode") is { } name && !SearchSyntax.TryParseName(name, out mode))
+				throw CommandException.Invalid("--mode must be standard, taiko, catch or mania.");
+
+			ranks = new Dictionary<GameMode, int> { [mode] = rank };
+		}
+
 		var change = new UserChange(call.Text("username"), country, call.Text("away"), call.Bool("pmPrivate"),
-			call.Flags<UserPrivileges>("privileges"));
+			call.Flags<UserPrivileges>("privileges"), ranks);
 		return await call.Get<ISender>().Send(new UpdateUser(await call.ByAsync(), target, change),
 			call.CancellationToken) is var result and not UserActionResult.Ok
 			? call.Refuse(result)

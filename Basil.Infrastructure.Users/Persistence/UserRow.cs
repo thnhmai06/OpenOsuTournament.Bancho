@@ -20,6 +20,14 @@ internal sealed class UserRow
 	public DateTimeOffset? SilencedUntil { get; set; }
 
 	public DateTimeOffset? DeletedAt { get; set; }
+
+	public int RankStandard { get; set; }
+
+	public int RankTaiko { get; set; }
+
+	public int RankCatch { get; set; }
+
+	public int RankMania { get; set; }
 }
 
 internal sealed class UserRowConfiguration : IEntityTypeConfiguration<UserRow>

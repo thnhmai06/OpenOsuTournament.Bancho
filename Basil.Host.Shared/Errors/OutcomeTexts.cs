@@ -59,6 +59,7 @@ public static class OutcomeTexts
 		["locked"] = "That area is locked; only a Moderator or the Owner can change it.",
 		["playerRequired"] = "Every account holds the Player privilege; it cannot be left out.",
 		["passwordTooShort"] = $"The password must be {PasswordRules.MinLength} to {PasswordRules.MaxLength} characters long.",
+		["invalidRank"] = "A rank must be 0 or more.",
 		["notSelf"] = "Only the account itself can do this.",
 		["notMember"] = "The user is not a member of the channel.",
 		["closed"] = "The channel or session is closed.",

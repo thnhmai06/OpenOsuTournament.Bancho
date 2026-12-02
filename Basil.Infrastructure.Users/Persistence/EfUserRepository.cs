@@ -3,6 +3,7 @@ using Basil.Application.Shared.Exceptions;
 using Basil.Application.Shared.Paging;
 using Basil.Application.Users;
 using Basil.Application.Users.Persistence;
+using Basil.Domain.Game;
 using Basil.Domain.Users;
 using Basil.Infrastructure.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +52,7 @@ internal sealed class EfUserRepository(DatabaseSession database) : IUserReposito
 		var id = user.Id;
 		var country = (int)user.Value.Country;
 		var privileges = (int)user.Value.Privileges;
+		var ranks = user.Value.Ranks;
 		var silencedUntil = user.Value.SilencedEnd?.ToUniversalTime();
 		var deletedAt = user.Value.DeletedAt?.ToUniversalTime();
 		// A deletion is permanent: a record that does not know it must not take it back.
@@ -59,6 +61,10 @@ internal sealed class EfUserRepository(DatabaseSession database) : IUserReposito
 			.ExecuteUpdateAsync(set => set
 				.SetProperty(row => row.Country, country)
 				.SetProperty(row => row.Privileges, privileges)
+				.SetProperty(row => row.RankStandard, ranks.Standard)
+				.SetProperty(row => row.RankTaiko, ranks.Taiko)
+				.SetProperty(row => row.RankCatch, ranks.Catch)
+				.SetProperty(row => row.RankMania, ranks.Mania)
 				.SetProperty(row => row.SilencedUntil, silencedUntil)
 				.SetProperty(row => row.DeletedAt, row => row.DeletedAt ?? deletedAt)
 				.SetProperty(row => row.ActiveName,
@@ -156,6 +162,25 @@ internal sealed class EfUserRepository(DatabaseSession database) : IUserReposito
 			users = users.Where(row => (row.Privileges & mask) == mask);
 		}
 
+		if (query.Rank is { } rank)
+		{
+			var column = query.Mode switch
+			{
+				GameMode.Taiko => nameof(UserRow.RankTaiko),
+				GameMode.Catch => nameof(UserRow.RankCatch),
+				GameMode.Mania => nameof(UserRow.RankMania),
+				_ => nameof(UserRow.RankStandard)
+			};
+			if (rank.Min is { } min)
+				users = rank.MinInclusive
+					? users.Where(row => EF.Property<int>(row, column) >= min)
+					: users.Where(row => EF.Property<int>(row, column) > min);
+			if (rank.Max is { } max)
+				users = rank.MaxInclusive
+					? users.Where(row => EF.Property<int>(row, column) <= max)
+					: users.Where(row => EF.Property<int>(row, column) < max);
+		}
+
 		if (query.Text is { } text)
 		{
 			var pattern = LikePattern.Containing(text.ToLowerInvariant().Replace(' ', '_'));
@@ -177,6 +202,10 @@ internal sealed class EfUserRepository(DatabaseSession database) : IUserReposito
 			ActiveName = data.DeletedAt is null ? data.NormalizedName : null,
 			Country = (int)data.Country,
 			Privileges = (int)data.Privileges,
+			RankStandard = data.Ranks.Standard,
+			RankTaiko = data.Ranks.Taiko,
+			RankCatch = data.Ranks.Catch,
+			RankMania = data.Ranks.Mania,
 			SilencedUntil = data.SilencedEnd?.ToUniversalTime(),
 			DeletedAt = data.DeletedAt?.ToUniversalTime()
 		};
@@ -197,6 +226,13 @@ internal sealed class EfUserRepository(DatabaseSession database) : IUserReposito
 				Name = row.Name,
 				Country = (Country)row.Country,
 				Privileges = (UserPrivileges)row.Privileges,
+				Ranks = new UserRanks
+				{
+					Standard = row.RankStandard,
+					Taiko = row.RankTaiko,
+					Catch = row.RankCatch,
+					Mania = row.RankMania
+				},
 				SilencedEnd = row.SilencedUntil,
 				DeletedAt = row.DeletedAt
 			}

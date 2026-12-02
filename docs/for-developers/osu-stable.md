@@ -77,6 +77,7 @@ operation, so a class each would only add files.
   tourney client receives the password in neither `UpdateMatch` nor `MatchStart`. `MatchComplete` goes to the players who
   were in the round and the observing tourney clients; "can't spectate" to the host and all its spectators; a silence
   sends packet 94 (`UserSilenced`) to every osu! client.
+* The rank in presence and stats is the account's stored rank for the mode shown (see `UserRanks`); a change of rank sends the user's presence and stats again to the clients that see the user.
 * The presence filter (`ReceiveUpdates`, packet 79) is applied: a client receives another user's presence and stats only
   when its filter includes them (`All`, `Friends` for its friends, `None` for no one; a client always receives its own).
   The default is `All`, so a client that never sends the packet sees everyone. `PresenceAudience` asks each open client
