@@ -570,7 +570,7 @@ Referee, host, and creator are separate concepts, and a room is `Normal` or `Tou
 (`RoomKind`; see [`docs/user-stories.md`](docs/user-stories.md)).
 
 A normal room is opened from the osu! client by any `Player`; it has no creator role and no referees, and its host
-is its only manager. A tournament room is opened only with `UserPrivileges.Tournament` (`!mp make`, `!mp makeprivate`,
+is its manager, and the console and an account with `Owner` hold the host's power in it without being its host or a member. A tournament room is opened only with `UserPrivileges.Tournament` (`!mp make`, `!mp makeprivate`,
 `POST /v1/rooms`, the console). Whoever opens it is its creator, however it was opened; the creator is remembered on the
 match and ranks above referees; it is not added to the referee list. When a tournament room is opened, a creator whose
 game client is online and not in any room is seated in it as host; a creator already in another room stays there and does

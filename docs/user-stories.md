@@ -87,7 +87,7 @@ There is no audience role: someone outside a room is a Viewer of it (below).
 The power of an actor in a room is the higher of two things: the room role they hold, and the room power their account
 privileges give. `Tournament` gives creator power in every tournament room, whether or not the user is in it. A
 `Player` added as a referee manages that room although they have no `Tournament`. In a normal room the console and an
-Owner hold the host's power (decision 22, not implemented yet). `owner`
+Owner hold the host's power, in the room or out of it. `owner`
 
 ## The two kinds of room
 

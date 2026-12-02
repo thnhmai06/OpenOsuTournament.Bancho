@@ -50,13 +50,16 @@ public readonly struct ScopedRoom
 	{
 		var global = actor.EffectivePrivileges(room.Context.Clock.GetUtcNow());
 
-		// Managing every tournament room acts with the creator's authority, joined or not; a normal room gives that
-		// power to nobody. Otherwise a user without the player privilege has no room privileges.
+		// Managing every tournament room acts with the creator's authority, joined or not; in a normal room the
+		// Owner (and the console) acts with the host's authority without becoming its host. Otherwise a user without
+		// the player privilege has no room privileges.
 		var privileges = global.Allows(UserPrivileges.Tournament) && room.Kind is RoomKind.Tournament
 			? RoomPrivileges.Creator
-			: global.Allows(UserPrivileges.Player)
-				? RoleGroups(room, actor)
-				: RoomPrivileges.Viewer;
+			: global.Allows(UserPrivileges.Owner) && room.Kind is RoomKind.Normal
+				? RoleGroups(room, actor) | RoomPrivileges.Host
+				: global.Allows(UserPrivileges.Player)
+					? RoleGroups(room, actor)
+					: RoomPrivileges.Viewer;
 
 		return (global, privileges);
 	}
