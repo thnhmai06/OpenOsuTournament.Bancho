@@ -111,7 +111,7 @@ internal static class BeatmapScoreCommands
 
 	private static async Task<int> ShowSetAsync(CommandCall call)
 	{
-		if (await call.Get<ISender>().Send(new GetBeatmapset(await call.ByAsync(), call.Id("id")),
+		if (await call.Get<ISender>().Send(new GetBeatmapset(call.Id("id")),
 			    call.CancellationToken) is not { } detail)
 			return call.NotFound("beatmapset");
 
@@ -180,7 +180,7 @@ internal static class BeatmapScoreCommands
 
 	private static async Task<int> ShowBeatmapAsync(CommandCall call)
 	{
-		if (await call.Get<ISender>().Send(new GetBeatmap(await call.ByAsync(), call.Id("id")),
+		if (await call.Get<ISender>().Send(new FindBeatmap(call.Id("id")),
 			    call.CancellationToken) is not { } map)
 			return call.NotFound("beatmap");
 

@@ -43,7 +43,7 @@ internal sealed class BeatmapsSource(IServiceProvider services) : IListSource<Be
 		var sections = new List<SectionData<BeatmapItem>>();
 		foreach (var set in found.Items)
 		{
-			if (await sender.Send(new GetBeatmapset(actor, set.Id), ct) is not { } detail) continue;
+			if (await sender.Send(new GetBeatmapset(set.Id), ct) is not { } detail) continue;
 
 			var title = $"{set.Id} {set.Metadata.Artist} - {set.Metadata.Title}";
 			sections.Add(new SectionData<BeatmapItem>(title,

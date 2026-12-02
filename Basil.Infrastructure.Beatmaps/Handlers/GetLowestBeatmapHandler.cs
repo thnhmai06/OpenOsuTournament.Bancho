@@ -10,7 +10,7 @@ internal sealed class GetLowestBeatmapHandler(ISender sender)
 	public async ValueTask<(bool SetFound, BeatmapRecord? Beatmap)> Handle(GetLowestBeatmap request,
 		CancellationToken ct)
 	{
-		if (await sender.Send(new GetBeatmapset(request.Actor, request.SetId), ct) is not { } detail)
+		if (await sender.Send(new GetBeatmapset(request.SetId), ct) is not { } detail)
 			return (false, null);
 
 		return (true, detail.Beatmaps.OrderBy(map => map.Id).FirstOrDefault());

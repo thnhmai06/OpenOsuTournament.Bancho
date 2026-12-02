@@ -41,24 +41,20 @@ internal sealed class ScoreQueries(IBeatmapRepository beatmaps, IScoreRepository
 		}
 
 		GameMods? mods = request.Type == LeaderboardType.Mods ? request.Mods : null;
-		var page = await scores.ListAsync(
-			new ScoreQuery(BeatmapHash: request.BeatmapHash, Mods: mods, UserIds: userIds,
-				BestPerPlayer: true, Mode: request.Mode),
-			new PageRequest(0, LeaderboardSize), ct);
-		var mine = (await scores.ListAsync(
-			new ScoreQuery(BeatmapHash: request.BeatmapHash, Mods: mods, UserIds: new HashSet<int> { me.Id },
-				BestPerPlayer: true, Mode: request.Mode),
+		var query = new ScoreQuery(BeatmapHash: request.BeatmapHash, Mods: mods, UserIds: userIds,
+			BestPerPlayer: true, Mode: request.Mode);
+		var page = await scores.ListAsync(query, new PageRequest(0, LeaderboardSize), ct);
+		var mine = (await scores.ListAsync(query with { UserIds = new HashSet<int> { me.Id } },
 			new PageRequest(0, 1), ct)).Items.FirstOrDefault();
 		var ids = page.Items.Select(score => score.Value.UserId).OfType<int>().Distinct().ToArray();
 		var names = (await users.GetManyAsync(ids, ct)).ToDictionary(user => user.Id, user => user.Value.Name);
 		var entries = page.Items.Select(score => new LeaderboardEntry(score,
 			score.Value.UserId is { } id && names.TryGetValue(id, out var name) ? name : "?")).ToList();
 
-		// shortcut: a best outside the listed scores is placed one past the list; count the better scores if players ask for the real place.
-		var place = mine is null ? -1 : page.Items.ToList().FindIndex(score => score.Id == mine.Id);
 		var personalBest = mine is null
 			? null
-			: new PersonalBest(new LeaderboardEntry(mine, me.Value.Name), place < 0 ? LeaderboardSize + 1 : place + 1);
+			: new PersonalBest(new LeaderboardEntry(mine, me.Value.Name),
+				1 + await scores.CountBetterAsync(query, mine, ct));
 		return new Leaderboard(map, entries, personalBest);
 	}
 

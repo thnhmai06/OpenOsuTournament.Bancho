@@ -108,19 +108,12 @@ public static class OsuWebWriter
 	private static string Difficulty(DirectDifficulty difficulty)
 	{
 		return string.Create(CultureInfo.InvariantCulture,
-			$"[{difficulty.Stars:0.00}⭐] {DirectText(difficulty.Name)} {{cs: {Decimal(difficulty.CircleSize)} / od: {Decimal(difficulty.OverallDifficulty)} / ar: {Decimal(difficulty.ApproachRate)} / hp: {Decimal(difficulty.HealthDrain)}}}@{difficulty.Mode}");
+			$"[{difficulty.Stars:0.00}⭐] {DirectText(difficulty.Name)} {{CS: {difficulty.CircleSize} / OD: {difficulty.OverallDifficulty} / AR: {difficulty.ApproachRate} / HP: {difficulty.HealthDrain}}}@{difficulty.Mode}");
 	}
 
 	// The client splits the line at '|', so a text cannot carry one; bancho.py writes 'I' instead.
 	private static string DirectText(string value)
 	{
 		return value.Replace('|', 'I');
-	}
-
-	// The client shows a stat with a decimal point even when it is whole: 4.0, not 4.
-	private static string Decimal(double value)
-	{
-		var text = value.ToString("R", CultureInfo.InvariantCulture);
-		return text.Contains('.') ? text : text + ".0";
 	}
 }

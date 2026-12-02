@@ -95,7 +95,7 @@ internal static class BeatmapRoutes
 	private static void AssetRoute(RouteGroupBuilder maps, string name, BeatmapsetFileType type)
 	{
 		maps.MapGet("/{id:int}/" + name, async (HttpContext c, int id, ISender sender) =>
-			Serve(c, await sender.Send(new OpenBeatmapFile(c.Session(), id, type), c.RequestAborted),
+			Serve(c, await sender.Send(new OpenBeatmapFile(id, type), c.RequestAborted),
 				type, $"No such beatmap, or it has no {name}.")).WithSummary($"Download the {name} of a beatmap.")
 			.WithDescription($"The answer is the {name} file of the beatmap, and it supports ranges. A beatmap that does not exist or has no {name} is answered with 404.");
 	}
@@ -132,7 +132,7 @@ internal static class BeatmapRoutes
 
 	private static async Task<IResult> GetSetAsync(HttpContext context, int id, ISender sender)
 	{
-		var detail = await sender.Send(new GetBeatmapset(context.Session(), id), context.RequestAborted);
+		var detail = await sender.Send(new GetBeatmapset(id), context.RequestAborted);
 		return detail is null
 			? Api.NotFound("No such beatmapset.")
 			: Api.Ok(new SetDetailView(SetView.Of(detail.Set),
@@ -141,7 +141,7 @@ internal static class BeatmapRoutes
 
 	private static async Task<IResult> GetBeatmapAsync(HttpContext context, int id, ISender sender)
 	{
-		var map = await sender.Send(new GetBeatmap(context.Session(), id), context.RequestAborted);
+		var map = await sender.Send(new FindBeatmap(id), context.RequestAborted);
 		return map is null ? Api.NotFound("No such beatmap.") : Api.Ok(BeatmapView.Of(map, true));
 	}
 
@@ -209,7 +209,7 @@ internal static class BeatmapRoutes
 			context.RequestAborted);
 		if (result != BeatmapsetEditResult.Ok) return result.Refusal();
 
-		var detail = await sender.Send(new GetBeatmapset(context.Session(), id), context.RequestAborted);
+		var detail = await sender.Send(new GetBeatmapset(id), context.RequestAborted);
 		return detail is null
 			? Api.NotFound("No such beatmapset.")
 			: Api.Ok(SetView.Of(detail.Set), "Updated successfully");
@@ -219,7 +219,7 @@ internal static class BeatmapRoutes
 		BeatmapsetFileType type)
 	{
 		return Serve(context,
-			await sender.Send(new OpenBeatmapsetFile(context.Session(), id, type), context.RequestAborted),
+			await sender.Send(new OpenBeatmapsetFile(id, type), context.RequestAborted),
 			type, $"No such beatmapset, or it has no {type.ToString().ToLowerInvariant()}.");
 	}
 
@@ -227,7 +227,7 @@ internal static class BeatmapRoutes
 	{
 		var leavesVideoOut = noVideo is not null &&
 		                     (noVideo == "1" || (bool.TryParse(noVideo, out var parsed) && parsed));
-		var archive = await sender.Send(new OpenBeatmapsetArchive(context.Session(), id, !leavesVideoOut),
+		var archive = await sender.Send(new OpenBeatmapsetArchive(id, !leavesVideoOut),
 			context.RequestAborted);
 		return archive is null
 			? Api.NotFound("No such beatmapset, or it has no archive.")
@@ -237,7 +237,7 @@ internal static class BeatmapRoutes
 	private static async Task<IResult> RedirectToLowestAsync(HttpContext context, int id, string name,
 		ISender sender)
 	{
-		var (found, lowest) = await sender.Send(new GetLowestBeatmap(context.Session(), id),
+		var (found, lowest) = await sender.Send(new GetLowestBeatmap(id),
 			context.RequestAborted);
 		if (!found) return Api.NotFound("No such beatmapset.");
 

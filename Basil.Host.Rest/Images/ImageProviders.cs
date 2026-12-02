@@ -125,7 +125,7 @@ internal sealed partial class BeatmapPreviewMiddleware(RequestDelegate next)
 		}
 
 		var file = int.TryParse(match.Groups["id"].ValueSpan, out var id)
-			? await sender.Send(new OpenBeatmapsetFile(null, id, BeatmapsetFileType.Preview), context.RequestAborted)
+			? await sender.Send(new OpenBeatmapsetFile(id, BeatmapsetFileType.Preview), context.RequestAborted)
 			: null;
 		if (file is null)
 		{
