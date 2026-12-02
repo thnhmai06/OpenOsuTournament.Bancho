@@ -629,6 +629,107 @@ skip the round check: `RoomSlots.MovePlayer` (`Basil.Domain/Multiplayer/Room/Roo
 (beatmap, mode, mods, freemod, team type, win condition) and `size` during a round; `MovePlayer`, `SetTeam` and
 `LockSlot` answer `InProgress` like the player's own slot and team changes.
 
+### Found by the W24 audit (2026-12-02)
+
+Pass 2 (client to server) and Pass 3 (server to client) of `spec-audit.md`, read-only, on `develop` at `e6201fb65` and
+`36c3c76ae`. Owner answers to their questions are under "Open questions" (Q10 to Q19). All go to the W24 fix batch.
+
+#### Pass 2: F-161 to F-174
+
+**F-161. A tourney client cannot chat, so `Tournament` and referees cannot write in `#mp` from it; its other normal packets are ignored.** Pass 2, osu! packets. Story TC-3 (now: `Tournament` reads and writes `#mp_<MatchId>` from every client), ACC-5. **Regression** (osu! wire; bancho.py tourney clients chat). `Basil.Host.Stable/Packets/PacketHandlers.cs:66` routes every packet except Logout, ErrorReport, stats/presence requests and the three Tournament* packets to `HandleOsuAsync` only `when actor is StableSession`; `TourneySession` (`Basil.Application.Sessions/Objects/Session.cs:220`) is another class, so `SendPublicMessage`, `SendPrivateMessage`, `ChannelJoin`, `ChannelPart`, `ChangeAction`, `ReceiveUpdates`, `RequestStatusUpdate`, friends, away and DM-block packets are dropped. The new rule in `Room.MayChat` (`Room.Seating.cs:50`, "from any client") can never be reached from a tourney client. Fix direction: route those packets of a `TourneySession` through the same handlers (spectate is the known SPEC-3).
+
+**F-162. Any player seated in a tournament room can invite anyone, and the invite carries the room password.** Pass 2, Multiplayer (osu! packet, `!mp invite`, API). **Security.** Story TR-7 (the link and password only from the creator; no invite list), "Actions in rooms" and "Room commands" (invite: Referee in a tournament room). `ScopedRoomMembers.cs:71` (`RequireInvite`) allows `Player | Managers`; `MpCommands.cs:191` and `RoomCommands.cs:96` pass `Player | Staff` and `MayAct` keeps `Player`; `RoomDelivery.cs:138` writes `RoomLink.Embed(name, WireId, Settings.Password)` into the invite; `PacketHandlers.Multiplayer.cs` `MatchInvite => InviteAsync`. A plain player hands link and password to any online user with the client's invite button. bancho.py allows any member, TR-7 overrides it. Fix direction: in a tournament room require `Managers` on the three surfaces (normal room: see A1).
+
+**F-163. A blank room name makes `CreateMatch` hang the client; a blank rename drops the whole settings change.** Pass 2, osu! packets. **Regression** (bancho.py `CREATE_MATCH` always answers join success or fail). `Lobby.cs:281` throws `InvalidRoomSettingsException` for a blank name (`MatchRecord.IsValidName`); `PacketHandlers.Multiplayer.cs:62` (`CreateMatchAsync`) does not catch it and `PacketDispatcher` only logs a `BasilException`, so no `MatchJoinFail` is written. The same exception in `ChangeSettingsAsync` discards map, mods and name together with no `UpdateMatch` back. Fix direction: map the exception to `MatchJoinFail` and to a state refresh.
+
+**F-164. `GET /v1/matches/{id}` needs no token and skips the per-user stream limit.** Pass 2, HTTP API, SSE. **Security.** Story API-4 (token required, per-user stream limit applies), glossary (no anonymous use). `MatchRoutes.cs:23` has `.Sse()` without `.RequireToken()` (its description says "needs no token"); `GetMatchReportHandler` serves `Actor is null` the public reports; `SseHub.cs:169` counts a stream only when `connection is not null`. Fix direction: `RequireToken()` and remove the null-session paths.
+
+**F-165. Other `GET` routes answer anonymous callers.** Pass 2, HTTP API. Story USR-1, API-6 ("signed in"), glossary. `UserRoutes.cs:30` (`/v1/users/{id}`, description says "public"), `ScoreRoutes.cs:17` and `:27` (`/v1/scores`, `/v1/scores/{id}`) sit on groups without `RequireToken()`; also open: `/v1/beatmaps/{id}`, `/v1/beatmapsets/{id}`, `/v1/faqs*`, `/v1/menu/*` listings, `/v1/version`. Whether the content ones stay public is A3. Fix direction: owner lists the public ones, `RequireToken()` on the rest.
+
+**F-166. `/web/osu-search-set.php` understands only `s`; the client's lookups by beatmap id (`b`) and checksum (`c`) get an empty body.** Pass 2, osu! web. Story MAP-5 (download from a room), MAP-7. **Regression** (`main` and bancho.py). `OsuWebRoutes.cs:381` reads only `query["s"]`; `main:src/Basil.Web/Routing/Bancho/OsuWebRoutes.cs` (`/web/osu-search-set.php`) and bancho.py `app/api/domains/osu.py:418-455` accept `s`, `b`, `c`. The room's "download" button finds no set. Fix direction: add `b` and `c`.
+
+**F-167. The osu! status loses mode and info text unless the client names a beatmap, so presence and stats show osu!standard.** Pass 2, osu! packets (`ChangeAction`). **Regression** (bancho.py). Story SYS-5. `PacketHandlers.cs:137` builds `UserStatus.Detail` only when the md5 has 32 characters; `StableView.cs:43` and `:52` read the mode from `Detail?.Mode ?? Standard`, and the stats/presence requests pick the stats mode the same way. A mania player at the menu, in a lobby or afk is shown and ranked as standard. bancho.py `cho.py:292-299` always keeps `status.mode`. Fix direction: keep mode and text without a beatmap.
+
+**F-168. `!mp join` typed from IRC or the API session always fails.** Pass 2, BasilBot. Story TR-7a. `MpCommands.Lifecycle.cs` `JoinAsync` sends `RejoinRoom(context.Actor, ...)`; `ScopedRoomMembers.cs:28-35` (`RejoinAsync`) seats only `Actor is StableSession`, else `NotInRoom`. A referee on IRC cannot bring their osu! client back; `OpenRoom` already seats `Actor.Siblings.Stable` for this case. Fix direction: seat the actor's open osu! client.
+
+**F-169. `!mp private` takes `0|1`; the story says `on|off`.** Pass 2, BasilBot. Story "Room commands" table. `MpCommands.Settings.cs:175` refuses anything but `"0"`/`"1"` (`BotReply.MpPrivateUsage`, `bot.json`; `CommandCatalog` lists `[0|1]`). Fix direction: accept `on|off`; update `MpPrivateUsage`, `MpHelpPrivate` and tests.
+
+**F-170. `Tournament` has no larger allowance for `!mp`; the chat allowance is flat.** Pass 2, Gateway and BasilBot. Story "Capacity and limits" (`Tournament` ×4 on tournament multiplayer: room commands, `!mp`, making rooms, room streams). `Admission.cs:92` charges `RateRule.Chat` (10 per 5 s, `ServerSettings.cs:108`) with no tier, and every `!mp` command is a chat message (`PacketHandlers.Chat.cs:34`, `IrcCommands.Messaging.cs:78`), so a referee has a player's allowance; the ×4 applies only to REST routes marked `.Tournament()`. Fix direction: give `Tournament` the elevated tier for `!mp` messages, or change the story.
+
+**F-171. The API room `password` command says "empty removes it" and never returns the new password; the closed-room status is wrong.** Pass 2, HTTP API. Story TR-6 (no text: a new random password), API-2. `RoomCommands.cs:72` summary says empty removes it; for a tournament room `Room.Configure` makes a random one (`Room.SettingsOps.cs`), but the answer is `RoomView.Of(room)` (`RoomRoutes.cs:62`), which carries only `HasPassword`, so the referee cannot learn it. `RoomCommands.cs:117` promises 410 for a closed room while `FindRoomHandler` gives null, so 404. Fix direction: return a generated password to the caller and correct both sentences.
+
+**F-172. Load shedding is not even across classes.** Pass 2, Gateway. Story "Capacity and limits" (one threshold for every class; refusals even across channels; no priority). `Admission.cs:135`: `Sheds(MustServe.Contains(workClass) ? _load.Value : CurrentLoad(current))`; Interactive, Upload, Live and Poll are shed only on the process load, Listing, Asset and Scores also when must-serve concurrency passes 0.9 of its cap. Low, interpretive (C8).
+
+**F-173. Over IRC an outsider can tell a private tournament room from a missing one and sees which normal rooms exist.** Pass 2, IRC. **Security.** Story TR-13 (as if it did not exist, everywhere), NR-9. `IrcCommands.Messaging.cs:119` `Resolve` returns `server.FindChannel`, which finds every open tournament room by MatchId and every normal room by wire id (`Server.cs:88-89`) with no viewer check. `MODE #mp_<id>` answers `RplChannelModeIs` to anyone (`:251`), `TOPIC` answers "not on channel" (`:232`), `KICK`/`INVITE` "operator needed" (`:199`), and `JOIN` of a private room answers `ErrInviteOnlyChan` (`:153`) where a missing one answers no-such-channel (`ChannelDirectory.cs:82` returns the channel before checking the viewer). Private room ids can be enumerated, normal rooms found by guessing `#mp_r<wireId>`. Moderators and Owners may legitimately see private rooms now; everyone else must not. Fix direction: resolve a room channel only for a viewer who may see the room.
+
+**F-174. The `Scores` class has a concurrency cap of 32 the stories do not list.** Pass 2, Gateway. Story "Capacity and limits" (0 % 503 up to 2 000 sessions; caps listed for other classes). `GatewayLimits.cs:25` `ScoresConcurrency = 32`, used at `:71`; leaderboards asked at every song-select change can exceed 32 in flight. Fix direction: owner names the cap in the story.
+
+##### To check
+
+* **C1.** `/web/osu-getbeatmapinfo.php` and packet `BeatmapInfoRequest` answer `-1` for the four grades; bancho.py `osu.py:176-215` fills the player's grade. Settle: compare with `main`'s writer.
+* **C2.** Those endpoints and `FindBeatmapByHash` do not filter hidden sets; MAP-3 names only osu!direct and search. Settle: owner's reading.
+* **C3.** `Channel.RecipientsAsync` drops recipients who blocked the author, so a player who blocked a referee misses that referee's `#mp` messages. Settle: owner (CHAT-3 speaks of private messages).
+* **C4.** `Lobby.Establish` can add an unseated normal room when two `CreateMatch` race; the empty sweep should close it. Settle: concurrent-open test.
+* **C5.** A refused host packet (`MatchChangeSettings`, `MatchLock`) gives no `UpdateMatch` back (`PacketHandlers.Multiplayer.cs` ignores the result), where bancho.py re-sends state. Settle: wire test with a refused change.
+* **C6.** `/web/maps/{filename}` opens with a null actor, so a hidden set's `.osu` is not served to players or `Tournament`. Settle: owner on MAP-3.
+* **C7.** Pass 3 outputs not read.
+* **C8.** F-172: decide whether the asymmetry is the wanted "must-serve" rule.
+
+##### Ambiguous stories for the owner
+
+* **A1.** `invite`: host (NR-6), Referee (tournament table), any member (bancho.py). In a normal room may any player invite? Code allows any seated player in both kinds.
+* **A2.** "Room commands" says `make/makeprivate/join` reply "where typed", but the `make` reply holds the password and is sent privately (`MpCommands.Lifecycle.cs`).
+* **A3.** "No anonymous use" against public content (FAQ, menu, version, beatmap and score reads, `GET /v1/users/{id}`).
+* **A4.** The tournament-room host keeps "map, mods, settings, slot locks, start, host transfer"; the client also lets the host change the password and invite. Code allows the password (`ScopedRoomHostControls.cs:33`).
+* **A5.** MAP-3 hides a set from players, MAP-5 opens download: a player in a room whose map is hidden gets 404 on `/d/{id}` (`OpenBeatmapsetArchiveHandler`, `CanView`). Intended?
+* **A6.** CHAT-6/CHAT-7: IRC refuses `#spec_*` because an IRC session cannot spectate. Intended?
+* **A7.** `!channel create/set` take privilege masks as numbers (`ChannelCommands.cs:133`); the owner's "names everywhere" rule may cover the bot.
+* **A8.** The `Scores` cap and "0 % 503 up to 2 000 sessions" (F-174).
+
+#### Pass 3: F-175 to F-189
+
+**F-175. The invite text no longer opens the room from chat.** Pass 3 multiplayer wire. Story NR-6 (invite), regression vs `main`/bancho.py. `Basil.Protocol.Game.Stable/Wire/Multiplayer/RoomLink.cs:18` writes `(name)[osump://id/pw]`; `Basil.Host.Stable/Delivery/RoomDelivery.cs:138` sends it. `main` `MatchSession.Embed` writes `[osump://id/pw name]` and bancho.py `app/objects/match.py:225` the same, then `app/packets.py:1197` adds a final ".". Fix direction: write `[url name]`; confirm with a real client.
+
+**F-176. A player who is not in the round receives MatchComplete.** Pass 3 multiplayer wire. Story TR-10/NR (round flow), regression vs bancho.py. `RoomDelivery.cs:234` sends `MatchComplete` to the whole room audience; bancho.py `app/api/domains/cho.py:1753-1755` sends it with `immune=not_playing` (only those who were playing). Fix direction: send to the slots that were Playing (and observers).
+
+**F-177. "Can't spectate" reaches only the host, not the other spectators.** Pass 3 spectating. Story SPEC-7, regression vs `main`. `Basil.Host.Stable/Delivery/UserDelivery.cs:136` sends to `notification.Host` only; `main` `CantSpectateHandler` and bancho.py `cho.py:1124-1128` also send it to every `host.Spectators`. Fix direction: add the spectators to the recipients.
+
+**F-178. A closed tournament room sends DisposeMatch to every lobby watcher.** Pass 3 audience. Story "Lobby: tournament rooms never listed". `RoomDelivery.cs:160` uses `lobby.Watchers` instead of `lobby.WatchersOf(room)` (which is empty for a tournament room, line 56 of `Lobby.cs`); the watchers learn that a room with that RoomId existed. Harmless to the client but breaks the audience rule. Fix direction: use `WatchersOf`.
+
+**F-179. The login never sends the menu icon.** Pass 3 login. Story CONTENT-2, regression vs `main`. `Basil.Host.Stable/Login/StableLogin.cs:121-137` writes no `MainMenuIcon`; `main` `LoginService` (line ~215) wrote it (empty when none); bancho.py `cho.py:916`. `PacketWriter.MainMenuIcon` has no caller. The icon and its click URL set by a Moderator never reach a client. Fix direction: write it after `ChannelInfoEnd`.
+
+**F-180. The login lists every visible channel, not only the autojoin ones, and `#lobby` too.** Pass 3 login/chat. Story CHAT-2, regression vs `main`/bancho.py. `StableLogin.cs:129` sends `ChannelInfo` for `channels.VisibleTo(connection)`; `main` and bancho.py (`cho.py:882-905`) send only autojoin channels, skipping `#lobby` ("can't be in mp lobby @ login"). bancho.py's own comment says the client then tries to join what it is shown. To check with a real client whether non-autojoin channels get joined. Fix direction: filter to `AutoJoin` and not `#lobby`.
+
+**F-181. The default `#announce` channel does not exist.** Pass 3 login/chat. Story CHAT-2. `Basil.Infrastructure.Chat/Persistence/ChannelRow.cs:30-32` seeds only `#osu` and `#lobby`. Fix direction: seed `#announce` (all read, Moderators write, autojoin).
+
+**F-182. An announcement reaches only osu! clients, never IRC users or tourney clients.** Pass 3 content. Story CONTENT-1, CHAT-7. `Basil.Application.Servers/Objects/Server.cs:127` uses `OpenStableClients()`; the only handler of `SessionNotificationSent` is the Stable one (`UserDelivery.cs:58`). Fix direction: also post it in `#announce` (F-181) so every kind of client gets it.
+
+**F-183. `osu-getbeatmapinfo.php` writes another layout than bancho.py, with the client's status numbers and no grades.** Pass 3 osu! web. Story SYS-5. `OsuWebWriter.cs:40` writes `index|id|setId|threadId|status|g|g|g|g|md5` (packet layout); bancho.py `app/api/domains/osu.py:177-228` writes `index|id|setId|md5|status(osu!api)|grades`. `OsuWebRoutes.cs:197` also fills every grade with -1 ("N"). `main` was an empty stub, so this is new behaviour. Fix direction: follow bancho.py's line; use the player's best grades.
+
+**F-184. The leaderboard answer drops the personal-best line and a header field.** Pass 3 osu! web. Story SCORE-2. `OsuWebWriter.cs:22-23` writes `status|false|bid|sid|count|0` and an always-empty personal-best line; bancho.py `osu.py:819-866` writes `...|count|0|` (license field), the player's own best row before the list, and two empty lines when there are no scores (Basil writes one). Fix direction: add the personal best to `LeaderboardReply`; match the header.
+
+**F-185. A user silenced is not announced to other clients (packet 94 never sent).** Pass 3 packets. Story USR-7. `PacketWriter.UserSilenced` has no caller; `UserSilencedDelivery` (`UserDelivery.cs:129-138`) sends only `SilenceEnd` to the user; bancho.py `player.py:550` broadcasts `user_silenced(id)`. Low. Fix direction: broadcast to stable clients.
+
+**F-186. `!mp make` refused for a player without `Tournament` says "Only a player can do that."** Pass 3 BotReply. Story TR-3. `Basil.Application.Bot/Commands/MpReplies.cs:19` maps `LobbyResult.Denied` to `MpPlayersOnly` ("Only a player can do that.", `BotReply.cs:511`). The same Denied from the API gives `OutcomeTexts.PlayerOnly`: "Only a user with the Player privilege can create or join rooms." (`Basil.Host.Shared/Errors/OutcomeTexts.cs:20`). Both name the wrong requirement. Fix direction: a refusal text that names tournament management.
+
+**F-187. Several bot texts describe the old room model.** Pass 3 BotReply. Story Room commands, TR-6. `BotReply.cs:345` ("hidden from the lobby" for `private`) and `:651` (`MpHelpPrivate` "hidden from the lobby and the room lists"): tournament rooms are never in the lobby, privacy hides them from Viewers. `:351` usage is `[0|1]` (Pass 2 reports on/off). `:669` `MpHelpPassword` "omit to clear it": in a tournament room omitting gives a new random password. Fix direction: reword (a reply contract change).
+
+**F-188. API refusal texts are stale.** Pass 3 API. `OutcomeTexts.cs:15` says Tournament "can act in every room" (it acts in tournament rooms only, USR/Effective power); `:23` names Tournament for beatmapsets (code: `ScopedBeatmapset.cs:20` Moderator/Owner); `:123` "only room managers can create a room" while locked (nobody but Owner passes the lock now); `:40` `ownSlot` says "moved onto itself" but `RoomSlots.LockSlot` returns it for locking one's own slot. Fix direction: reword each.
+
+## Created-room reply without the channel
+**F-189. `POST /v1/rooms` does not return the channel.** Pass 3 API. Story TR-1 ("the reply gives the MatchId, the channel and the invite link"). `RoomViews.cs:56-62` `CreatedRoomView` has Room, Password, InviteLink only; `!mp make` does give the channel. Fix direction: add the `#mp_<MatchId>` name.
+
+##### To check
+- F-175/F-180: need a real osu! client (does it accept `(name)[url]`; does it join all listed channels).
+- Observers (tourney clients) receive the password in `MatchStart` (`RoomDelivery.cs:184` sends `true`) while `Refresh` sends them none; harmless if tourney clients are Tournament, settle against TC-1.
+- Presence carries the Supporter bit for everyone (default privilege), bancho.py hides it so only donors show; login does not force the bit as `main` did.
+
+##### Ambiguous stories for the owner
+- MAP-4/MAP-6: `osu-search-set` wrote the raw status on `main` (3 for Approved) but the stories say osu!api numbering for direct lines; develop uses osu!api. Which for search-set?
+- MAP-6: `main` wrote `{CS: 4 / OD: 8 ...}`, bancho.py and develop `{cs: 4.0 / od: 8.0 ...}`; the story says "as main and bancho.py write them", which disagree.
+- Glossary says no user ever sees a RoomId, but the invite link `osump://<RoomId>/<pw>` and IRC name `#mp_r<RoomId>` of a normal room must carry it.
+- MAP-4: bancho.py always sends Supporter at login so every player has osu!direct; the story ties browsing to the Supporter bit, which Moderators can remove.
+
 ## Committed batches (2026-11-24)
 
 Both batches are committed; their findings are not listed as open above and wait for the load test to be verified.
@@ -707,6 +808,29 @@ For the owner (2026-12-02, from the W17 triage). None blocks W18 to W22.
 * **Q8.** *Answered (2026-12-02):* Moderators and Owners may view every private tournament match (report, stream, `#mp`).
 * **Q9.** *Answered (2026-12-02):* BasilBot has no command chains: one message is one command (`&&`, `;` and
   parentheses are gone with W22's tiers, merged changes and all-or-none people changes).
+
+* **Q10 (A1, F-162).** *Answered (2026-12-02):* in a normal room anyone seated may invite; in a tournament room only
+  its staff (creator, referees, `Tournament`).
+* **Q11 (A3, F-164, F-165).** *Answered (2026-12-02):* every `api.` route needs a token, except `/health` and the docs.
+* **Q12 (A4).** *Answered (2026-12-02):* the host of a tournament room cannot change its password; only its staff can.
+* **Q13 (A5, C2, C6).** *Answered (2026-12-02):* a hidden beatmapset is hidden from search, listings and osu!direct
+  only; whoever has its id or checksum still downloads and plays it.
+* **Q14 (F-170).** *Answered (2026-12-02):* `Tournament` has four times every per-user allowance, on every entry point
+  (replaces decision 15's "only tournament multiplayer"); the poll is counted per session and is not multiplied.
+* **Q15 (F-172, F-174).** *Answered (2026-12-02):* keep the `Scores` cap and the must-serve shedding; write them into the
+  stories' capacity table.
+* **Q16 (C3).** *Answered (2026-12-02):* a block filters private messages only; a channel message reaches everyone in
+  the channel.
+* **Q17 (MAP-4).** *Answered (2026-12-02):* login and presence send the account's real `Supporter` bit.
+* **Q18 (allowances).** *Answered (2026-12-02):* six per-user allowances, Player / Tournament: Poll 1200 per minute per
+  session (not multiplied); Actions (gameplay, rooms, accounts and every API change, counted once) 120 / 480 per
+  minute; Reads (listings, searches, leaderboards) 300 / 1200 per minute; Chat (including `!mp`) 10 / 40 per 5 s;
+  Uploads 30 / 120 per minute, one at a time, 1 / 4 GiB per hour; Streams 60 / 240 opened per minute, 20 / 80 open.
+  Server-wide: concurrency caps per class unchanged, shed at 0.9, registration 100 per hour, login 5 failures per
+  15 minutes then 15 minutes locked. nginx: no per-address request rate on the bancho host, 200 HTTP and 100 IRC
+  connections per address, the menu body limit raised to 10 MB.
+* **Q19 (Pass 3 ambiguities).** Open: search-set status numbering, `{cs:` casing, RoomId in invite links and normal
+  room channel names (it must appear there; the glossary changes), presence Supporter bit (answered by Q17).
 
 ## Roadmap
 
