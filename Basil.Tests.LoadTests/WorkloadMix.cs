@@ -25,7 +25,7 @@ public readonly record struct PersonaAllocation(
 	/// <remarks>
 	///     Players are 2, 4 or 8 with equal chance inside <c>[MinPlayers, MaxPlayers]</c>. The referee is one session over IRC
 	///     or REST. Without a fixed cluster count a room has 0 to 2 clusters at random, one on average. Of the overlay viewers
-	///     every second one watches <c>/v1/rooms/{id}/live</c>; it signs in as an extra session only when the referee is on
+	///     every second one watches <c>/v1/rooms/{id}</c>; it signs in as an extra session only when the referee is on
 	///     IRC, which is half of the rooms unless the referee is forced. The default configuration gives about 12.8 sessions.
 	/// </remarks>
 	/// <param name="matchRoom">The room configuration; <see langword="null" /> means the defaults.</param>

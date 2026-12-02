@@ -27,27 +27,26 @@ internal sealed class EfRoundRepository(DatabaseSession database, IRoundScoreRep
 			.OrderBy(row => row.Number)
 			.Take(ListLimits.Ceiling)
 			.ToListAsync(ct), ct);
-		var listed = new List<Round>(rows.Count);
-		foreach (var row in rows)
+		var listed = rows.Select(row => ToRound(match, row)).ToList();
+		// A stored decision is shown as it was decided, never decided again from the scores.
+		var decided = rows.Select((row, index) => (Round: listed[index],
+				Stored: row.Result is null ? null : JsonSerializer.Deserialize<StoredDecision>(row.Result)))
+			.Where(pair => pair.Stored is not null).ToList();
+		var scores = (await roundScores.ListAsync([.. decided.Select(pair => pair.Round)], ct))
+			.ToLookup(score => score.Round.Index);
+		foreach (var (round, stored) in decided)
 		{
-			var round = ToRound(match, row);
-			// A stored decision is shown as it was decided, never decided again from the scores.
-			if (row.Result is not null && JsonSerializer.Deserialize<StoredDecision>(row.Result) is { } stored)
-			{
-				var scores = await roundScores.ListAsync(round, ct);
-				round.Result = round.Settings.TeamType.IsTeamMode()
-					? new TeamVersusResult(round, stored.Margin, stored.Winner,
-						new Dictionary<GameTeam, RoundTeamScore>
-						{
-							[GameTeam.Red] = TeamScoreOf(round, scores, GameTeam.Red, stored.RedPassedScore,
-								stored.RedScore),
-							[GameTeam.Blue] = TeamScoreOf(round, scores, GameTeam.Blue, stored.BluePassedScore,
-								stored.BlueScore)
-						})
-					: new HeadToHeadResult(round, scores, stored.Margin, stored.WinnerId);
-			}
-
-			listed.Add(round);
+			var own = scores[round.Index].ToList();
+			round.Result = round.Settings.TeamType.IsTeamMode()
+				? new TeamVersusResult(round, stored!.Margin, stored.Winner,
+					new Dictionary<GameTeam, RoundTeamScore>
+					{
+						[GameTeam.Red] = TeamScoreOf(round, own, GameTeam.Red, stored.RedPassedScore,
+							stored.RedScore),
+						[GameTeam.Blue] = TeamScoreOf(round, own, GameTeam.Blue, stored.BluePassedScore,
+							stored.BlueScore)
+					})
+				: new HeadToHeadResult(round, own, stored!.Margin, stored.WinnerId);
 		}
 
 		return listed;

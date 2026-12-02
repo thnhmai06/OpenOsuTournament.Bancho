@@ -24,7 +24,9 @@ internal static class MatchRoutes
 			.WithDescription("""
 			                 The response is streamed using Server-Sent Events and needs no token; a private match is visible only to those who may view it, and everyone else gets 404.
 
-			                 The first event is the full report with its entries, in time order. A match that has ended ends the stream after that event; a match in progress keeps sending bundles with the new entries. Each event carries the position of its last entry as `id`; reconnecting with the `Last-Event-ID` of the last entry of an ended match answers 204, which stops a browser from reconnecting. Data is up to about one second old.
+			                 The first event is the full report with its entries, in time order. A match that has ended ends the stream after that event; reconnecting with the `Last-Event-ID` of its last entry answers 204, which stops a browser from reconnecting.
+
+			                 A match in progress then sends a bundle of what happened since the previous one, up to once a second: rounds started, aborted and decided, scores, people joining, leaving and being removed, referee and host changes, and changes of the room's settings. A round is sent whole each time it changes, so a client replaces the round with the same `index`. The stream ends with a `closed` event when the match ends.
 			                 """);
 	}
 
@@ -55,7 +57,23 @@ internal static class MatchRoutes
 		};
 	}
 
-	private static object EntryOf(MatchReportEntry reported)
+	internal static object ScoreOf(RoundScore s)
+	{
+		return new
+		{
+			userId = s.Score.Value.UserId, team = s.Team, totalScore = s.Score.Value.LastState.TotalScore,
+			maxCombo = s.Score.Value.LastState.MaxCombo, accuracy = s.Score.Value.Accuracy,
+			grade = s.Score.Value.Grade,
+			passed = s.Score.Value.IsPassed, scoreId = s.Score.Id
+		};
+	}
+
+	internal static string KeyOf(int matchId)
+	{
+		return $"match:{matchId}";
+	}
+
+	internal static object EntryOf(MatchReportEntry reported)
 	{
 		switch (reported.Entry)
 		{
@@ -64,17 +82,11 @@ internal static class MatchRoutes
 				{
 					type = "round", index = round.Index, timestamp = reported.Entry.Timestamp,
 					beatmapHash = round.BeatmapHash.HashValue,
-					mode = round.Settings.Mode, mods = round.Settings.Mods.ToString(),
+					mode = round.Settings.Mode, mods = round.Settings.Mods,
 					teamType = round.Settings.TeamType,
 					aborted = round.Aborted, startedAt = round.StartedAt, endedAt = round.EndedAt,
 					verdict = round.Result is { } r ? VerdictOf(r) : null,
-					scores = (round.Result?.Scores ?? reported.Scores).Select(s => new
-					{
-						userId = s.Score.Value.UserId, team = s.Team, totalScore = s.Score.Value.LastState.TotalScore,
-						maxCombo = s.Score.Value.LastState.MaxCombo, accuracy = s.Score.Value.Accuracy,
-						grade = s.Score.Value.Grade,
-						passed = s.Score.Value.IsPassed, scoreId = s.Score.Id
-					})
+					scores = (round.Result?.Scores ?? reported.Scores).Select(ScoreOf)
 				};
 			case MatchEvent e:
 				return new
@@ -98,21 +110,12 @@ internal static class MatchRoutes
 		var lastId = report.Total == 0 ? null : (report.Total - 1).ToString();
 		if (report.Match.Value.EndedAt is not null) return Ended(context, report, lastId);
 
-		var sent = report.Total;
-		return await context.StreamAsync($"match:{id}", async token =>
+		return await context.StreamAsync(KeyOf(id), async token =>
 		{
 			var snapshot = await sender.Send(new GetMatchReport(connection, id), token);
 			if (snapshot is null) return (new ReportView(MatchView.Of(report.Match), []), null);
-			sent = snapshot.Total;
+
 			return (SnapshotOf(snapshot), snapshot.Total == 0 ? null : (snapshot.Total - 1).ToString());
-		}, null, async token =>
-		{
-			var current = await sender.Send(new GetMatchReport(connection, id, sent), token);
-			if (current is null) return new SsePoll([], true);
-			var fresh = current.Entries
-				.Select((entry, offset) => new SseEvent(EntryOf(entry), (sent + offset).ToString())).ToList();
-			sent = current.Total;
-			return new SsePoll(fresh, current.Match.Value.EndedAt is not null);
 		});
 	}
 

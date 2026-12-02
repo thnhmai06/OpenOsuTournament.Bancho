@@ -631,7 +631,7 @@ public sealed partial class MatchRoomPersona(WorkloadContext workload, MatchRoom
 			if (login.Outcome != Outcome.Ok) return;
 		}
 
-		var path = overlay.MatchReport ? $"/v1/matches/{room.RoomId}" : $"/v1/rooms/{room.RoomId}/live";
+		var path = overlay.MatchReport ? $"/v1/matches/{room.RoomId}" : $"/v1/rooms/{room.RoomId}";
 		await SseWatch.WatchAsync(workload, rest, path, !overlay.MatchReport, () => room.Context, ct);
 	}
 

@@ -93,7 +93,7 @@ public sealed class RestClient(Endpoint endpoint, HttpClient http)
 
 	/// <summary>Opens a live stream.</summary>
 	/// <param name="path">
-	///     The route of the stream, such as <c>/v1/matches/12</c>, <c>/v1/rooms/12/live</c> or
+	///     The route of the stream, such as <c>/v1/matches/12</c>, <c>/v1/rooms/12</c> or
 	///     <c>/v1/diagnostics</c>.
 	/// </param>
 	/// <param name="authorize">Whether to send the token; a match report needs none.</param>

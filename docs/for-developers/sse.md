@@ -30,7 +30,7 @@ state changes            a root collects events
 * The first event on every stream is `event: snapshot` with the full current state.
 * Later events are named (`bundle` unless the route says otherwise, `replay` and `activity` on the spectate stream) and their `data` is a JSON array of everything the root collected for that name during that second.
   Data is therefore up to about one second old.
-* A stream route needs no `/live` suffix: what makes it a stream is that it is its own route and the OpenAPI document marks it as one.
+* A live resource has one route, the resource's own (`/v1/rooms/{id}`); there is no `/live` twin, and the OpenAPI document marks the route as a stream. A resource that is not live sends its snapshot and the connection closes.
 * A second with nothing to send produces an SSE comment (`: keep-alive`), not an empty bundle.
 * Every frame carries `retry: 3000`. An `id:` is set to the last id of the bundle, and only events that have one (for
   example a match entry) supply it. The server never resumes from `Last-Event-ID`; ids let a client spot a gap or
@@ -43,8 +43,8 @@ clock.
 
 | Route | Token | Stream |
 |---|---|---|
-| `GET /v1/matches/{id}` | optional | the full match report, entries in time order; a private match needs a viewer who may see it |
-| `GET /v1/rooms/{id}/live` | required | the room view; ends with `{"type":"closed"}` when the room closes |
+| `GET /v1/matches/{id}` | optional | the match report, then its events as they happen; a private match needs a viewer who may see it |
+| `GET /v1/rooms/{id}` | required | the room record, then the room after each change; ends with `{"type":"closed"}` when the room closes |
 | `GET /v1/users/{id}/spectate` | required | a player's gameplay, as an osu! spectator sees it |
 | `GET /v1/diagnostics` and `/{category}` | required | live server measurements |
 
@@ -53,14 +53,14 @@ same visibility rules as the JSON API.
 
 ### Matches
 
-The first event is the full report with its rounds and events. A live match keeps sending bundles with new entries. An
+The first event is the full report with its rounds and events. A live match then sends what the room's events produce, as they happen and bundled once a second: a round (sent whole each time it changes), a score, a person joining, leaving or removed, a referee or host change, a settings change; the report is never re-read on a timer. The stream ends with `{"type":"closed"}` when the match closes. A normal room has no match and no stream: it is `404` on both room and match routes. An
 ended match never changes, so its stream is the snapshot and then ends; reconnecting with the `Last-Event-ID` of the last
 entry answers `204`, which stops a browser from reconnecting.
 
 ### Spectate
 
-Opening the route spectates the player as an osu! client would: the player sees a spectator, and the spectating
-privilege and blocks apply. The stream only watches; the Api connection joins no chat channel. Frames and
+Opening the route spectates the player as an osu! client would: the player sees a spectator (except when they watch themselves), and the spectating
+privilege applies; a block does not. The stream only watches; the Api connection joins no chat channel. It stays on the player it was opened on: a game client of the same account that switches to another player neither moves nor ends it, and one connection may hold several streams. Frames and
 score updates are decoded once in the osu! (stable) host and published as Application events; every Api spectator of the player
 gets the same events. The frames arrive as a `replay` event and the changes of the player's in-game status as an `activity` event. The stream ends when the player goes offline or the spectator stops watching.
 
@@ -109,7 +109,8 @@ The hub then ends the streams. The final event is not delayed to the next tick.
 * `Basil.Host.Rest/Sse/SseHub.cs` — roots, bundling, streams, limits, shutdown announcement.
 * `Basil.Host.Rest/Sse/SseResult.cs` — writes a stream and releases it.
 * `Basil.Host.Rest/Sse/MatchRoutes.cs`, `SpectateRoutes.cs`, `DiagnosticsRoutes.cs` — the live roots.
-* `Basil.Host.Rest/Routes/RoomRoutes.cs` — room live route.
+* `Basil.Host.Rest/Routes/RoomRoutes.cs` — the room stream.
+* `Basil.Host.Rest/Sse/RoomLiveFeeds.cs`, `MatchLiveFeeds.cs` — the room and match events that feed the streams.
 * `Basil.Host.Rest/Http/RestPipeline.cs` — 503 while stopping and the shared error envelope.
 
 ## See also

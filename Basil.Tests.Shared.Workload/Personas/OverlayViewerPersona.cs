@@ -8,7 +8,7 @@ namespace Basil.Tests.Shared.Workload.Personas;
 
 /// <summary>
 ///     Simulates a stream overlay viewer reading SSE events from <c>/v1/matches/{id}</c> and
-///     <c>/v1/rooms/{id}/live</c>: each scenario copy signs in once where the stream needs it and keeps the session, then
+///     <c>/v1/rooms/{id}</c>: each scenario copy signs in once where the stream needs it and keeps the session, then
 ///     every invocation watches one stream for one observation window.
 /// </summary>
 public sealed class OverlayViewerPersona(WorkloadContext workload)
@@ -47,7 +47,7 @@ public sealed class OverlayViewerPersona(WorkloadContext workload)
 			return;
 		}
 
-		var path = watchMatchReport ? $"/v1/matches/{room.MatchId}" : $"/v1/rooms/{room.MatchId}/live";
+		var path = watchMatchReport ? $"/v1/matches/{room.MatchId}" : $"/v1/rooms/{room.MatchId}";
 		using var window = CancellationTokenSource.CreateLinkedTokenSource(ct);
 		window.CancelAfter(workload.RoundDuration);
 

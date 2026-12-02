@@ -27,12 +27,11 @@ internal static class RoomRoutes
 			.WithDescription("""
 			                 Opens a tournament room; only a caller with tournament management can. The caller becomes its creator, and its host when their game client is online and in no room. A room without a password is given a random one, which the answer carries with the invite link. While room creation is locked, nobody can create a room.
 			                 """);
-		rooms.MapGet("/{id:int}", GetAsync).Returns<RoomView>().WithSummary("Get a room.")
-			.WithDescription(
-				"Includes its slots, referees and bans. A private room the caller may not view is answered with 404.");
-		rooms.MapGet("/{id:int}/live", LiveAsync).Sse().WithSummary("Stream a room.")
+		rooms.MapGet("/{id:int}", GetAsync).Sse().WithSummary("Stream a room.")
 			.WithDescription("""
-			                 The response is streamed using Server-Sent Events. The first event is the room as `GET /v1/rooms/{id}` returns it; after that a bundle arrives every second in which the room changed, carrying the room as it is after each change. The stream ends when the room closes and carries no gameplay or scores.
+			                 The response is streamed using Server-Sent Events. The first event is the room record with its slots, referees and bans; after that a bundle arrives every second in which the room changed, carrying the room as it is after each change. The stream ends with a `closed` event when the room closes. The stream carries no gameplay or scores; they are in the match report.
+
+			                 A private room the caller may not view, a room that is closed, a normal room and an unknown id are answered with 404.
 			                 """);
 
 		foreach (var command in RoomCommands.All) Command(rooms, command);
@@ -82,13 +81,6 @@ internal static class RoomRoutes
 	}
 
 	private static async Task<IResult> GetAsync(HttpContext context, ISender sender, int id)
-	{
-		return await Find(context, sender, id) is { } room
-			? Api.Ok(RoomView.Of(room))
-			: Api.NotFound("No such room.");
-	}
-
-	private static async Task<IResult> LiveAsync(HttpContext context, ISender sender, int id)
 	{
 		if (await Find(context, sender, id) is not { } room) return Api.NotFound("No such room.");
 

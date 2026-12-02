@@ -28,15 +28,12 @@ public readonly struct ScopedStableSession
 
 	public StableSession Host { get; }
 
-	public async Task<SessionAuthResult> SpectateAsync()
+	public SessionAuthResult Spectate()
 	{
 		if (Actor is IrcSession)
 			throw new ArgumentException("IRC clients cannot spectate.");
 
 		if (Lacks(UserPrivileges.Player)) return SessionAuthResult.Denied;
-
-		if (await Host.HasBlockedAsync(Actor) && Lacks(UserPrivileges.Tournament))
-			return SessionAuthResult.Blocked;
 
 		return Host.Spectate(Actor);
 	}

@@ -164,15 +164,11 @@ public sealed class StableSession : Session
 			Context.Events.Publish(new SpectatorLeft(this, spectator));
 	}
 
-	internal Task<bool> HasBlockedAsync(Session other)
-	{
-		return Context.Relationships.HasAsync(Record, RelationshipType.Block, other.Record.Id);
-	}
-
 	internal SessionAuthResult Spectate(Session spectator)
 	{
 		// Leave the previous host before entering this host's scope, so two spectator scopes are never held at once.
-		var previous = Context.Registry.FindSpectating(spectator);
+		// An API stream is tied to the player it was opened on, so one connection may hold several.
+		var previous = spectator is ApiSession ? null : Context.Registry.FindSpectating(spectator);
 		if (previous is not null && !ReferenceEquals(previous, this)) previous.StopSpectating(spectator);
 
 		using var scope = EnterSpectators();

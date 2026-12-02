@@ -7,8 +7,8 @@ authoritative generated reference for each route is at `https://api.<domain>/doc
 
 | Route | Token | Carries |
 |---|---|---|
-| `GET /v1/matches/{id}` | optional | the match report: the match and its entries (rounds and events) in time order |
-| `GET /v1/rooms/{id}/live` | required | the room view: name, settings, slots, host, referees |
+| `GET /v1/matches/{id}` | optional | the match report: the match and its entries (rounds and events) in time order, then what happens in it |
+| `GET /v1/rooms/{id}` | required | the room record: name, settings, slots, host, referees, bans, then each change |
 | `GET /v1/users/{id}/spectate` | required | a player's in-game frames, score and status, as an osu! spectator sees them |
 | `GET /v1/diagnostics` | required | server measurements for every category |
 | `GET /v1/diagnostics/{category}` | required | server measurements for one category |
@@ -26,7 +26,7 @@ retry: 3000
 data: {...}
 ```
 
-After that, a `bundle` arrives about once a second (the spectate stream names its events `replay` and `activity`, below). A stream route does not need to end in `/live`:
+After that, a `bundle` arrives about once a second (the spectate stream names its events `replay` and `activity`, below). 
 
 ```text
 event: bundle
@@ -50,13 +50,13 @@ The first snapshot contains the match and every entry so far. A match that has e
 snapshot and ends. If you reconnect to an ended match with the `Last-Event-ID` of its last entry, the server answers
 `204 No Content`, which stops a browser from reconnecting. Reconnecting without it gives the full report again.
 
-Entries are `round` and `event` objects. A round carries its beatmap, mode, mods, team type, timestamps, verdict and the
+A match in progress then sends bundles of what happened: `round` objects (a whole round each time it changes; replace the round with the same `index`), `score`, `event` and `settings` objects, and finally `{"type":"closed"}`. Entries are `round` and `event` objects. A round carries its beatmap, mode, mods, team type, timestamps, verdict and the
 scores received; an event carries its type, time, actor, target and detail.
 
 ## Spectate
 
-`GET /v1/users/{id}/spectate` follows a player who is online in game. The player sees a spectator, and the usual
-spectating privilege and blocks apply. The stream only watches: it joins no chat channel. The first
+`GET /v1/users/{id}/spectate` follows a player who is online in game. The player sees a spectator (not when you watch yourself), and the usual
+spectating privilege applies; a block does not prevent it. The stream stays on the player it was opened on. The stream only watches: it joins no chat channel. The first
 snapshot has the player's id, name, country and current status. Then, up to once a second:
 
 * a `replay` event: `{ "action": ..., "sequence": ..., "frames": [[button, taiko, x, y, time], ...], "score": {...} }`
@@ -67,7 +67,7 @@ The stream ends when the player goes offline or stops being spectated. Spectatin
 
 ## Rooms and diagnostics
 
-A room stream re-sends the room when anything visible changes: `{"type":"room","room":{...}}`. When the room closes it
+A room stream (`GET /v1/rooms/{id}`) re-sends the room when anything visible changes: `{"type":"room","room":{...}}`. When the room closes it
 sends `{"type":"closed"}` and ends. A diagnostics stream sends a new sample every second for the requested category.
 
 ## Errors, limits and shutdown

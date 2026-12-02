@@ -35,7 +35,6 @@ internal sealed class FindStableClientHandler(SessionRegistry registry) : IReque
 {
 	public ValueTask<StableSession?> Handle(FindStableClient request, CancellationToken ct)
 	{
-		var user = registry.Online.FirstOrDefault(pair => pair.Key.Id == request.UserId && pair.Value.HasPresence);
-		return ValueTask.FromResult(user.Key is null ? null : registry.OpenStableClient(user.Key));
+		return ValueTask.FromResult(SpectatedClients.Find(registry, request.UserId));
 	}
 }

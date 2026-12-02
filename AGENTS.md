@@ -651,7 +651,7 @@ Changes to packet encoding or decoding must be treated as protocol changes and c
 
 #### SSE
 
-A live HTTP stream is a route of its own, never a route that answers JSON or SSE by content negotiation. Its path need not end in `/live`; the generated reference marks it as a stream.
+A live resource has one SSE route, the route of the resource itself (`/v1/rooms/{id}`, `/v1/matches/{id}`); there is no `/live` twin and no route that answers JSON or SSE by content negotiation. The generated reference marks it as a stream. A resource that is not live (a finished match) sends its snapshot and closes. Streams are fed by the events of the object, never by re-reading it on a timer.
 
 See [`docs/for-developers/sse.md`](docs/for-developers/sse.md).
 
