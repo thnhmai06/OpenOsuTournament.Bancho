@@ -17,7 +17,6 @@ using Basil.Application.Servers;
 using Basil.Application.Sessions;
 using Basil.Application.Sessions.Objects.Events;
 using Basil.Application.Sessions.Registry;
-using Basil.Application.Sessions.Services;
 using Basil.Application.Shared;
 using Basil.Application.Shared.Events;
 using Basil.Application.Shared.Settings;
@@ -119,7 +118,6 @@ public static class DependencyInjection
 				sp.GetRequiredService<SettingsGatewayLimits>().Current, sp.GetRequiredService<SessionRegistry>(),
 				sp.GetRequiredService<ISettingsRepository>(), sp.GetRequiredService<TimeProvider>(),
 				sp.GetRequiredService<LoadSignal>()));
-			services.AddSingleton<IChatAllowance>(sp => sp.GetRequiredService<Admission>());
 			return services;
 		}
 

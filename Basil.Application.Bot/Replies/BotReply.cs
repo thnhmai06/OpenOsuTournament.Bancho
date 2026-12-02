@@ -123,25 +123,6 @@ internal enum BotReply
 	BotRollUsage,
 
 
-	// ── Chain errors ─────────────────────────────────────────────────────────────────────────
-	[Reply("{command} cannot be chained.", "command")]
-	BotChainRefusedCommand,
-
-	[Reply("Check the parentheses, and make sure neither side of the chain is empty.")]
-	BotChainSyntax,
-
-	[Reply("A chain has at most {max} commands.", "max")]
-	BotChainTooLong,
-
-	[Reply("A chain has at most {max} levels of parentheses.", "max")]
-	BotChainTooDeep,
-
-	[Reply("Too many commands. The chain stopped before {command}.", "command")]
-	BotChainRateLimited,
-
-	[Reply("None of the changes in this step were applied. {part}: {reason}", "part", "reason")]
-	MpChainTierRefused,
-
 	// ── !silence / !unsilence ────────────────────────────────────────────────────────────────
 	[Reply("Usage: !silence <user> <duration> <reason>, for example !silence Alice 30m spamming")]
 	BotSilenceUsage,

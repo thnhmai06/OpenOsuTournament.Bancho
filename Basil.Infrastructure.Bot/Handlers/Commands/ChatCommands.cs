@@ -30,40 +30,7 @@ internal sealed class ChatCommands(
 		if (!hasPrefix && !isPrivate)
 			return false;
 
-		var parse = CommandLine.Parse(text);
-		if (parse.Error is not ChainError.None)
-		{
-			await ReplyToChainErrorAsync(context, parse.Error, ct);
-			return false;
-		}
-
-		if (parse.Root is ChainCommand single)
-			return await ExecuteSingleAsync(context, single.Text, ct);
-
-		foreach (var command in parse.Commands)
-		{
-			var tokens = CommandLine.Tokenize(StripPrefix(command.Text));
-			if (tokens.Count >= 2 && string.Equals(tokens[0], "mp", StringComparison.OrdinalIgnoreCase)
-			    && MpCommands.IsChainable(tokens[1])) continue;
-
-			var name = tokens.Count >= 2 && string.Equals(tokens[0], "mp", StringComparison.OrdinalIgnoreCase)
-				? "!mp " + tokens[1]
-				: "!" + (tokens.Count > 0 ? tokens[0] : string.Empty);
-			await context.Reply(BotReply.BotChainRefusedCommand, new { command = name }, ct);
-			return false;
-		}
-
-		return await mpCommands.ExecuteChainAsync(context, parse.Root!, ct);
-	}
-
-	private static Task ReplyToChainErrorAsync(CommandContext context, ChainError error, CancellationToken ct)
-	{
-		return error switch
-		{
-			ChainError.TooLong => context.Reply(BotReply.BotChainTooLong, new { max = CommandLine.MaxCommands }, ct),
-			ChainError.TooDeep => context.Reply(BotReply.BotChainTooDeep, new { max = CommandLine.MaxDepth }, ct),
-			_ => context.Reply(BotReply.BotChainSyntax, ct)
-		};
+		return await ExecuteSingleAsync(context, text, ct);
 	}
 
 	private static string StripPrefix(string segmentText)

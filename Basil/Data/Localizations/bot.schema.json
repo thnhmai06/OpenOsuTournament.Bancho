@@ -100,26 +100,6 @@
 			"type": "string",
 			"description": "Lists the available FAQ entry names when a user requests the list.\n\nArguments:\n- {entries}: The names of the available FAQ entries."
 		},
-		"BotChainRateLimited": {
-			"type": "string",
-			"description": "Reports that a chain stopped because the typist used up the chat allowance.\n\nArguments:\n- {command}: The command being discussed."
-		},
-		"BotChainRefusedCommand": {
-			"type": "string",
-			"description": "Refuses a chain that contains a command that cannot be chained.\n\nArguments:\n- {command}: The command being discussed."
-		},
-		"BotChainSyntax": {
-			"type": "string",
-			"description": "Reports that a chain has unbalanced parentheses or an empty side."
-		},
-		"BotChainTooDeep": {
-			"type": "string",
-			"description": "Reports that a chain has more levels of parentheses than allowed.\n\nArguments:\n- {max}: The most the rule allows."
-		},
-		"BotChainTooLong": {
-			"type": "string",
-			"description": "Reports that a chain has more commands than allowed.\n\nArguments:\n- {max}: The most the rule allows."
-		},
 		"BotFaqUsage": {
 			"type": "string",
 			"description": "Shows the !faq syntax when the entry name or the list keyword is missing."
@@ -311,10 +291,6 @@
 		"MpCannotInvite": {
 			"type": "string",
 			"description": "Reports that the caller cannot invite the selected user under the room’s invitation rules."
-		},
-		"MpChainTierRefused": {
-			"type": "string",
-			"description": "Reports that a step of a chain, whose changes are applied together, was refused as a whole.\n\nArguments:\n- {part}: The command that was refused, or the commands of the step.\n- {reason}: Why it was refused."
 		},
 		"MpChangedBeatmap": {
 			"type": "string",

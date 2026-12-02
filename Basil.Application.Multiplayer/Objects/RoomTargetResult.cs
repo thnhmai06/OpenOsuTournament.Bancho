@@ -40,11 +40,7 @@ public enum RoomTargetResult : byte
 
 	TooManyReferees,
 
-	NotTournament,
-
-	AlreadyInRoom,
-
-	Blocked
+	NotTournament
 }
 
 internal static class RoomTargetResults

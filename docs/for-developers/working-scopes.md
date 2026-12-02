@@ -62,9 +62,8 @@ are features of the room; BasilBot announces their marks. See the generated Basi
 Room commands act on the room whose channel they are typed in (`#mp_<MatchId>` for a tournament room, `#multiplayer` in
 the osu! client for a normal room); there is no remote control of a room from another channel or a private message.
 Only `!mp make`, `!mp makeprivate` and `!mp join` are typed outside a room channel. Normal rooms are not recorded and
-have no referees. Room commands, and only they, may be chained in one message (`&&`, `;` and parentheses, at most 32
-commands and 8 levels). `!silence` and `!unsilence` are the Moderator's commands on users under them, and are not
-chainable. See [`../user-stories.md`](../user-stories.md) (Room commands, Command chains).
+have no referees. One chat message is one command. `!silence` and `!unsilence` are the Moderator's commands on users under
+them. See [`../user-stories.md`](../user-stories.md) (Room commands).
 
 ### HTTP API
 

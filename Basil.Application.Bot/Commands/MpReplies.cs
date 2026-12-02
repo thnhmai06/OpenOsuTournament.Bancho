@@ -104,8 +104,6 @@ internal static class MpReplies
 			RoomTargetResult.TargetOffline => BotReply.MpTargetNotOnline,
 			RoomTargetResult.TooManyReferees => BotReply.MpTooManyReferees,
 			RoomTargetResult.NotTournament => BotReply.MpNotTournament,
-			RoomTargetResult.AlreadyInRoom => BotReply.MpUserAlreadyInRoom,
-			RoomTargetResult.Blocked => BotReply.MpCannotInvite,
 			_ => BotReply.MpGenericFailed
 		};
 	}

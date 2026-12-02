@@ -1,6 +1,8 @@
 using Basil.Application.Bot.Commands;
 using Basil.Application.Bot.Replies;
+using Basil.Application.Multiplayer.Messages;
 using Basil.Application.Multiplayer.Objects;
+using Basil.Application.Shared.Replies;
 using Basil.Domain.Game;
 using Basil.Domain.Multiplayer.Room;
 using Room = Basil.Application.Multiplayer.Objects.Rooms.Room;
@@ -9,17 +11,26 @@ namespace Basil.Infrastructure.Bot.Handlers.Commands.Mp;
 
 internal sealed partial class MpCommands
 {
-	// ── tier 4: what changes the people of the room ──────────────────────────────────────
+	// ── !mp invite / host / clearhost / move / team / kick / ban / unban / addref / removeref ─────────
 
-	/// <summary>Reads a command of the people tier into the change it asks for, saying why when it is malformed or names nobody.</summary>
-	private async Task<PeopleStep?> PreparePeopleAsync(CommandContext context, Room room, string subcommand,
+	private async Task<bool> PeopleAsync(CommandContext context, Room room, string subcommand,
 		IReadOnlyList<string> args, CancellationToken ct)
 	{
+		var actor = context.Actor;
 		if (subcommand == "clearhost")
-			return new PeopleStep(subcommand, new RoomPeopleChange(RoomPeopleAction.ClearHost),
-				_ => context.Reply(BotReply.MpClearedMatchHost, ct));
+		{
+			var cleared = await sender.Send(new SetRoomHost(actor, room, null), ct);
+			if (cleared != RoomActionResult.Ok)
+			{
+				await context.Say(MpReplies.Describe(context.Replies, cleared), ct);
+				return false;
+			}
 
-		GameTeam? team = null;
+			await context.Reply(BotReply.MpClearedMatchHost, ct);
+			return true;
+		}
+
+		GameTeam team = default;
 		var slot = 0;
 		var nameArguments = args;
 		switch (subcommand)
@@ -28,7 +39,7 @@ internal sealed partial class MpCommands
 				if (args.Count < 2 || !int.TryParse(args[^1], out slot) || slot is < 1 or > RoomRules.MaxPlayers)
 				{
 					await context.Reply(BotReply.MpMoveUsage, ct);
-					return null;
+					return false;
 				}
 
 				nameArguments = [.. args.Take(args.Count - 1)];
@@ -37,7 +48,7 @@ internal sealed partial class MpCommands
 				if (args.Count < 2 || args[^1].ToLowerInvariant() is not ("red" or "blue"))
 				{
 					await context.Reply(BotReply.MpTeamUsage, ct);
-					return null;
+					return false;
 				}
 
 				team = args[^1].Equals("red", StringComparison.OrdinalIgnoreCase) ? GameTeam.Red : GameTeam.Blue;
@@ -47,7 +58,7 @@ internal sealed partial class MpCommands
 				if (args.Count < 1)
 				{
 					await context.Reply(UsageOf(subcommand), ct);
-					return null;
+					return false;
 				}
 
 				break;
@@ -58,12 +69,30 @@ internal sealed partial class MpCommands
 		if (target is null)
 		{
 			await context.Reply(BotReply.MpUserNotFound, ct);
-			return null;
+			return false;
+		}
+
+		var replies = context.Replies;
+		var refusal = subcommand switch
+		{
+			"invite" => Refusal(replies, await sender.Send(new InvitePlayer(actor, room, target.Id), ct)),
+			"host" => Refusal(replies, await sender.Send(new SetRoomHost(actor, room, target.Id), ct)),
+			"move" => Refusal(replies, await sender.Send(new MovePlayer(actor, room, target.Id, slot), ct)),
+			"team" => Refusal(replies, await sender.Send(new SetPlayerTeam(actor, room, target.Id, team), ct)),
+			"kick" => Refusal(replies, await sender.Send(new KickPlayer(actor, room, target.Id), ct)),
+			"ban" => Refusal(replies, await sender.Send(new BanPlayer(actor, room, target.Id), ct)),
+			"unban" => Refusal(replies, await sender.Send(new UnbanPlayer(actor, room, target.Id), ct)),
+			"addref" => Refusal(replies, await sender.Send(new AddReferee(actor, room, target.Id), ct)),
+			_ => Refusal(replies, await sender.Send(new RemoveReferee(actor, room, target.Id), ct))
+		};
+		if (refusal is not null)
+		{
+			await context.Say(refusal, ct);
+			return false;
 		}
 
 		var player = target.Value.Name;
-		var change = new RoomPeopleChange(ActionOf(subcommand), target.Id, slot, team);
-		return new PeopleStep(subcommand, change, _ => subcommand switch
+		await (subcommand switch
 		{
 			"move" => context.Reply(BotReply.MpMovedToSlot, new { player, slot }, ct),
 			"team" => context.Reply(BotReply.MpMovedToTeam,
@@ -76,22 +105,22 @@ internal sealed partial class MpCommands
 			"addref" => context.Reply(BotReply.MpAddedReferee, new { player }, ct),
 			_ => context.Reply(BotReply.MpRemovedReferee, new { player }, ct)
 		});
+		return true;
 	}
 
-	private static RoomPeopleAction ActionOf(string subcommand)
+	private static string? Refusal(IReplies<BotReply> replies, RoomActionResult outcome)
 	{
-		return subcommand switch
-		{
-			"invite" => RoomPeopleAction.Invite,
-			"host" => RoomPeopleAction.SetHost,
-			"move" => RoomPeopleAction.Move,
-			"team" => RoomPeopleAction.SetTeam,
-			"kick" => RoomPeopleAction.Kick,
-			"ban" => RoomPeopleAction.Ban,
-			"unban" => RoomPeopleAction.Unban,
-			"addref" => RoomPeopleAction.AddReferee,
-			_ => RoomPeopleAction.RemoveReferee
-		};
+		return outcome == RoomActionResult.Ok ? null : MpReplies.Describe(replies, outcome);
+	}
+
+	private static string? Refusal(IReplies<BotReply> replies, RoomTargetResult outcome)
+	{
+		return outcome == RoomTargetResult.Ok ? null : MpReplies.Describe(replies, outcome);
+	}
+
+	private static string? Refusal(IReplies<BotReply> replies, RoomInviteResult outcome)
+	{
+		return outcome == RoomInviteResult.Ok ? null : MpReplies.Describe(replies, outcome);
 	}
 
 	private static BotReply UsageOf(string subcommand)
@@ -108,9 +137,3 @@ internal sealed partial class MpCommands
 		};
 	}
 }
-
-/// <summary>A command that changes the people of the room, read and ready to be applied together with others of its tier.</summary>
-/// <param name="Command">The subcommand, for naming it in a refusal.</param>
-/// <param name="Change">What it asks for.</param>
-/// <param name="Confirm">Says what the command did once it is applied.</param>
-internal sealed record PeopleStep(string Command, RoomPeopleChange Change, Func<CancellationToken, Task> Confirm);

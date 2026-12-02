@@ -1,13 +1,11 @@
 using Basil.Application.Bot.Replies;
 using Basil.Application.Shared.Replies;
-using System.Collections.Frozen;
 using Basil.Application.Beatmaps.Persistence;
 using Basil.Application.Bot.Commands;
 using Basil.Application.Chat.Objects;
 using Basil.Application.Multiplayer.Messages;
 using Room = Basil.Application.Multiplayer.Objects.Rooms.Room;
 using Basil.Application.Multiplayer.Registry;
-using Basil.Application.Sessions.Services;
 using Basil.Application.Users.Persistence;
 using Basil.Domain.Chat;
 using Basil.Domain.Game;
@@ -21,28 +19,8 @@ internal sealed partial class MpCommands(
 	Lobby lobby,
 	IUserRepository users,
 	IBeatmapRepository beatmaps,
-	IChatAllowance allowance,
 	ISender sender)
 {
-	private static readonly FrozenSet<string> NonChainableSubcommands =
-		new[] { "", "help", "make", "makeprivate", "join" }
-			.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-	// The order a chain runs commands in (see the command chains of the user stories): setup, map, mods, people, then
-	// the read-only commands, stopping a round, starting one, and closing the room.
-	private static readonly FrozenDictionary<string, int> Tiers = new Dictionary<string, int>
-	{
-		["set"] = 1, ["size"] = 1, ["name"] = 1, ["password"] = 1, ["private"] = 1, ["lock"] = 1, ["unlock"] = 1,
-		["map"] = 2,
-		["mods"] = 3,
-		["invite"] = 4, ["host"] = 4, ["clearhost"] = 4, ["move"] = 4, ["team"] = 4, ["kick"] = 4, ["ban"] = 4,
-		["unban"] = 4, ["addref"] = 4, ["removeref"] = 4,
-		["settings"] = 5, ["listrefs"] = 5, ["listbans"] = 5,
-		["abort"] = 6, ["aborttimer"] = 6,
-		["timer"] = 7, ["start"] = 7,
-		["close"] = 8
-	}.ToFrozenDictionary();
-
 	public async Task<bool> ExecuteAsync(CommandContext context, IReadOnlyList<string> args,
 		CancellationToken ct)
 	{
@@ -73,7 +51,8 @@ internal sealed partial class MpCommands(
 				};
 			}
 
-			if (!Tiers.ContainsKey(subcommand)) return await UnknownSubcommandAsync(context, args[0], ct);
+			if (!CommandCatalog.All.Any(command => command.Path == "mp " + subcommand))
+				return await UnknownSubcommandAsync(context, args[0], ct);
 
 			if (RoomOf(context) is not { } room)
 			{
@@ -124,26 +103,17 @@ internal sealed partial class MpCommands(
 			});
 	}
 
-	public static bool IsChainable(string subcommand)
-	{
-		return !NonChainableSubcommands.Contains(subcommand);
-	}
-
 	private async Task<bool> RunInRoomAsync(CommandContext context, Room room, string subcommand,
-		IReadOnlyList<string> args, CancellationToken ct)
-	{
-		return Tiers[subcommand] <= 4
-			? await RunTierAsync(context, room, Tiers[subcommand], [(subcommand, args)], ct)
-			: await RunActionAsync(context, room, subcommand, args, ct);
-	}
-
-	private async Task<bool> RunActionAsync(CommandContext context, Room room, string subcommand,
 		IReadOnlyList<string> args, CancellationToken ct)
 	{
 		if (await RefusedAsync(context, room, subcommand, ct)) return false;
 
 		return subcommand switch
 		{
+			"set" or "size" or "name" or "password" or "private" or "lock" or "unlock" or "map" or "mods" =>
+				await ChangeSettingsAsync(context, room, subcommand, args, ct),
+			"invite" or "host" or "clearhost" or "move" or "team" or "kick" or "ban" or "unban" or "addref"
+				or "removeref" => await PeopleAsync(context, room, subcommand, args, ct),
 			"settings" => await SettingsAsync(context, room, ct),
 			"listrefs" => await ListRefsAsync(context, room, ct),
 			"listbans" => await ListBansAsync(context, room, ct),

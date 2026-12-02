@@ -69,29 +69,18 @@ public sealed class RoomSlots : IReadOnlyList<RoomSlot>
 		return (RoomActionResult.Ok, (from.Index, to.Index));
 	}
 
-	/// <summary>Tells whether <see cref="MovePlayer"/> would accept the move, without changing anything.</summary>
-	/// <param name="player">The player to move.</param>
-	/// <param name="index">The 1-based index of the target slot.</param>
-	public RoomActionResult CheckMove(UserRecord player, int index)
-	{
-		if (_room.IsClosed) return RoomActionResult.RoomClosed;
-		if (_room.Rounds.InProgress) return RoomActionResult.InProgress;
-		if (Find(player) is not { } from) return RoomActionResult.NotInRoom;
-		if (SlotAt(index) is not { } to) return RoomActionResult.SlotNotOpen;
-		if (ReferenceEquals(from, to)) return RoomActionResult.Ok;
-		return to.Locked || to.Player is not null ? RoomActionResult.SlotNotOpen : RoomActionResult.Ok;
-	}
-
 	/// <summary>Moves a player to an open slot regardless of the slot lock; refused when the room is closed, a round is in progress, the player holds no slot, or the target is missing, locked or taken.</summary>
 	/// <param name="player">The player to move.</param>
 	/// <param name="index">The 1-based index of the target slot.</param>
 	/// <returns>The outcome and the move made, or <see langword="null"/> when the player already holds that slot.</returns>
 	public (RoomActionResult Outcome, (int From, int To)? Move) MovePlayer(UserRecord player, int index)
 	{
-		if (CheckMove(player, index) is var refusal and not RoomActionResult.Ok) return (refusal, null);
-		var from = Find(player)!;
-		var to = SlotAt(index)!;
+		if (_room.IsClosed) return (RoomActionResult.RoomClosed, null);
+		if (_room.Rounds.InProgress) return (RoomActionResult.InProgress, null);
+		if (Find(player) is not { } from) return (RoomActionResult.NotInRoom, null);
+		if (SlotAt(index) is not { } to) return (RoomActionResult.SlotNotOpen, null);
 		if (ReferenceEquals(from, to)) return (RoomActionResult.Ok, null);
+		if (to.Locked || to.Player is not null) return (RoomActionResult.SlotNotOpen, null);
 
 		from.MoveTo(to);
 		return (RoomActionResult.Ok, (from.Index, to.Index));
@@ -193,24 +182,16 @@ public sealed class RoomSlots : IReadOnlyList<RoomSlot>
 		return (RoomActionResult.Ok, slot.Index, team);
 	}
 
-	/// <summary>Tells whether <see cref="SetTeam"/> would accept the player, without changing anything.</summary>
-	/// <param name="player">The player.</param>
-	public RoomActionResult CheckTeam(UserRecord player)
-	{
-		if (_room.IsClosed) return RoomActionResult.RoomClosed;
-		if (_room.Rounds.InProgress) return RoomActionResult.InProgress;
-		if (!_room.Settings.Editable.TeamType.IsTeamMode()) return RoomActionResult.NoTeams;
-		return Find(player) is { Player: not null } ? RoomActionResult.Ok : RoomActionResult.NotInRoom;
-	}
-
 	/// <summary>Puts a player on a team; refused when the room is closed, a round is in progress, the room is not in a team mode or the player holds no slot.</summary>
 	/// <param name="player">The player.</param>
 	/// <param name="team">The team.</param>
 	/// <returns>The outcome and the player's slot index, or <see langword="null"/> when the team did not change.</returns>
 	public (RoomActionResult Outcome, int? Changed) SetTeam(UserRecord player, GameTeam team)
 	{
-		if (CheckTeam(player) is var refusal and not RoomActionResult.Ok) return (refusal, null);
-		var slot = Find(player)!;
+		if (_room.IsClosed) return (RoomActionResult.RoomClosed, null);
+		if (_room.Rounds.InProgress) return (RoomActionResult.InProgress, null);
+		if (!_room.Settings.Editable.TeamType.IsTeamMode()) return (RoomActionResult.NoTeams, null);
+		if (Find(player) is not { Player: not null } slot) return (RoomActionResult.NotInRoom, null);
 		if (slot.Team == team) return (RoomActionResult.Ok, null);
 
 		slot.Team = team;

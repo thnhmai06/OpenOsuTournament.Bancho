@@ -223,43 +223,6 @@ tournament room (Tournament acts as the creator).
 
 `banlist` is renamed `listbans`. `owner`
 
-### Command chains
-
-Room commands (`!mp`, in the room's channel) may be chained in one message, with parentheses for clauses. The whole
-message is one clause. Other commands (`!roll`, `!where`, `!faq`, `!channel`, `!help`, `!silence`) and `!mp help`,
-`make`, `makeprivate`, `join` cannot be chained, to keep chains from being used for spam. `owner`
-
-* `&&` is AND: the right side runs only if the left side succeeded, in the written order.
-* `;` is OR: every side runs, whatever the others gave.
-* `;` and `&&` have the same precedence and group from left to right; parentheses first.
-* A command succeeds when its outcome is `Ok`; a refusal, a syntax error or an unknown command is a failure. The
-  result of a clause follows boolean logic.
-* Nothing is undone: `&&` stops, it does not roll back what already ran.
-* At most 32 commands per message and 8 levels of parentheses; each command counts against the rate limit.
-
-The sides of `;` at the same level run by tier, lowest first. Sides in the same tier run together; two that touch the
-same thing (the same user, the same setting) keep the written order. A parenthesised clause runs before the single
-commands of its level, and the tiers apply again inside it.
-
-| Tier | Commands | Why here |
-| --- | --- | --- |
-| 1 | Room setup: `set`, `size`, `name`, `password`, `private`, `lock`, `unlock` | Later tiers depend on team mode and size |
-| 2 | `map` | A map may change the mode, which decides the valid mods |
-| 3 | `mods` | After the map, or they would be stripped |
-| 4 | People: `invite`, `host`, `clearhost`, `move`, `team`, `kick`, `ban`, `unban`, `addref`, `removeref` | `team` needs the team mode, `move` the size |
-| 5 | Read only: `settings`, `listrefs`, `listbans` | |
-| 6 | Stop a round: `abort`, `aborttimer` | Before a new start |
-| 7 | Start a round: `timer`, `start` | After every setting |
-| 8 | `close` | Nothing follows a closed room |
-
-The changes of one tier from 1 to 4 are merged into one change and applied at once, as a transaction: the whole change
-is checked first, and if any part is invalid none of it is applied and the reply names the invalid part. The merged
-change counts as one result in the clause; the next tiers still run. Tiers 1, 2 and 3 are separate changes so that the
-map is settled before the mods are checked. Tiers 5 to 8 are actions and are not merged. `owner`
-
-Example: `!mp start 10; !mp mods HR; !mp map 123; !mp settings` runs `map`, then `mods`, then `settings`, then
-`start 10`, whatever the typed order.
-
 ### Spectating (SPEC)
 
 Spectating is one concept, whether through the osu! client or the API.
@@ -312,7 +275,7 @@ object sends a snapshot, then events, until it ends with `closed`. Static resour
 
 | Id | Actor | Story | Rule | Source |
 | --- | --- | --- | --- | --- |
-| BOT-1 | Signed in | Uses `!help`, `!roll`, `!where`, `!faq`. | Open to all. Not chainable; only room commands chain (see [Command chains](#command-chains)). | owner |
+| BOT-1 | Signed in | Uses `!help`, `!roll`, `!where`, `!faq`. | Open to all. | owner |
 | BOT-2 | Moderator | Edits FAQ entries, manages channels with `!channel list/create/set/delete`. | | owner |
 | BOT-3 | Moderator | Silences and unsilences with `!silence <user> <duration> <reason>` and `!unsilence <user>`. | On users under them. New command. | owner |
 | BOT-4 | Signed in | Runs any command. | With their own privileges, never BasilBot's. | owner |
@@ -454,7 +417,6 @@ earlier threshold of 0.7 for listings and assets. `owner`
 | Rooms | 2 to 16 players, slots numbered 1 to 16; normal: one per person, closed when empty; tournament: at most 32 open per account (people setting), closed after 15 minutes empty; 60 s to load | Domain, Application |
 | `Rooms` lock | when on, nobody opens a room of either kind, `Tournament` included; open rooms are not touched | Settings |
 | Countdown | 1 s to 1 h | BasilBot |
-| Command chain | 32 commands, 8 levels of parentheses | BasilBot |
 | Chat message | 2 000 characters (osu! wire 450, IRC line 512 bytes) | Domain, hosts |
 | pp waits | score waits 5 s for pp; a round waits 10 s for scores | Settings |
 
@@ -486,8 +448,7 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
 12. BasilBot gains `!silence` and `!unsilence`.
 13. No remote room control: `!mp in` and `!mp out` go; room commands only in the room's channel; `!mp help` anywhere,
     answered privately; `make`, `makeprivate`, `join` never in a room channel.
-14. Command chains for room commands only (no other command chains), with parentheses, `&&` (AND, in order) and `;` (OR, by tier, same-tier changes
-    merged into one all-or-nothing change); `banlist` renamed `listbans`.
+14. `banlist` renamed `listbans` (no command chains, owner 2026-12-02).
 15. Capacity: 2 000 sessions; one load threshold; getscores its own class; `Tournament` ×4 on tournament multiplayer
     only; bcrypt cost 10 with remembered checks; session times as bancho.py (10 s replaceable, 300 s expired); 32 open
     tournament rooms per account.
@@ -516,7 +477,7 @@ restate it.
 | `docs/for-developers/sse.md` | One SSE route per live resource. |
 | `docs/for-developers/chat.md`, `irc.md` | `#multiplayer` of normal rooms, tourney client read-only. |
 | `docs/for-developers/osu-stable.md` | Direct and download, tourney sessions, spectating limits, session times. |
-| `docs/for-developers/working-scopes.md` | `!silence`, normal rooms not recorded, no remote control, chains. |
+| `docs/for-developers/working-scopes.md` | `!silence`, normal rooms not recorded, no remote control. |
 | `docs/for-developers/gateway.md` | The capacity target and the limits above. |
 
 ## Open questions
