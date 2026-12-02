@@ -59,8 +59,11 @@ internal static class RoomRoutes
 
 			var result = await command.Run(new RoomCall(sender, context.Session(), room), body,
 				context.RequestServices, context.RequestAborted);
-			return result.Answer(() => RoomView.Of(room));
-		}).WithSummary(command.Summary).WithDescription(RoomCommands.Describe(command)).WithTags("Rooms").Returns<RoomView>()
+			return command.AnswersPassword
+				? result.Answer(() => RoomPasswordView.Of(room))
+				: result.Answer(() => RoomView.Of(room));
+		}).WithSummary(command.Summary).WithDescription(RoomCommands.Describe(command)).WithTags("Rooms")
+			.WithMetadata(new ResponseData(command.AnswersPassword ? typeof(RoomPasswordView) : typeof(RoomView), false))
 			.WithMetadata(command.Body is { } body ? new RequestBody(body) : new object());
 	}
 

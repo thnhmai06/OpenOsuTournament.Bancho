@@ -342,13 +342,13 @@ internal enum BotReply
 	[Reply("This room is {privacy, select, private {private} other {not private}}.", "privacy")]
 	MpMatchIsPrivateNow,
 
-	[Reply("The room is now private. It is hidden from the lobby. Only players who took part in it, its referees and server managers can view its history.")]
+	[Reply("The room is now private. Only its staff, the people in it and users with Tournament, Moderator or Owner can see it.")]
 	MpMatchNowPrivate,
 
 	[Reply("The room is now public.")]
 	MpMatchNowPublic,
 
-	[Reply("Usage: !mp private [0|1]")]
+	[Reply("Usage: !mp private [on|off]")]
 	MpPrivateUsage,
 
 
@@ -511,6 +511,9 @@ internal enum BotReply
 	[Reply("Only a player can do that.")]
 	MpPlayersOnly,
 
+	[Reply("Making a tournament room needs the Tournament privilege.")]
+	MpTournamentRequired,
+
 	[Reply("You are already in this room.")]
 	MpAlreadyInThisMatch,
 
@@ -648,7 +651,7 @@ internal enum BotReply
 	[Reply("unlock the room")]
 	MpHelpUnlock,
 
-	[Reply("show or set the room's private status (hidden from the lobby and the room lists)")]
+	[Reply("show or set whether the room is private (seen only by its staff, the people in it and users with Tournament, Moderator or Owner)")]
 	MpHelpPrivate,
 
 	[Reply("set the number of available slots")]
@@ -666,7 +669,7 @@ internal enum BotReply
 	[Reply("rename the room")]
 	MpHelpName,
 
-	[Reply("set the room password; omit to clear it")]
+	[Reply("set the room password; without one, a normal room clears it and a tournament room gets a new random one")]
 	MpHelpPassword,
 
 	[Reply("invite an online user")]

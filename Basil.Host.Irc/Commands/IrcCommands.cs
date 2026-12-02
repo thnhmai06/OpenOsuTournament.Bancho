@@ -257,7 +257,7 @@ internal sealed partial class IrcCommands(
 				SendMotd(session, (await sender.Send(new ReadSettings(), ct)).General.Motd);
 				break;
 			case "KICK" or "INVITE":
-				Management(session, message);
+				Management(session, connection, message);
 				break;
 			case "AUTHENTICATE" when session.SaslDone:
 				session.Numeric(IrcNumericReply.ErrSaslAlready, replies.Text(IrcReply.SaslAlready));

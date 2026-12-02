@@ -16,7 +16,7 @@ internal sealed partial class IrcCommands
 			? message.Parameters[0].Split(',', StringSplitOptions.RemoveEmptyEntries)
 			: [.. directory.VisibleTo(actor).Select(channel => channel.Name)];
 		foreach (var name in names)
-			if (Resolve(name) is { } channel &&
+			if (Resolve(name, actor) is { } channel &&
 			    (channel.Members.Contains(actor) || directory.VisibleTo(actor).Contains(channel)))
 				IrcChannels.SendNames(session, channel, replies);
 			else
@@ -42,7 +42,7 @@ internal sealed partial class IrcCommands
 		var mask = message.Parameters.Count > 0 ? message.Parameters[0] : "*";
 		if (mask.StartsWith('#'))
 		{
-			if (Resolve(mask) is { } channel &&
+			if (Resolve(mask, actor) is { } channel &&
 			    (channel.Members.Contains(actor) || directory.VisibleTo(actor).Contains(channel)))
 				foreach (var group in channel.Members.GroupBy(member => member.Record)
 					         .OrderBy(group => IrcView.Nick(group.Key), StringComparer.OrdinalIgnoreCase))

@@ -7,8 +7,8 @@ namespace Basil.Infrastructure.Servers.Handlers.Content;
 internal sealed class NotifyEveryoneHandler(Server server)
 	: IRequestHandler<NotifyEveryone, (ServerActionResult Result, int Sent)>
 {
-	public ValueTask<(ServerActionResult Result, int Sent)> Handle(NotifyEveryone request, CancellationToken ct)
+	public async ValueTask<(ServerActionResult Result, int Sent)> Handle(NotifyEveryone request, CancellationToken ct)
 	{
-		return ValueTask.FromResult(server.ScopeTo(request.Actor).NotifyAll(request.Text));
+		return await server.ScopeTo(request.Actor).NotifyAllAsync(request.Text, ct);
 	}
 }

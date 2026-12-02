@@ -75,6 +75,15 @@ namespace Basil.Infrastructure.Persistence.Migrations.Chat
                             Topic = "Multiplayer lobby discussion.",
                             Visible = true,
                             WritePrivileges = 0
+                        },
+                        new
+                        {
+                            Name = "#announce",
+                            AutoJoin = true,
+                            ReadPrivileges = 0,
+                            Topic = "Server announcements.",
+                            Visible = true,
+                            WritePrivileges = 2
                         });
                 });
 #pragma warning restore 612, 618

@@ -51,7 +51,8 @@ public sealed record RoomCommand(
 	string Summary,
 	RoomPrivileges Roles,
 	Type? Body,
-	Func<RoomCall, object?, IServiceProvider, CancellationToken, Task<Enum>> Run);
+	Func<RoomCall, object?, IServiceProvider, CancellationToken, Task<Enum>> Run,
+	bool AnswersPassword = false);
 
 public static class RoomCommands
 {
@@ -69,10 +70,10 @@ public static class RoomCommands
 				WinCondition: b.WinCondition, Size: b.Size)), ct)),
 		Command<NameRequest>("name", "Update the name of the room.", RoomPrivileges.Staff, (r, b, _, ct) =>
 			r.Ask(new ConfigureRoom(r.Actor, r.Room, new RoomSettingsChange(b.Name ?? string.Empty)), ct)),
-		Command<PasswordRequest>("password", "Update the password of the room; empty removes it.", RoomPrivileges.Staff,
+		Command<PasswordRequest>("password", "Update the password of the room; empty gives it a new random one.", RoomPrivileges.Staff,
 			(r, b, _, ct) =>
 				r.Ask(new ConfigureRoom(r.Actor, r.Room,
-					new RoomSettingsChange(Password: b.Password ?? string.Empty)), ct)),
+					new RoomSettingsChange(Password: b.Password ?? string.Empty)), ct), true),
 		Command<PrivateRequest>("private", "Update whether the room is private.", RoomPrivileges.Staff,
 			(r, b, _, ct) => r.Ask(new ConfigureRoom(r.Actor, r.Room, new RoomSettingsChange(IsPrivate: b.Private)),
 				ct)),
@@ -114,14 +115,17 @@ public static class RoomCommands
 		var body = command.Body is null
 			? "It takes no body."
 			: "A field that is missing or of the wrong type is answered with 422 and the field's name.";
-		return $"{command.Summary} A caller who may not give it is refused with 403. {body} The answer is the room as it is after the command. A room that does not exist or that the caller may not view is answered with 404, and a closed room with 410.\n\nThe room's other rules can refuse the command with 409 or 422.";
+		var answer = command.AnswersPassword
+			? "The answer is the room as it is after the command, with its password."
+			: "The answer is the room as it is after the command.";
+		return $"{command.Summary} A caller who may not give it is refused with 403. {body} {answer} A room that does not exist, that is closed or that the caller may not view is answered with 404.\n\nThe room's other rules can refuse the command with 409 or 422.";
 	}
 
 	private static RoomCommand Command<TBody>(string name, string summary, RoomPrivileges roles,
-		Func<RoomCall, TBody, IServiceProvider, CancellationToken, Task<Enum>> run)
+		Func<RoomCall, TBody, IServiceProvider, CancellationToken, Task<Enum>> run, bool answersPassword = false)
 	{
 		return new RoomCommand(name, summary, roles, typeof(TBody) == typeof(object) ? null : typeof(TBody),
-			(room, body, services, ct) => run(room, (TBody)body!, services, ct));
+			(room, body, services, ct) => run(room, (TBody)body!, services, ct), answersPassword);
 	}
 
 	private static Task<Enum> Countdown(RoomCall room, int? seconds, CancellationToken ct)

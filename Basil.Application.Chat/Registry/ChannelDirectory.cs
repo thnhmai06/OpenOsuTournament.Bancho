@@ -80,7 +80,9 @@ public sealed class ChannelDirectory
 			case ChatTarget.General(var name):
 				return _general.Find(name) is { IsClosed: false } found ? found : null;
 			case ChatTarget.Room(var id):
-				return _lobby.Find(id) is { IsClosed: false } room ? _roomChannels.Of(room) : null;
+				return _lobby.Find(id) is { IsClosed: false } room && room.CanBeViewedBy(viewer)
+					? _roomChannels.Of(room)
+					: null;
 			case ChatTarget.OwnRoom:
 				return viewer is StableSession player && _lobby.RoomOf(player) is { IsClosed: false } own
 					? _roomChannels.Of(own)

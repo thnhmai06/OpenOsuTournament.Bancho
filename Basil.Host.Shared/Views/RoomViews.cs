@@ -1,3 +1,4 @@
+using Basil.Domain.Chat;
 using Basil.Domain.Game;
 using Basil.Domain.Multiplayer.Report.Matches;
 using Basil.Domain.Multiplayer.Room;
@@ -52,13 +53,22 @@ public sealed record RoomView(
 	}
 }
 
-/// <summary>The answer to opening a tournament room: the room, the password it was given and the link that lets people in with it.</summary>
-public sealed record CreatedRoomView(RoomView Room, string Password, string InviteLink)
+/// <summary>The answer to opening a tournament room: the room, the password it was given, the link that lets people in with it and the name of its chat channel.</summary>
+public sealed record CreatedRoomView(RoomView Room, string Password, string InviteLink, string Channel)
 {
 	public static CreatedRoomView Of(Room room)
 	{
 		return new CreatedRoomView(RoomView.Of(room), room.Settings.Password,
-			$"osump://{room.WireId}/{room.Settings.Password}");
+			$"osump://{room.WireId}/{room.Settings.Password}", RoomChannelRules.NameFor(room.MatchId!.Value));
+	}
+}
+
+/// <summary>The answer to changing a room's password: the room and the password it has now.</summary>
+public sealed record RoomPasswordView(RoomView Room, string Password)
+{
+	public static RoomPasswordView Of(Room room)
+	{
+		return new RoomPasswordView(RoomView.Of(room), room.Settings.Password);
 	}
 }
 

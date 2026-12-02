@@ -24,13 +24,14 @@ public readonly struct ScopedRoomMembers
 			: RoomJoinResult.NotInRoom);
 	}
 
-	/// <summary>Takes the caller back into a tournament room without its password; only its creator and referees may, and a normal room cannot be rejoined this way.</summary>
+	/// <summary>Takes the caller's open osu! client back into a tournament room without its password; only its creator and referees may, and a normal room cannot be rejoined this way.</summary>
 	public Task<RoomJoinResult> RejoinAsync()
 	{
-		return Task.FromResult(_scoped.Actor is StableSession actor
+		var seat = _scoped.Actor as StableSession ?? _scoped.Actor.Siblings.Stable;
+		return Task.FromResult(seat is { IsOpen: true } stable
 			? _scoped.RequireJoin() is null && _scoped.Room.Kind is RoomKind.Tournament &&
 			  _scoped.Require(RoomPrivileges.Moderators) is null
-				? _scoped.Room.JoinClaiming(actor, string.Empty, true)
+				? _scoped.Room.JoinClaiming(stable, string.Empty, true)
 				: RoomJoinResult.Denied
 			: RoomJoinResult.NotInRoom);
 	}

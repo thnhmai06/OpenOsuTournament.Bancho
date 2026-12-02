@@ -80,7 +80,8 @@ public sealed partial class Server
 		return SayAsync(Context.PmChannels.Of(to), text, notice, ct);
 	}
 
-	public Channel? FindChannel(string name)
+	/// <summary>Finds an open channel by name; a room channel the viewer may not read is answered as if it did not exist.</summary>
+	public Channel? FindChannel(string name, Session viewer)
 	{
 		if (Context.Chat.Registry.All.TryGetValue(name, out var general))
 			return general.IsClosed ? null : general;
@@ -88,7 +89,7 @@ public sealed partial class Server
 		var room = RoomChannelRules.TryParse(name, out var matchId) ? Context.Lobby.Find(matchId)
 			: RoomChannelRules.TryParseNormal(name, out var wireId) ? Context.Lobby.FindByWireId(wireId)
 			: null;
-		if (room is null || room.IsClosed) return null;
+		if (room is null || room.IsClosed || !room.CanBeViewedBy(viewer)) return null;
 
 		var roomChannel = Context.RoomChannels.Of(room);
 		return room.IsClosed || roomChannel.IsClosed ? null : roomChannel;
@@ -113,9 +114,13 @@ public sealed partial class Server
 		return missing.Count > 0 ? (0, missing) : (NotifyCore(text, found), []);
 	}
 
-	public int NotifyAll(string text)
+	/// <summary>Tells every open osu! client and posts the text in the announcement channel as BasilBot; returns how many osu! clients were told.</summary>
+	public async Task<int> NotifyAllAsync(string text, CancellationToken ct = default)
 	{
-		return NotifyCore(text, null);
+		var sent = NotifyCore(text, null);
+		if (Context.Chat.Registry.All.TryGetValue(GeneralChannel.AnnounceName, out var announce))
+			await SayAsync(announce, text, ct: ct);
+		return sent;
 	}
 
 	private int NotifyCore(string text, IReadOnlyCollection<UserRecord>? to)

@@ -24,7 +24,7 @@ internal static class CommandCatalog
 		Of("mp settings", "", BotReply.MpHelpSettings),
 		Of("mp lock", "", BotReply.MpHelpLock),
 		Of("mp unlock", "", BotReply.MpHelpUnlock),
-		Of("mp private", "[0|1]", BotReply.MpHelpPrivate),
+		Of("mp private", "[on|off]", BotReply.MpHelpPrivate),
 		Of("mp size", "<2-16>", BotReply.MpHelpSize),
 		Of("mp move", "<name/id> <slot 1-16>", BotReply.MpHelpMove),
 		Of("mp host", "<name/id>", BotReply.MpHelpHost),

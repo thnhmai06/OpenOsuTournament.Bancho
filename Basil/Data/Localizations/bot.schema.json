@@ -664,6 +664,10 @@
 			"type": "string",
 			"description": "Reports that the operation requires the Player privilege."
 		},
+		"MpTournamentRequired": {
+			"type": "string",
+			"description": "Reports that making a tournament room requires the Tournament privilege."
+		},
 		"MpPrivateUsage": {
 			"type": "string",
 			"description": "Shows the !mp private syntax when the command is called without valid arguments."

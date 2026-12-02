@@ -17,7 +17,7 @@ internal static class MpReplies
 	public static string Describe(IReplies<BotReply> replies, LobbyResult result)
 	{
 		return result == LobbyResult.Denied
-			? replies.Text(BotReply.MpPlayersOnly)
+			? replies.Text(BotReply.MpTournamentRequired)
 			: replies.Text(Of(result), new { outcome = result.ToString(), max = RoomRules.MaxReferees });
 	}
 
