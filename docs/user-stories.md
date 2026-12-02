@@ -468,7 +468,8 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
     private tournament room and match (record, report, stream, `#mp`) without gaining write or management. `owner`, 2026-12-02
 23. Rank is a stored value, one integer from 0 per game mode (0 shows no rank, duplicates allowed), set by hand by
     `Moderator`, `Owner` or the console on any account but BasilBot's, themselves included, and searchable (`rank:`,
-    `mode:`). Name, country and avatar are changed by the account itself or by `Moderator` or `Owner` on any account;
+    `mode:`). Name, country and avatar are changed by the account itself or by `Moderator` or `Owner` on any account, except that BasilBot's and an Owner's are changed only
+    by an Owner (an Owner's also by itself) or the console;
     password, silence, sign-out and privileges keep the "under" rule. `owner`, 2026-12-03
 
 ## Documents to update

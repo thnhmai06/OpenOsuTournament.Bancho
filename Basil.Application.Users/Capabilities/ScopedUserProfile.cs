@@ -54,13 +54,14 @@ public readonly struct ScopedUserProfile(ScopedUser scoped)
 		return user is null ? refusal : await user.Profile.RemoveAvatarAsync();
 	}
 
-	// BasilBot's metadata changes like any user's; only its privileges, password and sessions are fixed.
+	// The account itself, or Moderator or Owner on any account; BasilBot's profile and an Owner's are changed only by an Owner or the console.
 	internal async Task<(User? User, UserActionResult Refusal)> GuardAsync()
 	{
 		if (await scoped.IsProfilesLockedAsync())
 			return (null, UserActionResult.Locked);
 		if (!scoped.IsSelf && !scoped.ManagesPeople) return (null, UserActionResult.Denied);
 		if (await scoped.ResolveAsync() is not { } user) return (null, UserActionResult.NotFound);
+		if (!scoped.MayChangeProfileOf(user)) return (null, UserActionResult.NotOutranking);
 
 		return (user, default);
 	}

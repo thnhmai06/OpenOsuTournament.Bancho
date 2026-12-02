@@ -90,6 +90,12 @@ public readonly struct ScopedUser
 	/// <summary>Whether the actor holds Moderator or Owner, the people side of the server that may act on accounts under it.</summary>
 	public bool ManagesPeople => !Lacks(UserPrivileges.Moderator) || !Lacks(UserPrivileges.Owner);
 
+	/// <summary>Whether the actor may change the profile of a target: BasilBot's and an Owner's profile are changed only by an Owner or the console, so a Moderator without Owner may not.</summary>
+	internal bool MayChangeProfileOf(User target)
+	{
+		return !Lacks(UserPrivileges.Owner) || (target.Record.Id != BasilBot.Id && !target.Record.Value.Privileges.Allows(UserPrivileges.Owner));
+	}
+
 	/// <summary>Whether the profiles are locked against the actor: the lock holds everyone but Moderator and above.</summary>
 	public async Task<bool> IsProfilesLockedAsync(CancellationToken ct = default)
 	{
