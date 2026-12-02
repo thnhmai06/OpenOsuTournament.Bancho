@@ -115,9 +115,10 @@ public sealed record ServerSettings
 		[JsonConstructor]
 		public AdmissionLimitSettings(int requests, TimeSpan window, int elevatedMultiplier,
 			int interactiveConcurrency, int listingConcurrency, int uploadConcurrency, int liveConcurrency,
-			double degradedAbove, double shedAbove, double hardShedAbove, TimeSpan busyRetryAfter,
+			double hardShedAbove, TimeSpan busyRetryAfter,
 			int assetConcurrency = 64, int listingRequests = 60, int uploadRequests = 30, int liveRequests = 30,
-			int pollRequests = 1200, long uploadBytesPerHour = 1L << 30)
+			int pollRequests = 1200, long uploadBytesPerHour = 1L << 30, int scoresRequests = 300,
+			int scoresConcurrency = 32)
 		{
 			Requests = Positive(requests);
 			Window = Positive(window);
@@ -126,8 +127,6 @@ public sealed record ServerSettings
 			ListingConcurrency = Positive(listingConcurrency);
 			UploadConcurrency = Positive(uploadConcurrency);
 			LiveConcurrency = Positive(liveConcurrency);
-			DegradedAbove = Fraction(degradedAbove);
-			ShedAbove = Fraction(shedAbove);
 			HardShedAbove = Fraction(hardShedAbove);
 			BusyRetryAfter = Positive(busyRetryAfter);
 			AssetConcurrency = Positive(assetConcurrency);
@@ -136,12 +135,11 @@ public sealed record ServerSettings
 			LiveRequests = Positive(liveRequests);
 			PollRequests = Positive(pollRequests);
 			UploadBytesPerHour = Positive(uploadBytesPerHour);
-			if (!(DegradedAbove < ShedAbove && ShedAbove < HardShedAbove))
-				throw new ArgumentOutOfRangeException(nameof(shedAbove), shedAbove,
-					"The loads must be ordered degraded < shed < hard shed.");
+			ScoresRequests = Positive(scoresRequests);
+			ScoresConcurrency = Positive(scoresConcurrency);
 		}
 
-		public AdmissionLimitSettings() : this(120, TimeSpan.FromMinutes(1), 4, 256, 32, 8, 1024, 0.5, 0.7, 0.9,
+		public AdmissionLimitSettings() : this(120, TimeSpan.FromMinutes(1), 4, 256, 32, 8, 1024, 0.9,
 			TimeSpan.FromSeconds(5))
 		{
 		}
@@ -160,10 +158,6 @@ public sealed record ServerSettings
 
 		public int LiveConcurrency { get; }
 
-		public double DegradedAbove { get; }
-
-		public double ShedAbove { get; }
-
 		public double HardShedAbove { get; }
 
 		public TimeSpan BusyRetryAfter { get; }
@@ -179,6 +173,10 @@ public sealed record ServerSettings
 		public int PollRequests { get; }
 
 		public long UploadBytesPerHour { get; }
+
+		public int ScoresRequests { get; }
+
+		public int ScoresConcurrency { get; }
 	}
 
 	public sealed record LoginLimitSettings

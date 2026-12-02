@@ -50,12 +50,8 @@ public static class SettingsDescriptions
 			"How many upload requests may run at once. Whole number, at least 1. Default: 8.",
 		["rateLimits.admission.liveConcurrency"] =
 			"How many live-stream requests may run at once. Whole number, at least 1. Default: 1024.",
-		["rateLimits.admission.degradedAbove"] =
-			"The load from which the server reports itself degraded. Number above 0 and below the shed load. Default: 0.5.",
-		["rateLimits.admission.shedAbove"] =
-			"The load from which listing and picture work is refused. Number above the degraded load and below the hard shed load. Default: 0.7.",
 		["rateLimits.admission.hardShedAbove"] =
-			"The load from which every kind of work is refused. Number above the shed load and at most 1. Default: 0.9.",
+			"The load from which every kind of work is refused and the server reports itself shedding. Number above 0 and at most 1. Default: 0.9.",
 		["rateLimits.admission.busyRetryAfter"] =
 			"How long a caller refused for load or a full work class is told to wait. Duration as [d.]hh:mm:ss. Default: 00:00:05 (5 seconds).",
 		["rateLimits.admission.assetConcurrency"] =
@@ -70,6 +66,10 @@ public static class SettingsDescriptions
 			"How many polls of an open osu! client one user may make within the window. Whole number, at least 1. Default: 1200.",
 		["rateLimits.admission.uploadBytesPerHour"] =
 			"How many bytes one user may upload in an hour, counted from the declared size of each upload. Bytes, at least 1. Default: 1073741824 (1 GiB).",
+		["rateLimits.admission.scoresRequests"] =
+			"How many score lists of the osu! client one user may ask for within the window. Whole number, at least 1. Default: 300.",
+		["rateLimits.admission.scoresConcurrency"] =
+			"How many score list requests may run at once. Whole number, at least 1. Default: 32.",
 		["uploads.oszMaxSize"] =
 			"The largest beatmapset archive accepted. Bytes, at least 1. Default: 104857600 (100 MiB).",
 		["uploads.screenshotMaxSize"] =

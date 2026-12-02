@@ -60,9 +60,10 @@ internal static class BeatmapRoutes
 			                 Recomputes every stored beatmap, star rating included, with the rulesets in use. The call answers 202 at once and the work goes on; only one reload runs at a time, and a second request is refused with 409.
 			                 """);
 		sets.MapDelete("/{id:int}", DeleteAsync).RequireToken().WithSummary("Delete a beatmapset.")
-			.WithDescription("Needs the Tournament privilege; a caller without it is refused with 403 whether or not the set exists. A set that does not exist is answered with 404.");
+			.WithDescription("Needs the Moderator or Owner privilege; a caller without it is refused with 403 whether or not the set exists. A set that does not exist is answered with 404.");
 		sets.MapPatch("/{id:int}", PatchAsync).RequireToken()
-			.Takes<PatchSetRequest>().Returns<SetView>().WithSummary("Update a beatmapset.")
+			.Takes<PatchSetRequest>().Returns<SetView>()
+			.Errors((403, "The caller lacks the Moderator or Owner privilege.")).WithSummary("Update a beatmapset.")
 			.WithDescription(
 				"Changes the status, the visibility or the lock of the set; its content never changes. Changing the status can change how clients submit scores and replays; use a status with a leaderboard (ranked, approved, qualified, loved) so those functions keep working.");
 
@@ -194,6 +195,10 @@ internal static class BeatmapRoutes
 
 	private static async Task<IResult> PatchAsync(HttpContext context, int id, ISender sender)
 	{
+		if (await sender.Send(new MayEditBeatmapset(context.Session(), id), context.RequestAborted) is
+		    var may and not BeatmapsetEditResult.Ok)
+			return may.Refusal();
+
 		var (request, refused) = await context.ReadBodyAsync<PatchSetRequest>();
 		if (refused is not null) return refused;
 

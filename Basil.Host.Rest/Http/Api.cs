@@ -69,9 +69,12 @@ public static class Api
 		return Error(StatusCodes.Status401Unauthorized, "unauthorized", "A valid Bearer token is required.");
 	}
 
+	/// <summary>The clock that stamps every answer; the host sets it to the server's clock at start.</summary>
+	public static TimeProvider Clock { get; set; } = TimeProvider.System;
+
 	private static IResult Respond<T>(int status, string message, T? data, PageMeta? meta, ErrorBody? errors)
 	{
-		var body = new Envelope<T>(status < 400, status, message, data, meta, errors, DateTimeOffset.UtcNow);
+		var body = new Envelope<T>(status < 400, status, message, data, meta, errors, Clock.GetUtcNow());
 		return Results.Json(body, Json, "application/json", status);
 	}
 }

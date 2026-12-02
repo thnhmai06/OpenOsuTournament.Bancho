@@ -150,6 +150,12 @@ public readonly struct ScopedUser
 		return UserActionResult.Ok;
 	}
 
+	/// <summary>Whether the actor may change this account at all: its own, or any when the actor manages people.</summary>
+	public UserActionResult MayUpdate()
+	{
+		return IsSelf || ManagesPeople ? UserActionResult.Ok : UserActionResult.Denied;
+	}
+
 	public async Task<UserActionResult> DeleteAsync()
 	{
 		if (Deny(UserPrivileges.Owner) is { } denied) return denied;

@@ -4,7 +4,5 @@ public enum AdmissionHealth : byte
 {
 	Healthy,
 
-	Degraded,
-
 	Shedding
 }

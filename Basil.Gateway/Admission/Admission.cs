@@ -47,24 +47,26 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 	/// <summary>
 	/// Admits a request. A request without a session meets only the server's capacity; a signed-in user also meets the
 	/// allowance for the kind of work, and an upload is one at a time per user and counts its declared bytes against an
-	/// hourly allowance. A user with the Tournament privilege has the elevated allowance, decided on each request.
+	/// hourly allowance. A user with the Tournament privilege has the elevated allowance only on an entry point of tournament
+	/// multiplayer (<paramref name="tournament"/>); every other entry point admits that user as everyone.
 	/// </summary>
-	public AdmissionDecision Admit(Session? session, WorkClass workClass = WorkClass.Interactive, long uploadBytes = 0)
+	public AdmissionDecision Admit(Session? session, WorkClass workClass = WorkClass.Interactive, long uploadBytes = 0,
+		bool tournament = false)
 	{
-		return Admit(SubjectOf(session), workClass, uploadBytes);
+		return Admit(SubjectOf(session, tournament), workClass, uploadBytes);
 	}
 
 	/// <summary>
 	/// Admits a request of the HTTP API: a signed-in user's change (any method but GET, HEAD and OPTIONS) also meets the
 	/// allowance for changes.
 	/// </summary>
-	public AdmissionDecision AdmitRest(HttpRequest request, Session? session, WorkClass workClass)
+	public AdmissionDecision AdmitRest(HttpRequest request, Session? session, WorkClass workClass, bool tournament = false)
 	{
 		if (session is not null && !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) &&
 		    !HttpMethods.IsOptions(request.Method) && Admit(RateRule.RestMutation, session) is { Allowed: false } refused)
 			return refused;
 
-		return Admit(session, workClass, request.ContentLength ?? 0);
+		return Admit(session, workClass, request.ContentLength ?? 0, tournament);
 	}
 
 	/// <summary>
@@ -130,7 +132,7 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 		long uploadBytes)
 	{
 		var current = Volatile.Read(ref _source)();
-		if (current.Sheds(workClass, MustServe.Contains(workClass) ? _load.Value : CurrentLoad(current)))
+		if (current.Sheds(MustServe.Contains(workClass) ? _load.Value : CurrentLoad(current)))
 			return Deny(workClass, AdmissionDenial.Shed, current.BusyRetryAfter);
 
 		if (Interlocked.Increment(ref _running[(int)workClass]) > current.ConcurrencyOf(workClass))
@@ -182,7 +184,7 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 	/// <summary>Ends a request that <see cref="Admit(Session?, WorkClass, long)"/> allowed; give the same session.</summary>
 	public void Release(WorkClass workClass, Session? session = null)
 	{
-		Release(workClass, SubjectOf(session));
+		Release(workClass, SubjectOf(session, false));
 	}
 
 	private void Release(WorkClass workClass, AdmissionSubject? subject)
@@ -196,11 +198,11 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 		}
 	}
 
-	private AdmissionSubject? SubjectOf(Session? session)
+	private AdmissionSubject? SubjectOf(Session? session, bool tournament)
 	{
 		if (session is null) return null;
 
-		var tier = session.EffectivePrivileges(clock.GetUtcNow()).Allows(UserPrivileges.Tournament)
+		var tier = tournament && session.EffectivePrivileges(clock.GetUtcNow()).Allows(UserPrivileges.Tournament)
 			? AdmissionTier.Elevated
 			: AdmissionTier.Standard;
 		return new AdmissionSubject($"user:{session.Record.Id}", tier);

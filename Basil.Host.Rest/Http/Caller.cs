@@ -71,6 +71,12 @@ public static class TokenExtensions
 		return builder.Admitted(WorkClass.Live);
 	}
 
+	/// <summary>Declares the route an entry point of tournament multiplayer.</summary>
+	public static TBuilder Tournament<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder
+	{
+		return builder.WithMetadata(new TournamentAdmissionAttribute());
+	}
+
 	public static TBuilder Admitted<TBuilder>(this TBuilder builder, WorkClass workClass)
 		where TBuilder : IEndpointConventionBuilder
 	{
@@ -92,6 +98,12 @@ public static class ResponseExtensions
 		return builder.WithMetadata(new ResponseData(typeof(TData), true, 200));
 	}
 
+	/// <summary>Declares the errors the route can answer with, by status, replacing the generic description of that status in the OpenAPI document.</summary>
+	public static RouteHandlerBuilder Errors(this RouteHandlerBuilder builder, params (int Status, string Text)[] errors)
+	{
+		return builder.WithMetadata(new RouteErrors(errors));
+	}
+
 	/// <summary>Declares the JSON body the route reads.</summary>
 	public static RouteHandlerBuilder Takes<TBody>(this RouteHandlerBuilder builder)
 	{
@@ -102,6 +114,8 @@ public static class ResponseExtensions
 public sealed record ResponseData(Type Type, bool IsList, int Status = 200);
 
 public sealed record RequestBody(Type Type);
+
+public sealed record RouteErrors((int Status, string Text)[] Errors);
 
 public sealed class TokenRequired
 {

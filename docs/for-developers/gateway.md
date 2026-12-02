@@ -50,10 +50,11 @@ purpose: a ban or a restriction is a business fact, decided at login and by capa
 
 The host hands the `Session` of the caller to the gateway, which turns it into a subject (a key and a tier) it keeps to itself.
 All of a user's connections share one key. The tier is recomputed for each request from the stored privileges: a user with
-the `Tournament` privilege is `Elevated` (the allowance times `elevatedMultiplier`), everyone else is `Standard`. For the
+the `Tournament` privilege is `Elevated` (the allowance times `elevatedMultiplier`) on an entry point of tournament multiplayer
+(making a room, a room command, a room stream; marked `TournamentAdmission`), and `Standard` everywhere else. For the
 osu! client the host hands over the `osu-token` and the gateway resolves the session itself.
 
-* **Allowance per kind of work.** Each class has its own allowance per window (`requests`, `listingRequests`,
+* **Allowance per kind of work.** Each class has its own allowance per window (`requests`, `listingRequests`, `scoresRequests`,
   `uploadRequests`, `liveRequests`, `pollRequests`), so a listing burst or a stream reconnect cannot spend the allowance of
   ordinary actions.
 * **Uploads** are one at a time per user, held back by the server-wide cap of the class, and counted in bytes: the declared
@@ -88,31 +89,31 @@ Taken from well-known cloud design patterns, limited to what this single process
   middleware admits each request as `Asset`, which meets only the capacity of its class (a picture request has no user).
 * **Priority shedding** under overload drops the least valuable work first. The decision is a pure function of the
   `LoadSignal` and the class (`GatewayLimits.Sheds`).
-* **Health** is derived from the same signal (`Admission.Health`) and read by `/health`, which answers `healthy`,
-  `degraded` or `shedding`. It does not change the status code, so a probe does not restart a busy server.
+* **Health** is derived from the same signal (`Admission.Health`) and read by `/health`, which answers `healthy`
+  or `shedding`. It does not change the status code, so a probe does not restart a busy server.
 * **Queue-based load leveling** is used only for work that can be derived again (rebuilding a derived file, a re-scan).
   Never for a request whose answer the client waits for or whose loss would lose data.
 
 | Class | Work | Concurrency (default) | Shed from load |
 |---|---|---|---|
-| `Listing` | rankings, searches, listings | 32 | 0.70 (first) |
+| `Listing` | rankings, searches, listings | 32 | 0.90 |
+| `Scores` | the score lists of the osu! client (`getscores`), 300 per minute per user | 32 | 0.90 |
 | `Upload` | replays, screenshots, avatars, beatmapsets | 8 | 0.90 |
 | `Interactive` | gameplay, chat, rooms, accounts | 256 | 0.90 |
 | `Poll` | the bancho poll of an open osu! client | 256 (shared with `Interactive`) | 0.90 |
 | `Live` | SSE streams | 1024 | 0.90 |
-| `Asset` | pictures on `a.`, `assets.`, `b.` and `osu.` `/ss` | 64 | 0.70 (with `Listing`) |
+| `Asset` | pictures on `a.`, `assets.`, `b.` and `osu.` `/ss` | 64 | 0.90 |
 
-Health is `Healthy` below 0.50, `Degraded` from 0.50 and `Shedding` from 0.70. Every threshold and cap is a server setting
+One load threshold, 0.9, applies to every class; health is `Healthy` below it and `Shedding` from it. Every threshold and cap is a server setting
 stored in the database (`rateLimits.admission`, changed through `PATCH /v1/settings/rateLimits` or the console); the
 composition root hands `Admission` a snapshot of it from memory, so a change applies to the next request without a restart.
-The Gateway itself knows only `GatewayLimits`. A value must be positive, and the loads ordered
-0 < degraded < shed < hard shed <= 1.
+The Gateway itself knows only `GatewayLimits`. A value must be positive, and the load threshold is above 0 and at most 1.
 
 The load is the larger of two measures. `RuntimeSampler` reports the use of the CPU, the memory and the thread pool at every
 sample (`LoadSignal`), and the gateway measures its own work: the fullest of `Interactive`, `Upload` and `Live`, as running
-requests over the cap of the class. Health follows the larger, and so does the shedding of `Listing` and `Asset` (the classes
-dropped first), so a server busy with gameplay refuses searches and pictures before it refuses gameplay. `Interactive`,
-`Upload`, `Live` and `Poll` are shed by the reported signal at the hard shed load and otherwise held at their cap.
+requests over the cap of the class. Health follows the larger, and so does the shedding of `Listing`, `Scores` and `Asset`.
+`Interactive`, `Upload`, `Live` and `Poll` are shed by the reported signal at the same threshold and otherwise held at
+their cap. No class is refused before another: the threshold is the same for all.
 
 #### Audit of the queues for rebuildable work
 

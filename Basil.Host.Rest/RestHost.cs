@@ -22,8 +22,7 @@ public static class RestHost
 
 		public IServiceCollection AddRestApi(IConfiguration configuration)
 		{
-			services.AddOptions<RestOptions>().Configure(rest =>
-				rest.Domain = configuration.GetValue("Basil:Server:Domain", rest.Domain)!);
+			services.AddOptions<RestOptions>().Bind(configuration.GetSection("Basil:Server"));
 			services.AddBasilOpenApi();
 			// Bad parameters throw instead of answering an empty 400, so that the pipeline answers with the envelope.
 			services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
@@ -40,6 +39,7 @@ public static class RestHost
 
 	public static IApplicationBuilder UseRest(this IApplicationBuilder app)
 	{
+		Api.Clock = app.ApplicationServices.GetRequiredService<TimeProvider>();
 		app.MapWhen(context => context.Request.Host.Host.StartsWith("api.", StringComparison.OrdinalIgnoreCase),
 			branch =>
 			{

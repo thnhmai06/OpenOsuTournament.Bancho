@@ -49,6 +49,12 @@ public readonly struct ScopedBeatmapset
 		return await _context.Repository.GetAsync(_setId) is { } record ? new Beatmapset(record, _context) : null;
 	}
 
+	/// <summary>Whether the actor may edit beatmapsets at all.</summary>
+	public BeatmapsetEditResult MayEdit()
+	{
+		return ManagesBeatmapsets ? BeatmapsetEditResult.Ok : BeatmapsetEditResult.Denied;
+	}
+
 	public async Task<BeatmapsetEditResult> DeleteAsync()
 	{
 		if (!ManagesBeatmapsets) return BeatmapsetEditResult.Denied;

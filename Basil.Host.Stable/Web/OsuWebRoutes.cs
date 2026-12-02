@@ -63,7 +63,7 @@ internal static class OsuWebRoutes
 			});
 		web.MapGet("/", () => Results.Redirect("https://github.com/thnhmai06/osuBasil"));
 		web.MapGet("/web/osu-osz2-getscores.php", GetScoresAsync)
-			.WithMetadata(new AdmissionPolicyAttribute { Class = WorkClass.Listing });
+			.WithMetadata(new AdmissionPolicyAttribute { Class = WorkClass.Scores });
 		web.MapPost("/web/osu-error.php", ErrorReportAsync);
 		web.MapGet("/web/osu-getfriends.php", GetFriendsAsync);
 		web.MapPost("/web/osu-getbeatmapinfo.php", GetBeatmapInfoAsync);

@@ -14,6 +14,12 @@ public readonly struct ScopedServerChannels
 		_scoped = scoped;
 	}
 
+	/// <summary>Whether the actor may create or change general channels at all.</summary>
+	public ServerActionResult MayManage()
+	{
+		return _scoped.Lacks(UserPrivileges.Moderator) ? ServerActionResult.Denied : ServerActionResult.Ok;
+	}
+
 	public async Task<ServerActionResult> CreateAsync(GeneralChannelRecord record)
 	{
 		if (_scoped.Lacks(UserPrivileges.Moderator))

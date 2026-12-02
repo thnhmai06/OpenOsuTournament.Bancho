@@ -20,8 +20,6 @@ public sealed class SettingsGatewayLimits(ISettingsRepository settings)
 			ListingConcurrency = source.ListingConcurrency,
 			UploadConcurrency = source.UploadConcurrency,
 			LiveConcurrency = source.LiveConcurrency,
-			DegradedAbove = source.DegradedAbove,
-			ShedAbove = source.ShedAbove,
 			HardShedAbove = source.HardShedAbove,
 			BusyRetryAfter = source.BusyRetryAfter,
 			AssetConcurrency = source.AssetConcurrency,
@@ -29,7 +27,9 @@ public sealed class SettingsGatewayLimits(ISettingsRepository settings)
 			UploadRequests = source.UploadRequests,
 			LiveRequests = source.LiveRequests,
 			PollRequests = source.PollRequests,
-			UploadBytesPerHour = source.UploadBytesPerHour
+			UploadBytesPerHour = source.UploadBytesPerHour,
+			ScoresRequests = source.ScoresRequests,
+			ScoresConcurrency = source.ScoresConcurrency
 		};
 		_cached = (source, limits);
 		return limits;

@@ -20,10 +20,12 @@ internal static class ChannelRoutes
 			.ReturnsList<ChannelView>().WithSummary("List general channels.")
 			.WithDescription(
 				"Channels the caller cannot read are not listed. Hidden channels are listed for those who manage channels.");
-		channels.MapPost("/", CreateAsync).Takes<CreateChannelRequest>().Returns<ChannelView>(201).WithSummary("Create a general channel.")
+		channels.MapPost("/", CreateAsync).Takes<CreateChannelRequest>().Returns<ChannelView>(201)
+			.Errors((403, "The caller lacks the Moderator or Owner privilege.")).WithSummary("Create a general channel.")
 			.WithDescription(
 				"For those who manage channels. A channel whose name is already in use is refused with 409.");
-		channels.MapPatch("/{name}", PatchAsync).Takes<PatchChannelRequest>().Returns<ChannelView>().WithSummary("Update a general channel.")
+		channels.MapPatch("/{name}", PatchAsync).Takes<PatchChannelRequest>().Returns<ChannelView>()
+			.Errors((403, "The caller lacks the Moderator or Owner privilege.")).WithSummary("Update a general channel.")
 			.WithDescription(
 				"A caller who may not manage channels is refused with 403 whether or not the channel exists; 404 means no channel has the name.");
 		channels.MapDelete("/{name}", DeleteAsync).WithSummary("Delete a general channel.")
@@ -39,6 +41,10 @@ internal static class ChannelRoutes
 
 	private static async Task<IResult> CreateAsync(HttpContext context, ISender sender)
 	{
+		if (await sender.Send(new MayManageChannels(context.Session()), context.RequestAborted) is
+		    var may and not ServerActionResult.Ok)
+			return may.Refusal();
+
 		var (request, refused) = await context.ReadBodyAsync<CreateChannelRequest>();
 		if (refused is not null) return refused;
 
@@ -57,6 +63,10 @@ internal static class ChannelRoutes
 
 	private static async Task<IResult> PatchAsync(HttpContext context, string name, ISender sender)
 	{
+		if (await sender.Send(new MayManageChannels(context.Session()), context.RequestAborted) is
+		    var may and not ServerActionResult.Ok)
+			return may.Refusal();
+
 		var (request, refused) = await context.ReadBodyAsync<PatchChannelRequest>();
 		if (refused is not null) return refused;
 

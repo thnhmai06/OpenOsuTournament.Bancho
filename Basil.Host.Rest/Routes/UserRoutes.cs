@@ -36,7 +36,8 @@ internal static class UserRoutes
 			.WithDescription("`query` uses the user search syntax.");
 		token.MapPost("/", CreateAsync).Takes<CreateUserRequest>().Returns<UserView>(201).WithSummary("Create an account.")
 			.WithDescription("Needs the Owner privilege, and the new account can only be given privileges the caller holds, always including Player. The password has 8 to 128 characters. Accounts do not sign themselves up through this API.");
-		token.MapPatch("/{id:int}", PatchAsync).Takes<PatchUserRequest>().Returns<UserView>().WithSummary("Update an account.")
+		token.MapPatch("/{id:int}", PatchAsync).Takes<PatchUserRequest>().Returns<UserView>()
+			.Errors((403, "The caller may not change this account, or the account may not be changed this way.")).WithSummary("Update an account.")
 			.WithDescription(
 				"Only the fields sent change. `away` and `pmPrivate` can be changed by the account itself only, and an empty `away` clears the away message.");
 		token.MapPut("/{id:int}/password", PasswordAsync).Takes<PasswordRequest>().WithSummary("Update the password of an account.")
@@ -61,7 +62,7 @@ internal static class UserRoutes
 		token.MapGet("/{id:int}/sessions", ListSessionsAsync).Admitted(WorkClass.Listing)
 			.ReturnsList<SessionView>().WithSummary("List sessions of an account.")
 			.WithDescription(
-				"Filter by `state` (`all`, `online` or `offline`) and by `types`, a bitmask of the session types.");
+				"Filter by `state` (`all`, `online` or `offline`) and by `types`, the sum of the session types wanted: 1 for the osu! client, 2 for the tourney client, 4 for IRC and 8 for the API.");
 		token.MapGet("/{id:int}/sessions/{sid:long}", GetSessionAsync)
 			.Returns<SessionView>().WithSummary("Get a session of an account.")
 			.WithDescription("Only the account itself, or a caller with the Moderator or Owner privilege, can read it. A session that does not exist for the account is answered with 404.");
@@ -148,6 +149,10 @@ internal static class UserRoutes
 
 	private static async Task<IResult> PatchAsync(HttpContext context, int id, ISender sender)
 	{
+		if (await sender.Send(new MayUpdateUser(context.Session(), id), context.RequestAborted) is
+		    var may and not UserActionResult.Ok)
+			return may.Refusal();
+
 		var (request, refused) = await context.ReadBodyAsync<PatchUserRequest>();
 		if (refused is not null) return refused;
 

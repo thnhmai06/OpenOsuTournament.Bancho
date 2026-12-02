@@ -146,6 +146,10 @@ internal static class OpenApiSetup
 				}
 
 				operation.Responses["429"] = Json("Too many requests; `Retry-After` says when to try again.");
+				operation.Responses["503"] = Json("The server is busy; `Retry-After` says when to try again.");
+
+				foreach (var (status, text) in metadata.OfType<RouteErrors>().SelectMany(e => e.Errors))
+					operation.Responses[status.ToString(System.Globalization.CultureInfo.InvariantCulture)] = Json(text);
 			});
 		});
 		return services;

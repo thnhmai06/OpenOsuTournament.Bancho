@@ -68,6 +68,12 @@ public sealed class IrcReference(IOptions<IrcOptions> options) : IDocumentPage
 		foreach (var (command, signedIn, summary) in Commands)
 			text.AppendLine($"| `{command}` | {(signedIn ? "yes" : "no")} | {summary} |");
 		text.AppendLine().AppendLine("Any other command is answered with `421`.").AppendLine();
+		text.AppendLine("## Example").AppendLine();
+		text.AppendLine("A session that signs in with a password, joins a channel and runs a BasilBot command:").AppendLine();
+		text.AppendLine("```text").AppendLine("PASS <your account password>").AppendLine("NICK <your username>")
+			.AppendLine("USER <your username> 0 * :<your username>").AppendLine("JOIN #osu")
+			.AppendLine("PRIVMSG #osu :hello").AppendLine("PRIVMSG BasilBot :!help").AppendLine("QUIT").AppendLine("```")
+			.AppendLine();
 		text.AppendLine("## In Basil").AppendLine();
 		text.AppendLine("* Room chat is the channel `#mp_<room id>`.");
 		text.AppendLine(

@@ -74,17 +74,20 @@ public readonly record struct ContentReference : IParsable<ContentReference>, IF
 	public static bool TryParse([NotNullWhen(true)] string? s, IFormatProvider? provider, out ContentReference result)
 	{
 		result = default;
-		if (s is null) return false;
+		if (string.IsNullOrWhiteSpace(s)) return false;
 
-		try
+		if (IsOnline(s))
 		{
-			result = Parse(s, provider);
+			if (!Uri.TryCreate(s, UriKind.Absolute, out var address) || !address.IsHttp()) return false;
+
+			result = new ContentReference(address);
 			return true;
 		}
-		catch (FormatException)
-		{
-			return false;
-		}
+
+		if (!PathValidation.TryNormalizePath(s, out _)) return false;
+
+		result = new ContentReference(s);
+		return true;
 	}
 
 	/// <summary>Reads a reference from text like <see cref="Parse" />.</summary>

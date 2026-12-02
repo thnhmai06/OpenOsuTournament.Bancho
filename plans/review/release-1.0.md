@@ -224,7 +224,7 @@ takes "a bitmask of the session types" without the values (F-053). The BasilBot 
 **F-037. One log per session, apart from the system log.** Requested by the owner. Today one rolling file
 `Logs/basil-*.log` holds everything. To decide: what a session is here (one connection, or an account's whole sign-in),
 what a session log holds, how long it is kept, and how it relates to the "lifecycle, not routine traffic" rule.
-*Still open (W17 triage, 2026-12-02):* W23c, owner question Q2. `logging.md:19` says there are no per-session log files, against D24.
+*Closed (answer to Q2):* the owner removed per-session logs in commit `990d670c6`; `logging.md` stating one pipeline and no per-session files is right (W23c aligns the text).
 
 **F-049. Ctrl+C in the dashboard.** Blocker. Failed at 200×50 on 2026-11-17 and behaved as `console.md` says on
 2026-11-18; not reproduced, stays open until tried once more.
@@ -693,6 +693,7 @@ For the owner (2026-12-02, from the W17 triage). None blocks W18 to W22.
   development only? Proposal: ship `Information` for Basil and `Warning` for the framework, as `logging.md` says.
 * **Q2 (F-037).** `logging.md` says there are no per-session log files, while D24 asked for one per connection session.
   Which one holds now?
+  *Answered:* the owner removed per-session logs in `990d670c6`; `logging.md` is right and D24's per-session file is dropped.
 * **Q3 (F-120).** `CHANGELOG.md` was removed in `f8c75b63b`, but `release.yml` refuses a tag without its section. Drop
   the step and write the release notes another way, or bring the file back?
 * **Q4 (F-102).** nginx sends HSTS with the self-signed default certificate. Send it only when the operator mounts
@@ -718,9 +719,11 @@ deferred by the owner; no `v1.0.0` tag is made by an agent.
 | W19 | Authority over users ("under"), Moderator manages users, `Player` kept, no implied privilege, fixed default privileges, password rule, session times, API sessions not exclusive, bcrypt cost 10 with remembered checks, content and settings privileges, `--admin` | F-075, F-127, F-146 to F-153, F-156, C1 |
 | W20 | Beatmapset management to Moderator, hidden sets for Tournament/Moderator/Owner, download and osu!direct search open to every signed-in player, osu!direct status numbering restored, leaderboard only for Ranked/Approved/Loved with the five tabs (Country capped at the list ceiling, W24), the host's game mods change the room's, other players' speed mods stripped | F-121, F-122, F-123, F-132, F-154, F-155, F-158 |
 | W21 | Spectating ignores blocks, the spectate route only translates (`TargetOffline` from Sessions), an API stream keeps its player, one SSE route per live resource (`GET /v1/rooms/{id}` streams, `/live` removed), the match stream fed by room events and closed for callers who lose the view, one query for round scores, `mods` as named values | F-041, F-082, F-124, F-157 |
+| W23 (A, B) | One load threshold 0.9, a `getscores` class (300/min, 32 at once), `Tournament` ×4 only on tournament multiplayer routes, authorization before the body on five routes, per-route errors in OpenAPI, multi-line IRC actions, `RestOptions` bound, `ContentReference.TryParse` without exceptions, `Api` clock, session `types` named, IRC reference example, F-032 checked, F-037 closed | F-026 (routes), F-032, F-037, F-067 (part), F-084 (part), F-085 (part), F-126 |
 | W20 | Beatmapset privileges, download open to players, osu!direct status and stars against `main` and bancho.py, leaderboard statuses and the five tabs, the host's mods from the game | F-121 to F-123, F-132, F-154, F-155, F-158 |
 | W20 | Beatmapset management to Moderator, hidden sets for Tournament/Moderator/Owner, download and osu!direct search open to every signed-in player, osu!direct status numbering restored, leaderboard only for Ranked/Approved/Loved with the five tabs (Country capped at the list ceiling, W24), the host's game mods change the room's, other players' speed mods stripped | F-121, F-122, F-123, F-132, F-154, F-155, F-158 |
 | W21 | Spectating without the block check, the API spectate route through `SessionAuthResult`, one SSE route per live resource, the match stream fed by room events, `mods` as named values | F-041, F-082, F-124, F-157, R2, stories decision 7 |
+| W23 (A, B) | One load threshold 0.9, a `getscores` class (300/min, 32 at once), `Tournament` ×4 only on tournament multiplayer routes, authorization before the body on five routes, per-route errors in OpenAPI, multi-line IRC actions, `RestOptions` bound, `ContentReference.TryParse` without exceptions, `Api` clock, session `types` named, IRC reference example, F-032 checked, F-037 closed | F-026 (routes), F-032, F-037, F-067 (part), F-084 (part), F-085 (part), F-126 |
 | W22 | BasilBot: `!silence`, `!unsilence`, no remote control, `!mp help` in private, where each command may be typed, chains, `listbans`, name lookups after the privilege check, `!help` as one answer, strict mod parsing, humanizer pass | F-009, F-026 (bot half), stories decisions 12 to 14 |
 | W23 | Capacity and Gateway (stories decision 15) and every leftover: a) Core: F-083, F-084, F-085; b) hosts: F-026 (routes), F-067, the IRC multi-line action; c) operation: F-036, F-037, F-102, F-120 (after Q1 to Q4); d) documentation: E8.11 and the "Documents to update" rows of the stories no other phase took | F-026, F-036, F-037, F-067, F-083 to F-085, F-102, F-120, F-126, E8.11 |
 | W24 | Spec audit Pass 2 and Pass 3 (`spec-audit.md`) on the new code, then one batch of fixes | F-161 on |

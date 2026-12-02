@@ -19,6 +19,11 @@ public sealed record GatewayLimits
 
 	public int LiveConcurrency { get; init; } = 1024;
 
+	/// <summary>Requests per window of the score lists the osu! client asks for at every map in song select.</summary>
+	public int ScoresRequests { get; init; } = 300;
+
+	public int ScoresConcurrency { get; init; } = 32;
+
 	public int AssetConcurrency { get; init; } = 64;
 
 	/// <summary>Requests per window of listings and searches.</summary>
@@ -36,10 +41,7 @@ public sealed record GatewayLimits
 	/// <summary>Bytes a user may upload in an hour, counted from the declared length of each upload.</summary>
 	public long UploadBytesPerHour { get; init; } = 1L << 30;
 
-	public double DegradedAbove { get; init; } = 0.5;
-
-	public double ShedAbove { get; init; } = 0.7;
-
+	/// <summary>The one load from which every class of work is refused and the server reports itself shedding.</summary>
 	public double HardShedAbove { get; init; } = 0.9;
 
 	public TimeSpan BusyRetryAfter { get; init; } = TimeSpan.FromSeconds(5);
@@ -52,6 +54,7 @@ public sealed record GatewayLimits
 			WorkClass.Upload => UploadRequests,
 			WorkClass.Live => LiveRequests,
 			WorkClass.Poll => PollRequests,
+			WorkClass.Scores => ScoresRequests,
 			_ => Requests
 		};
 		return tier == AdmissionTier.Elevated ? allowance * ElevatedMultiplier : allowance;
@@ -65,20 +68,19 @@ public sealed record GatewayLimits
 			WorkClass.Upload => UploadConcurrency,
 			WorkClass.Live => LiveConcurrency,
 			WorkClass.Asset => AssetConcurrency,
+			WorkClass.Scores => ScoresConcurrency,
 			// A poll shares the cap of interactive work; the two are counted apart.
 			_ => InteractiveConcurrency
 		};
 	}
 
-	public bool Sheds(WorkClass workClass, double load)
+	public bool Sheds(double load)
 	{
-		return load >= (workClass is WorkClass.Listing or WorkClass.Asset ? ShedAbove : HardShedAbove);
+		return load >= HardShedAbove;
 	}
 
 	public AdmissionHealth HealthAt(double load)
 	{
-		return load >= ShedAbove ? AdmissionHealth.Shedding
-			: load >= DegradedAbove ? AdmissionHealth.Degraded
-			: AdmissionHealth.Healthy;
+		return Sheds(load) ? AdmissionHealth.Shedding : AdmissionHealth.Healthy;
 	}
 }

@@ -31,6 +31,12 @@ public readonly struct ScopedLobby
 
 	public Lobby Lobby { get; }
 
+	/// <summary>Whether the actor may open a tournament room at all: a player holding the Tournament privilege.</summary>
+	public LobbyResult MayOpenTournamentRoom()
+	{
+		return Lacks(UserPrivileges.Player) || Lacks(UserPrivileges.Tournament) ? LobbyResult.Denied : LobbyResult.Ok;
+	}
+
 	public async Task<(Room? Room, LobbyResult Result)> OpenRoomAsync(
 		string name,
 		string password,

@@ -34,7 +34,7 @@ internal sealed class MessageDelivery(IrcClients clients, IOptions<IrcOptions> o
 			if (ReferenceEquals(connection, notification.Actor) && !session.Has("echo-message")) continue;
 
 			var target = channel is PmChannel pm ? IrcView.Nick(pm.Owner.Record) : channel.Name;
-			Send(session, command, prefix, target, message.IsAction ? CtcpAction.Write(message.Content) : message.Content, message.Timestamp, message.Author);
+			Send(session, command, prefix, target, message.Content, message.IsAction, message.Timestamp, message.Author);
 		}
 	}
 
@@ -46,8 +46,7 @@ internal sealed class MessageDelivery(IrcClients clients, IOptions<IrcOptions> o
 		    !ReferenceEquals(actor.User, owner.Owner) &&
 		    clients.Find(actor) is { } own && own.Has("echo-message"))
 			Send(own, command, prefix, IrcView.Nick(owner.Owner.Record),
-				message.IsAction ? CtcpAction.Write(message.Content) : message.Content, message.Timestamp,
-				message.Author);
+				message.Content, message.IsAction, message.Timestamp, message.Author);
 	}
 
 	private void DeliverAwayReply(ChannelMessagePosted notification)
@@ -58,9 +57,9 @@ internal sealed class MessageDelivery(IrcClients clients, IOptions<IrcOptions> o
 	}
 
 	private static void Send(IrcSocket session, string command, string prefix, string target, string text,
-		DateTimeOffset at, UserRecord author)
+		bool action, DateTimeOffset at, UserRecord author)
 	{
 		foreach (var line in IrcText.Lines(text))
-			session.Relay(new IrcMessage(command, prefix, target, line) { ForceTrailing = true }, author, at);
+			session.Relay(new IrcMessage(command, prefix, target, action ? CtcpAction.Write(line) : line) { ForceTrailing = true }, author, at);
 	}
 }
