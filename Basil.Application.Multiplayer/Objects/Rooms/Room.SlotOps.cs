@@ -99,6 +99,8 @@ public sealed partial class Room
 			if (Seated(stable) is not { } player)
 				return IsClosed ? RoomActionResult.RoomClosed : RoomActionResult.NotInRoom;
 
+			if (State.Settings.ChangesRoomMods(player)) return Configure(stable, new RoomSettingsChange(Mods: mods));
+
 			var (outcome, changed) = State.Slots.SetMods(player, mods);
 			if (changed is { } slot) Emit(new RoomSlotModsChanged(this, slot, mods));
 			return outcome;

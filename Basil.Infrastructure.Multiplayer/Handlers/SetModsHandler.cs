@@ -8,9 +8,6 @@ internal sealed class SetModsHandler : IRequestHandler<SetMods, RoomActionResult
 {
 	public ValueTask<RoomActionResult> Handle(SetMods request, CancellationToken ct)
 	{
-		var scoped = request.Room.ScopeTo(request.Actor);
-		return new ValueTask<RoomActionResult>(scoped.HostControls.MayControl
-			? scoped.HostControls.SetModsAsync(request.Mods)
-			: scoped.Slots.SetModsAsync(request.Mods));
+		return new ValueTask<RoomActionResult>(request.Room.ScopeTo(request.Actor).Slots.SetModsAsync(request.Mods));
 	}
 }

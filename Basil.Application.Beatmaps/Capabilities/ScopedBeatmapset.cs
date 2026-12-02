@@ -17,6 +17,8 @@ public readonly struct ScopedBeatmapset
 		return ScopedPrivileges.Lacks(Privileges, required);
 	}
 
+	private bool ManagesBeatmapsets => !Lacks(UserPrivileges.Moderator) || !Lacks(UserPrivileges.Owner);
+
 	internal ScopedBeatmapset(Beatmapset beatmapset, IActor actor)
 	{
 		Actor = actor;
@@ -49,7 +51,7 @@ public readonly struct ScopedBeatmapset
 
 	public async Task<BeatmapsetEditResult> DeleteAsync()
 	{
-		if (Lacks(UserPrivileges.Tournament)) return BeatmapsetEditResult.Denied;
+		if (!ManagesBeatmapsets) return BeatmapsetEditResult.Denied;
 
 		if (await ResolveAsync() is not { } set) return BeatmapsetEditResult.NotFound;
 
@@ -58,7 +60,7 @@ public readonly struct ScopedBeatmapset
 
 	public async Task<BeatmapsetEditResult> SetVisibleAsync(bool visible)
 	{
-		if (Lacks(UserPrivileges.Tournament)) return BeatmapsetEditResult.Denied;
+		if (!ManagesBeatmapsets) return BeatmapsetEditResult.Denied;
 
 		if (await ResolveAsync() is not { } set) return BeatmapsetEditResult.NotFound;
 
@@ -67,7 +69,7 @@ public readonly struct ScopedBeatmapset
 
 	public async Task<BeatmapsetEditResult> SetLockedAsync(bool locked)
 	{
-		if (Lacks(UserPrivileges.Tournament)) return BeatmapsetEditResult.Denied;
+		if (!ManagesBeatmapsets) return BeatmapsetEditResult.Denied;
 
 		if (await ResolveAsync() is not { } set) return BeatmapsetEditResult.NotFound;
 
@@ -76,7 +78,7 @@ public readonly struct ScopedBeatmapset
 
 	public async Task<BeatmapsetEditResult> SetStatusAsync(BeatmapsetStatus status)
 	{
-		if (Lacks(UserPrivileges.Tournament)) return BeatmapsetEditResult.Denied;
+		if (!ManagesBeatmapsets) return BeatmapsetEditResult.Denied;
 
 		if (await ResolveAsync() is not { } set) return BeatmapsetEditResult.NotFound;
 

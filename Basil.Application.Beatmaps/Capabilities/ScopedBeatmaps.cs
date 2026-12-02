@@ -32,10 +32,4 @@ public readonly struct ScopedBeatmaps
 	{
 		return query.LimitTo(_privileges);
 	}
-
-	/// <summary>Tells whether the caller may use osu!direct.</summary>
-	public bool MayUseDirect()
-	{
-		return BeatmapsetRecord.MayUseDirect(_privileges);
-	}
 }

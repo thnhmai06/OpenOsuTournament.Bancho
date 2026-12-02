@@ -14,10 +14,10 @@ the wire value. Nothing is derived, translated or configured in between.
 
 | Privilege | Allows |
 |---|---|
-| `Player` | Playing and chatting (public and private messages), creating and joining rooms, spectating, submitting scores, uploading beatmapsets and screenshots |
-| `Supporter` | Downloading beatmapsets from the game client; osu!tourney also needs it |
-| `Tournament` | Managing tournament rooms and the people in them, viewing private tournament matches, opening tournament rooms, osu!tourney, managing and viewing hidden beatmapsets. No power over accounts |
-| `Moderator` | Acting on accounts under it (name, country, avatar, password, silence, sign-out, `Supporter`), reading sessions and login history, messaging anyone, announcements, chat channels, screenshots, the menu, banners, icon and FAQ, the people sections of the settings |
+| `Player` | Playing and chatting (public and private messages), creating and joining rooms, spectating, submitting scores, screenshots, browsing and downloading beatmapsets from the game client |
+| `Supporter` | The osu! supporter perks the client shows; osu!tourney also needs it. Server features do not depend on it |
+| `Tournament` | Managing tournament rooms and the people in them, viewing private tournament matches, opening tournament rooms, osu!tourney, viewing hidden beatmapsets. No power over accounts |
+| `Moderator` | Acting on accounts under it (name, country, avatar, password, silence, sign-out, `Supporter`), reading sessions and login history, messaging anyone, announcements, chat channels, uploading, deleting, hiding, locking and setting the status of beatmapsets and viewing hidden ones, screenshots, the menu, banners, icon and FAQ, the people sections of the settings |
 | `Developer` | The technical sections of the settings, diagnostics, reloading beatmaps and calculating the pp of stored scores. No power over people |
 | `Owner` | Everything the console does: creating and deleting accounts, granting every privilege but `Player`, managing Moderators, Developers and Tournament staff |
 

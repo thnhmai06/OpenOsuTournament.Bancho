@@ -3,12 +3,16 @@ using Basil.Application.Scores.Messages;
 using Basil.Application.Scores.Persistence;
 using Basil.Application.Shared.Paging;
 using Basil.Application.Users.Persistence;
+using Basil.Application.Users.Registry;
+using Basil.Domain.Scores;
+using Basil.Domain.Users;
 using Basil.Shared.Structures.Cryptography;
 
 namespace Basil.Application.Scores.Logic;
 
 /// <summary>Answers the score queries: the leaderboard of a beatmap and the search over scores.</summary>
-internal sealed class ScoreQueries(IBeatmapRepository beatmaps, IScoreRepository scores, IUserRepository users)
+internal sealed class ScoreQueries(IBeatmapRepository beatmaps, IScoreRepository scores, IUserRepository users,
+	RelationshipRegistry relationships)
 {
 	private const int LeaderboardSize = 50;
 
@@ -17,9 +21,28 @@ internal sealed class ScoreQueries(IBeatmapRepository beatmaps, IScoreRepository
 	{
 		if (await beatmaps.GetAsync(request.BeatmapHash, ct) is not { } map) return null;
 
+		var leaderboard = new Leaderboard(map, []);
+		if (!leaderboard.HasLeaderboard) return leaderboard;
+
+		var me = request.Actor.Record;
+		IReadOnlySet<int>? userIds = null;
+		switch (request.Type)
+		{
+			case LeaderboardType.Friends:
+				userIds = new HashSet<int>(await relationships.OfAsync(me, RelationshipType.Friend, ct)) { me.Id };
+				break;
+			case LeaderboardType.Country:
+				// shortcut: the countrymen are capped at the list ceiling, upgrade with a join in the score query.
+				var countrymen = await users.ListAsync(new UserQuery(Countries: [me.Value.Country]),
+					new PageRequest(0, ListLimits.Ceiling), ct);
+				userIds = countrymen.Items.Select(user => user.Id).ToHashSet();
+				break;
+		}
+
 		var page = await scores.ListAsync(
-			new ScoreQuery(BeatmapHash: request.BeatmapHash, Mods: request.Mods, BestPerPlayer: true,
-				Mode: request.Mode),
+			new ScoreQuery(BeatmapHash: request.BeatmapHash,
+				Mods: request.Type == LeaderboardType.Mods ? request.Mods : null, UserIds: userIds,
+				BestPerPlayer: true, Mode: request.Mode),
 			new PageRequest(0, LeaderboardSize), ct);
 		var ids = page.Items.Select(score => score.Value.UserId).OfType<int>().Distinct().ToArray();
 		var names = (await users.GetManyAsync(ids, ct)).ToDictionary(user => user.Id, user => user.Value.Name);

@@ -163,6 +163,24 @@ the room lock is held, so a subscriber never sees an older state after a newer o
 
 ---
 
+## osu!direct, downloads and leaderboards
+
+Stories: [MAP-4 to MAP-6, SCORE-2](../user-stories.md). Any signed-in osu! player may browse (`osu-search.php`,
+`osu-search-set.php`) and download (`/d/{setId}`); the Supporter bit the client receives at sign-in only decides whether
+the client shows the browser. The result lines follow bancho.py's `format_direct_search_response`: the status is the
+osu!api numbering (Pending 0, Ranked 1, Approved 2, Qualified 3, Loved 4), stars have two decimals, and each difficulty
+carries its own mode after `@`. `osu-search-set.php` answers the set line without difficulties.
+
+`osu-osz2-getscores.php` takes `v` as the leaderboard type (0 Local and 1 Top: everyone; 2 Mods: scores with the
+requested mods; 3 Friends: the player and their friends; 4 Country: the player's country). A set whose status has no
+leaderboard (anything but Ranked, Approved and Loved) answers `<status>|false`. Order is by score, never pp.
+
+The game's `MatchChangeMods` follows bancho.py: with free mods off only the host's mods become the room's mods; with
+free mods on the host's speed-changing mods go to the room and the rest to the host's slot; every other player's mods go
+to their own slot with speed-changing mods stripped.
+
+---
+
 ## Adding a packet
 
 1. Find the packet type in `ClientPacketType` and the payload layout in `Basil.Protocol.Game.Stable` (add the reader or model there

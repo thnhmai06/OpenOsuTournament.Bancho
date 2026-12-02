@@ -198,7 +198,7 @@ public sealed class RoomSlots : IReadOnlyList<RoomSlot>
 		return (RoomActionResult.Ok, slot.Index);
 	}
 
-	/// <summary>Sets the mods of a player; refused when the room is closed, the player holds no slot, a round is in progress, the player is ready, the room is not in freemods or the mods include a speed-changing one.</summary>
+	/// <summary>Sets the mods of a player; refused when the room is closed, the player holds no slot, a round is in progress, the player is ready, or the room is not in freemods; speed-changing mods are stripped.</summary>
 	/// <param name="player">The player.</param>
 	/// <param name="mods">The mods the player chose.</param>
 	/// <returns>The outcome and the player's slot index, or <see langword="null"/> when the mods did not change.</returns>
@@ -210,7 +210,7 @@ public sealed class RoomSlots : IReadOnlyList<RoomSlot>
 		if (_room.Rounds.InProgress) return (RoomActionResult.InProgress, null);
 		if (slot.Status is RoomSlotStatus.Ready) return (RoomActionResult.PlayerReady, null);
 		if (!_room.Settings.Editable.Freemods) return (RoomActionResult.NotFreemod, null);
-		if ((mods & GameModsGroups.SpeedChanging) != GameMods.NoMod) return (RoomActionResult.SpeedModNotAllowed, null);
+		mods &= ~GameModsGroups.SpeedChanging;
 		if (!mods.IsValid(_room.Settings.Editable.Mode)) throw new InvalidModsException();
 		if (slot.Mods == mods) return (RoomActionResult.Ok, null);
 

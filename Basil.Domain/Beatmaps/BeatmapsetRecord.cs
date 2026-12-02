@@ -49,13 +49,8 @@ public sealed class BeatmapsetRecord : IEquatable<BeatmapsetRecord>
 	/// <summary>Tells whether a user holding these effective privileges may see hidden beatmaps and sets.</summary>
 	public static bool MayViewHidden(UserPrivileges effective)
 	{
-		return effective.Allows(UserPrivileges.Tournament);
-	}
-
-	/// <summary>Tells whether a user holding these effective privileges may use osu!direct.</summary>
-	public static bool MayUseDirect(UserPrivileges effective)
-	{
-		return effective.Allows(UserPrivileges.Supporter);
+		return effective.Allows(UserPrivileges.Tournament) || effective.Allows(UserPrivileges.Moderator) ||
+		       effective.Allows(UserPrivileges.Owner);
 	}
 
 	/// <summary>Tells whether a user holding these effective privileges may see the set: it is visible, or the user may see hidden ones.</summary>

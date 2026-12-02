@@ -86,6 +86,13 @@ public sealed class RoomSettings
 		return (RoomActionResult.Ok, true);
 	}
 
+	/// <summary>Tells whether a mod change from this player's game client changes the room's mods rather than the player's own: only the host's does.</summary>
+	/// <param name="player">The player whose client sent the change.</param>
+	public bool ChangesRoomMods(UserRecord player)
+	{
+		return _room.Members.Host is { } host && host.Record.Equals(player);
+	}
+
 	/// <summary>Works out the change that brings the room's settings to the wanted ones; a setting that already matches is left out.</summary>
 	/// <param name="wanted">The settings wanted.</param>
 	public RoomSettingsChange ChangeTowards(WantedRoomSettings wanted)

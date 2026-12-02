@@ -136,16 +136,20 @@ internal static class OsuWebRoutes
 		CancellationToken ct)
 	{
 		var query = context.Request.Query;
-		if (await auth.AuthenticateAsync(context, query["us"], query["ha"], ct) is null)
+		if (await auth.AuthenticateAsync(context, query["us"], query["ha"], ct) is not { } player)
 			return Results.Unauthorized();
 		if (!Md5Text.TryParse(query["c"], out var hash)) return Text(OsuWebWriter.LeaderboardNotFound);
 		_ = int.TryParse(query["mods"], out var mods);
 		var mode = ParseMode(query["m"]);
-		var rankedType = int.TryParse(query["v"], out var v) ? v : 1;
-		if (await sender.Send(new GetLeaderboard(hash, mode, rankedType == 3 ? WireMap.Mods(mods) : null), ct) is not
+		var type = int.TryParse(query["v"], out var v) && WireMap.Known<LeaderboardType>(v) is { } known
+			? known
+			: LeaderboardType.Top;
+		if (await sender.Send(new GetLeaderboard(player, hash, mode, WireMap.Mods(mods), type), ct) is not
 		    { } board)
 			return Text(OsuWebWriter.LeaderboardNotFound);
 		var map = board.Beatmap;
+		if (!board.HasLeaderboard)
+			return Text(string.Create(CultureInfo.InvariantCulture, $"{(int)map.Beatmapset.Status}|false"));
 		var rows = board.Entries.Select((entry, index) => ScoreRow(entry.Score, entry.PlayerName, index)).ToList();
 		return Text(OsuWebWriter.Leaderboard(new LeaderboardReply((int)map.Beatmapset.Status, map.Id,
 			map.Beatmapset.Id, map.FullName, rows)));
@@ -344,11 +348,10 @@ internal static class OsuWebRoutes
 				? filter.Status
 				: BeatmapsetStatusExtensions.FromOsuDirect(status)
 		};
-		var (result, page, details) = await sender.Send(
+		var (page, details) = await sender.Send(
 			new SearchBeatmapsetsDirect(player,
 				filter,
 				new PageRequest(pageNumber * OsuWebReplies.DirectPageSize, OsuWebReplies.DirectPageSize)), ct);
-		if (result == BeatmapDirectResult.Denied) return Results.StatusCode(StatusCodes.Status403Forbidden);
 		var header = page.Items.Count == OsuWebReplies.DirectPageSize
 			? OsuWebReplies.DirectMorePages
 			: page.Items.Count;
@@ -358,7 +361,7 @@ internal static class OsuWebRoutes
 	private static DirectSet DirectSetOf(BeatmapsetRecord set, BeatmapsetDetail? detail = null)
 	{
 		var meta = set.Metadata;
-		return new DirectSet(set.Id, meta.Artist, meta.Title, meta.Creator, (int)set.Status, set.UpdatedAt,
+		return new DirectSet(set.Id, meta.Artist, meta.Title, meta.Creator, set.Status.ToOsuApi(), set.UpdatedAt,
 			detail?.Beatmaps.Any(map => map.Assets.VideoFile is not null) ?? false,
 			detail?.Beatmaps.OrderBy(map => map.Metadata.Difficulty?.Star ?? 0).Select(map =>
 			{
@@ -376,8 +379,7 @@ internal static class OsuWebRoutes
 		if (await auth.AuthenticateAsync(context, query["u"], query["h"], ct) is not { } player)
 			return Results.Unauthorized();
 		if (!int.TryParse(query["s"], out var id)) return Text(string.Empty);
-		var (result, detail) = await sender.Send(new GetBeatmapsetDirect(player, id), ct);
-		if (result == BeatmapDirectResult.Denied) return Results.StatusCode(StatusCodes.Status403Forbidden);
+		var detail = await sender.Send(new GetBeatmapset(player, id), ct);
 		return detail is null ? Text(string.Empty) : Text(OsuWebWriter.DirectLine(DirectSetOf(detail.Set)));
 	}
 
@@ -389,8 +391,7 @@ internal static class OsuWebRoutes
 			return Results.Unauthorized();
 		var withVideo = !setId.EndsWith('n');
 		if (!int.TryParse(setId.TrimEnd('n'), out var id)) return Results.NotFound();
-		var (result, archive) = await sender.Send(new OpenBeatmapsetArchiveDirect(player, id, withVideo), ct);
-		if (result == BeatmapDirectResult.Denied) return Results.StatusCode(StatusCodes.Status403Forbidden);
+		var archive = await sender.Send(new OpenBeatmapsetArchive(player, id, withVideo), ct);
 		if (archive is not null)
 			return StoredFile.Send(context, archive, "application/x-osu-beatmap-archive", $"{id}.osz",
 				enableRangeProcessing: true);
