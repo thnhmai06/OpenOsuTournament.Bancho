@@ -46,7 +46,7 @@ internal sealed class ChannelClosedDelivery(Outbox outbox) : INotificationHandle
 
 internal sealed class MessageDelivery(Outbox outbox) : INotificationHandler<ChannelMessagePosted>
 {
-	public async ValueTask Handle(ChannelMessagePosted notification, CancellationToken ct)
+	public ValueTask Handle(ChannelMessagePosted notification, CancellationToken ct)
 	{
 		var (channel, message) = (notification.Channel, notification.Message);
 		var author = message.Author;
@@ -59,5 +59,6 @@ internal sealed class MessageDelivery(Outbox outbox) : INotificationHandler<Chan
 		if (notification is { AwayReply: { } away, Actor: { } actor })
 			outbox.Send(actor, writer => writer.SendMessage(away.Author.Value.Name, away.Content,
 				author.Value.Name, away.Author.Id));
+		return ValueTask.CompletedTask;
 	}
 }
