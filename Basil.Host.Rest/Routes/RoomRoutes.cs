@@ -17,18 +17,18 @@ internal static class RoomRoutes
 {
 	public static void MapRooms(this RouteGroupBuilder v1)
 	{
-		var rooms = v1.MapGroup("/rooms").WithTags("Rooms").RequireToken();
+		var rooms = v1.MapGroup("/rooms").WithTags("Rooms");
 
 		rooms.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<RoomView>().WithSummary("List rooms.")
 			.WithDescription("""
 			                 Lists tournament rooms only. `query` uses the room search syntax: free text matches the room's name; `host:`, `creator:` and `player:` take an account name or id; `status:` takes `open`, `locked` or `playing`; `mode:` takes `standard`, `taiko`, `catch` or `mania`; `password:` takes `yes` or `no`. Rooms are ordered by id. Private rooms are listed only for those who may view them. Rooms are identified by the id of their match.
 			                 """);
-		rooms.MapPost("/", CreateAsync).Tournament().Takes<CreateRoomRequest>().Returns<CreatedRoomView>(201)
+		rooms.MapPost("/", CreateAsync).Takes<CreateRoomRequest>().Returns<CreatedRoomView>(201)
 			.Errors((403, "The caller lacks the Player or Tournament privilege.")).WithSummary("Create a room.")
 			.WithDescription("""
 			                 Opens a tournament room; only a caller with tournament management can. The caller becomes its creator, and its host when their game client is online and in no room. A room without a password is given a random one, which the answer carries with the invite link. While room creation is locked, nobody can create a room.
 			                 """);
-		rooms.MapGet("/{id:int}", GetAsync).Sse().Tournament().WithSummary("Stream a room.")
+		rooms.MapGet("/{id:int}", GetAsync).Sse().WithSummary("Stream a room.")
 			.WithDescription("""
 			                 The response is streamed using Server-Sent Events. The first event is the room record with its slots, referees and bans; after that a bundle arrives every second in which the room changed, carrying the room as it is after each change. The stream ends with a `closed` event when the room closes. The stream carries no gameplay or scores; they are in the match report.
 
@@ -60,7 +60,7 @@ internal static class RoomRoutes
 			var result = await command.Run(new RoomCall(sender, context.Session(), room), body,
 				context.RequestServices, context.RequestAborted);
 			return result.Answer(() => RoomView.Of(room));
-		}).WithSummary(command.Summary).WithDescription(RoomCommands.Describe(command)).WithTags("Rooms").Returns<RoomView>().Tournament()
+		}).WithSummary(command.Summary).WithDescription(RoomCommands.Describe(command)).WithTags("Rooms").Returns<RoomView>()
 			.WithMetadata(command.Body is { } body ? new RequestBody(body) : new object());
 	}
 

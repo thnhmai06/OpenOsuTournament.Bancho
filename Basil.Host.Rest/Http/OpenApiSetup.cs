@@ -12,7 +12,7 @@ internal static class OpenApiSetup
 	private const string Overview = """
 	                                The HTTP API of Basil. Every route is under `/v1`.
 
-	                                **Authentication.** Routes marked with a lock need `Authorization: Bearer <token>`; the others are public. Sign in with `POST /v1/auth/login`. To learn the id of your own user, call `GET /v1/auth/session`. `/v1/me` and `/v1/sessions` redirect with 307 to the same route under your own user.
+	                                **Authentication.** Every route but the sign-in and `/health` needs `Authorization: Bearer <token>`. Sign in with `POST /v1/auth/login`. To learn the id of your own user, call `GET /v1/auth/session`. `/v1/me` and `/v1/sessions` redirect with 307 to the same route under your own user.
 
 	                                **Envelope.** Every JSON answer has the shape `{ success, code, message, data, meta, errors, timestamp }`. A failed answer carries a stable `errors.code`. Images, files and Server-Sent Events are not wrapped.
 

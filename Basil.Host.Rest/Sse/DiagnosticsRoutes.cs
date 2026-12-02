@@ -16,7 +16,7 @@ internal static class DiagnosticsRoutes
 
 	public static void MapDiagnostics(this RouteGroupBuilder v1)
 	{
-		var diagnostics = v1.MapGroup("/diagnostics").WithTags("Diagnostics").RequireToken();
+		var diagnostics = v1.MapGroup("/diagnostics").WithTags("Diagnostics");
 		diagnostics.MapGet("/",
 				(HttpContext c, ISender sender, IDiagnosticsIntake intake) => StreamAsync(c, sender, intake, null))
 			.Sse()

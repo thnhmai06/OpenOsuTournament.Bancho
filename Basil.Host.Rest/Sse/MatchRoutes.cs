@@ -18,11 +18,11 @@ internal static class MatchRoutes
 	public static void MapMatches(this RouteGroupBuilder v1)
 	{
 		var matches = v1.MapGroup("/matches").WithTags("Matches");
-		matches.MapGet("/", ListAsync).Admitted(WorkClass.Listing).RequireToken().ReturnsList<MatchView>().WithSummary("List matches.")
+		matches.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<MatchView>().WithSummary("List matches.")
 			.WithDescription("Lists the matches the caller may view: public ones, and private ones the caller took part in or manages; a caller who may manage every room sees all. `query` filters with `ended:` and `private:`.");
 		matches.MapGet("/{id:int}", ReportAsync).Sse().WithSummary("Stream a match report.")
 			.WithDescription("""
-			                 The response is streamed using Server-Sent Events and needs no token; a private match is visible only to those who may view it, and everyone else gets 404.
+			                 The response is streamed using Server-Sent Events; a private match is visible only to those who may view it, and everyone else gets 404.
 
 			                 The first event is the full report with its entries, in time order. A match that has ended ends the stream after that event; reconnecting with the `Last-Event-ID` of its last entry answers 204, which stops a browser from reconnecting.
 
@@ -103,7 +103,7 @@ internal static class MatchRoutes
 	private static async Task<IResult> ReportAsync(HttpContext context, int id, ISender sender)
 	{
 		var ct = context.RequestAborted;
-		var connection = context.ConnectionOrNull();
+		var connection = context.Session();
 		if (await sender.Send(new GetMatchReport(connection, id), ct) is not { } report)
 			return Api.NotFound("No such match.");
 

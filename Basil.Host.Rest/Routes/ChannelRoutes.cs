@@ -15,7 +15,7 @@ internal static class ChannelRoutes
 {
 	public static void MapChannels(this RouteGroupBuilder v1)
 	{
-		var channels = v1.MapGroup("/channels").WithTags("Channels").RequireToken();
+		var channels = v1.MapGroup("/channels").WithTags("Channels");
 		channels.MapGet("/", List).Admitted(WorkClass.Listing)
 			.ReturnsList<ChannelView>().WithSummary("List general channels.")
 			.WithDescription(

@@ -5,31 +5,31 @@ namespace Basil.Configuration;
 
 public sealed class SettingsGatewayLimits(ISettingsRepository settings)
 {
-	private (ServerSettings.AdmissionLimitSettings Source, GatewayLimits Limits)? _cached;
+	private (ServerSettings.RateLimitSettings Source, GatewayLimits Limits)? _cached;
 
 	public GatewayLimits Current()
 	{
-		var source = settings.Current.RateLimits.Admission;
+		var source = settings.Current.RateLimits;
 		if (_cached is { } cached && ReferenceEquals(cached.Source, source)) return cached.Limits;
+		var admission = source.Admission;
 		var limits = new GatewayLimits
 		{
-			Requests = source.Requests,
-			Window = source.Window,
-			ElevatedMultiplier = source.ElevatedMultiplier,
-			InteractiveConcurrency = source.InteractiveConcurrency,
-			ListingConcurrency = source.ListingConcurrency,
-			UploadConcurrency = source.UploadConcurrency,
-			LiveConcurrency = source.LiveConcurrency,
-			HardShedAbove = source.HardShedAbove,
-			BusyRetryAfter = source.BusyRetryAfter,
-			AssetConcurrency = source.AssetConcurrency,
-			ListingRequests = source.ListingRequests,
-			UploadRequests = source.UploadRequests,
-			LiveRequests = source.LiveRequests,
-			PollRequests = source.PollRequests,
-			UploadBytesPerHour = source.UploadBytesPerHour,
-			ScoresRequests = source.ScoresRequests,
-			ScoresConcurrency = source.ScoresConcurrency
+			Poll = source.Poll,
+			Actions = source.Actions,
+			Reads = source.Reads,
+			Uploads = source.Uploads.Requests,
+			UploadBytesPerHour = source.Uploads.BytesPerHour,
+			StreamsOpened = source.Streams.Opened,
+			StreamsOpen = source.Streams.Open,
+			TournamentMultiplier = source.TournamentMultiplier,
+			InteractiveConcurrency = admission.InteractiveConcurrency,
+			ListingConcurrency = admission.ListingConcurrency,
+			UploadConcurrency = admission.UploadConcurrency,
+			LiveConcurrency = admission.LiveConcurrency,
+			ScoresConcurrency = admission.ScoresConcurrency,
+			AssetConcurrency = admission.AssetConcurrency,
+			HardShedAbove = admission.HardShedAbove,
+			BusyRetryAfter = admission.BusyRetryAfter
 		};
 		_cached = (source, limits);
 		return limits;

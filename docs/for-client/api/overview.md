@@ -76,7 +76,7 @@ Authorization: Bearer <token>
 
 * A call without a token, or with a token that is no longer valid, is answered with `401`.
 * A call that lacks a privilege it needs is answered with `403`; the error does not name them.
-* A few routes are public and need no token, for example retrieving an account or an image.
+* Every route needs a token except signing in, `/health` and the documentation; pictures on the `a.` and `assets.` hosts need none.
 * `GET /v1/auth/session` tells you which user the token belongs to; `POST /v1/auth/logout` ends the session.
 
 For example, sign in and then list the channels you may see:

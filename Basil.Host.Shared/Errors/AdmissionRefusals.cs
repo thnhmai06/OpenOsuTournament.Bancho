@@ -35,11 +35,6 @@ public static class AdmissionRefusals
 		return seconds.ToString(CultureInfo.InvariantCulture);
 	}
 
-	public static bool IsTournament(IEnumerable<object> metadata)
-	{
-		return metadata.OfType<TournamentAdmissionAttribute>().Any();
-	}
-
 	public static WorkClass ClassOf(IEnumerable<object> metadata)
 	{
 		return metadata.OfType<AdmissionPolicyAttribute>().LastOrDefault()?.Class ?? WorkClass.Interactive;

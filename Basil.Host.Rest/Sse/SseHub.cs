@@ -31,7 +31,7 @@ public sealed class SseStream
 	private int _lag;
 	private int _released;
 
-	internal SseStream(string key, ApiSession? connection)
+	internal SseStream(string key, ApiSession connection)
 	{
 		Key = key;
 		Session = connection;
@@ -39,7 +39,7 @@ public sealed class SseStream
 
 	public string Key { get; }
 
-	public ApiSession? Session { get; }
+	public ApiSession Session { get; }
 
 	public ChannelReader<byte[]> Reader => _channel.Reader;
 
@@ -150,23 +150,23 @@ public sealed class SseHub(TimeProvider clock, SessionRegistry registry, ISender
 				stream.Complete();
 	}
 
-	/// <summary>Ends the streams of a root whose session the predicate does not keep; a stream without a session is ended too.</summary>
+	/// <summary>Ends the streams of a root whose session the predicate does not keep.</summary>
 	public void CloseUnless(string key, Func<ApiSession, bool> keeps)
 	{
 		if (!_roots.TryGetValue(key, out var root)) return;
 
 		foreach (var stream in root.Snapshot())
-			if (stream.Session is not { } session || !keeps(session))
+			if (!keeps(stream.Session))
 				stream.Complete();
 	}
 
 	public async Task<(SseStream? Stream, byte[]? Snapshot, IResult? Refusal)> OpenAsync(string key,
-		ApiSession? connection, Func<CancellationToken, Task<(object Data, string? Id)>> snapshot,
+		ApiSession connection, Func<CancellationToken, Task<(object Data, string? Id)>> snapshot,
 		CancellationToken ct, Func<CancellationToken, Task<SsePoll>>? poll = null)
 	{
 		if (_stopping) return (null, null, ShuttingDown());
 
-		if (connection is not null && !admission.TryOpenStream(connection)) return (null, null, TooManyStreams());
+		if (!admission.TryOpenStream(connection)) return (null, null, TooManyStreams());
 
 		var stream = new SseStream(key, connection);
 		Root root;
@@ -196,7 +196,7 @@ public sealed class SseHub(TimeProvider clock, SessionRegistry registry, ISender
 		if (_roots.TryGetValue(stream.Key, out var root) && root.Remove(stream) && root.TryRetire())
 			_roots.TryRemove(new KeyValuePair<string, Root>(stream.Key, root));
 
-		if (stream.Session is not null) admission.CloseStream(stream.Session);
+		admission.CloseStream(stream.Session);
 	}
 
 	private static IResult TooManyStreams()

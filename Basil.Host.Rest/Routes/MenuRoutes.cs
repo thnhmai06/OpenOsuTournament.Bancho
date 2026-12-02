@@ -25,37 +25,37 @@ internal static class MenuRoutes
 			.WithDescription("An entry in a folder has the folder in its name, separated by `:`.");
 		faqs.MapGet("/{entry}", GetFaqAsync).Returns<FaqView>().WithSummary("Get a FAQ entry.")
 			.WithDescription("An entry that does not exist is answered with 404.");
-		faqs.MapPut("/{entry}", SaveFaqAsync).RequireToken().Takes<FaqRequest>().WithSummary("Replace a FAQ entry.")
+		faqs.MapPut("/{entry}", SaveFaqAsync).Takes<FaqRequest>().WithSummary("Replace a FAQ entry.")
 			.WithDescription("Creates the entry when no entry has the name.");
-		faqs.MapDelete("/{entry}", DeleteFaqAsync).RequireToken().WithSummary("Delete a FAQ entry.")
+		faqs.MapDelete("/{entry}", DeleteFaqAsync).WithSummary("Delete a FAQ entry.")
 			.WithDescription("Needs the Moderator or Owner privilege; a caller without it is refused with 403 whether or not the entry exists. A missing entry is answered with 404.");
 
 		var menu = v1.MapGroup("/menu").WithTags("Menu");
 		menu.MapGet("/banners", ListBannersAsync).Admitted(WorkClass.Listing)
 			.ReturnsList<BannerView>().WithSummary("List main-menu banners.")
 			.WithDescription("Each banner says whether it is current.");
-		menu.MapPost("/banners", AddBannerAsync).Admitted(WorkClass.Upload).DisableAntiforgery().RequireToken()
+		menu.MapPost("/banners", AddBannerAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.Returns<BannerView>(201).WithSummary("Create a main-menu banner.")
 			.WithDescription("""
 			                 The multipart form carries the picture in `image` and the HTTP or HTTPS address it opens in `url`. `begins` and `expires` are optional ISO 8601 times; a banner without them is always current.
 
 			                 An image over the size limit for menu images (10 MB by default) is refused with 413 and the error code `tooLarge` when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
 			                 """);
-		menu.MapDelete("/banners/{image}", DeleteBannerAsync).RequireToken().WithSummary("Delete a main-menu banner.")
+		menu.MapDelete("/banners/{image}", DeleteBannerAsync).WithSummary("Delete a main-menu banner.")
 			.WithDescription("The banner is named by the file name of its `image`.");
 		menu.MapGet("/seasonals", async (ISender sender, CancellationToken ct) =>
 				Api.Ok((await sender.Send(new ListSeasonals(), ct)).Select(r => Path.GetFileName(r.Value)).ToList()))
 			.Admitted(WorkClass.Listing)
 			.ReturnsList<string>().WithSummary("List seasonal backgrounds.")
 			.WithDescription("Each item is the file name of a background.");
-		menu.MapPost("/seasonals", AddSeasonalAsync).Admitted(WorkClass.Upload).DisableAntiforgery().RequireToken()
+		menu.MapPost("/seasonals", AddSeasonalAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.Returns<string>(201).WithSummary("Create a seasonal background.")
 			.WithDescription("""
 			                 The multipart form carries the picture in `image`.
 
 			                 An image over the size limit for menu images (10 MB by default) is refused with 413 and the error code `tooLarge` when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
 			                 """);
-		menu.MapDelete("/seasonals/{image}", DeleteSeasonalAsync).RequireToken()
+		menu.MapDelete("/seasonals/{image}", DeleteSeasonalAsync)
 			.WithSummary("Delete a seasonal background.")
 			.WithDescription("The background is named by its file name.");
 		menu.MapGet("/icon", async (ISender sender, CancellationToken ct) =>
@@ -65,7 +65,7 @@ internal static class MenuRoutes
 				icon.Url?.AbsoluteUri));
 		}).Returns<IconView>().WithSummary("Get the main-menu icon.")
 			.WithDescription("`image` and `url` are `null` when the icon has none.");
-		menu.MapPut("/icon", SetIconAsync).Admitted(WorkClass.Upload).DisableAntiforgery().RequireToken()
+		menu.MapPut("/icon", SetIconAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.WithSummary("Replace the main-menu icon.")
 			.WithDescription("""
 			                 The multipart form carries an optional picture in `image` and an optional HTTP or HTTPS address in `url`. Without `image` the current picture stays; without `url` the icon has no link.
@@ -74,7 +74,7 @@ internal static class MenuRoutes
 			                 """);
 		menu.MapDelete("/icon", async (HttpContext context, ISender sender) =>
 				(await sender.Send(new ClearMenuIcon(context.Session()), context.RequestAborted)).Answer())
-			.RequireToken().WithSummary("Delete the main-menu icon.")
+			.WithSummary("Delete the main-menu icon.")
 			.WithDescription("Needs the Moderator or Owner privilege; the icon loses its picture and its link.");
 	}
 

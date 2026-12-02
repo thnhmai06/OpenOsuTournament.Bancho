@@ -101,82 +101,107 @@ public sealed record ServerSettings
 
 		public RegistrationLimitSettings Registration { get; init; } = new();
 
-		public ConnectionLimitSettings Connections { get; init; } = new();
+		/// <summary>Requests per window of one open osu! client's own poll, counted per session.</summary>
+		public Limit Poll { get; init; } = new(1200, TimeSpan.FromMinutes(1));
 
-		public RestLimitSettings Rest { get; init; } = new();
+		/// <summary>Gameplay, rooms, accounts and every change through the HTTP API, counted once per request.</summary>
+		public Limit Actions { get; init; } = new(120, TimeSpan.FromMinutes(1));
 
+		/// <summary>Listings, searches and leaderboards.</summary>
+		public Limit Reads { get; init; } = new(300, TimeSpan.FromMinutes(1));
+
+		/// <summary>Chat messages, including <c>!mp</c> commands.</summary>
 		public Limit Chat { get; init; } = new(10, TimeSpan.FromSeconds(5));
+
+		public UploadLimitSettings Uploads { get; init; } = new();
+
+		public StreamLimitSettings Streams { get; init; } = new();
+
+		/// <summary>The factor of every per-user allowance but the poll for an account with the Tournament privilege.</summary>
+		public int TournamentMultiplier
+		{
+			get;
+			init => field = Positive(value);
+		} = 4;
 
 		public AdmissionLimitSettings Admission { get; init; } = new();
 	}
 
+	public sealed record UploadLimitSettings
+	{
+		/// <summary>Uploads per window; one runs at a time.</summary>
+		public Limit Requests { get; init; } = new(30, TimeSpan.FromMinutes(1));
+
+		/// <summary>Bytes a user may upload in an hour, counted from the declared length of each upload.</summary>
+		public long BytesPerHour
+		{
+			get;
+			init => field = Positive(value);
+		} = 1L << 30;
+	}
+
+	public sealed record StreamLimitSettings
+	{
+		/// <summary>Live streams a user may open per window.</summary>
+		public Limit Opened { get; init; } = new(60, TimeSpan.FromMinutes(1));
+
+		/// <summary>Live streams a user may have open at once.</summary>
+		public int Open
+		{
+			get;
+			init => field = Positive(value);
+		} = 20;
+	}
+
 	public sealed record AdmissionLimitSettings
 	{
-		[JsonConstructor]
-		public AdmissionLimitSettings(int requests, TimeSpan window, int elevatedMultiplier,
-			int interactiveConcurrency, int listingConcurrency, int uploadConcurrency, int liveConcurrency,
-			double hardShedAbove, TimeSpan busyRetryAfter,
-			int assetConcurrency = 64, int listingRequests = 60, int uploadRequests = 30, int liveRequests = 30,
-			int pollRequests = 1200, long uploadBytesPerHour = 1L << 30, int scoresRequests = 300,
-			int scoresConcurrency = 32)
+		public int InteractiveConcurrency
 		{
-			Requests = Positive(requests);
-			Window = Positive(window);
-			ElevatedMultiplier = Positive(elevatedMultiplier);
-			InteractiveConcurrency = Positive(interactiveConcurrency);
-			ListingConcurrency = Positive(listingConcurrency);
-			UploadConcurrency = Positive(uploadConcurrency);
-			LiveConcurrency = Positive(liveConcurrency);
-			HardShedAbove = Fraction(hardShedAbove);
-			BusyRetryAfter = Positive(busyRetryAfter);
-			AssetConcurrency = Positive(assetConcurrency);
-			ListingRequests = Positive(listingRequests);
-			UploadRequests = Positive(uploadRequests);
-			LiveRequests = Positive(liveRequests);
-			PollRequests = Positive(pollRequests);
-			UploadBytesPerHour = Positive(uploadBytesPerHour);
-			ScoresRequests = Positive(scoresRequests);
-			ScoresConcurrency = Positive(scoresConcurrency);
-		}
+			get;
+			init => field = Positive(value);
+		} = 256;
 
-		public AdmissionLimitSettings() : this(120, TimeSpan.FromMinutes(1), 4, 256, 32, 8, 1024, 0.9,
-			TimeSpan.FromSeconds(5))
+		public int ListingConcurrency
 		{
-		}
+			get;
+			init => field = Positive(value);
+		} = 32;
 
-		public int Requests { get; }
+		public int ScoresConcurrency
+		{
+			get;
+			init => field = Positive(value);
+		} = 32;
 
-		public TimeSpan Window { get; }
+		public int UploadConcurrency
+		{
+			get;
+			init => field = Positive(value);
+		} = 8;
 
-		public int ElevatedMultiplier { get; }
+		public int LiveConcurrency
+		{
+			get;
+			init => field = Positive(value);
+		} = 1024;
 
-		public int InteractiveConcurrency { get; }
+		public int AssetConcurrency
+		{
+			get;
+			init => field = Positive(value);
+		} = 64;
 
-		public int ListingConcurrency { get; }
+		public double HardShedAbove
+		{
+			get;
+			init => field = Fraction(value);
+		} = 0.9;
 
-		public int UploadConcurrency { get; }
-
-		public int LiveConcurrency { get; }
-
-		public double HardShedAbove { get; }
-
-		public TimeSpan BusyRetryAfter { get; }
-
-		public int AssetConcurrency { get; }
-
-		public int ListingRequests { get; }
-
-		public int UploadRequests { get; }
-
-		public int LiveRequests { get; }
-
-		public int PollRequests { get; }
-
-		public long UploadBytesPerHour { get; }
-
-		public int ScoresRequests { get; }
-
-		public int ScoresConcurrency { get; }
+		public TimeSpan BusyRetryAfter
+		{
+			get;
+			init => field = Positive(value);
+		} = TimeSpan.FromSeconds(5);
 	}
 
 	public sealed record LoginLimitSettings
@@ -203,20 +228,6 @@ public sealed record ServerSettings
 	public sealed record RegistrationLimitSettings
 	{
 		public Limit PerServer { get; init; } = new(100, TimeSpan.FromHours(1));
-	}
-
-	public sealed record ConnectionLimitSettings
-	{
-		public int StreamsPerUser
-		{
-			get;
-			init => field = Positive(value);
-		} = 20;
-	}
-
-	public sealed record RestLimitSettings
-	{
-		public Limit Mutations { get; init; } = new(60, TimeSpan.FromMinutes(1));
 	}
 
 	public sealed record UploadSettings

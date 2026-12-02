@@ -401,18 +401,18 @@ earlier threshold of 0.7 for listings and assets. `owner`
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Interactive requests per user | 120 per minute | Gateway |
-| getscores per user | 300 per minute, a class of its own (the client asks at every map in song select) | Gateway |
-| Listing requests, uploads, live streams opened, polls | 60, 30, 30, 1 200 per minute | Gateway |
-| `Tournament` allowance | ×4, on the endpoints of tournament multiplayer only (room commands, `!mp`, making rooms, room streams); every other class as everyone | Gateway |
-| Concurrency: interactive, listing, upload, live, asset | 256, 32, 8, 1 024, 64 | Gateway |
-| Load threshold | 0.9 for every class | Gateway |
-| Upload bytes per user | 1 GiB per hour | Gateway |
+| Poll allowance | 1 200 per minute per session; `Tournament` is not multiplied | Gateway |
+| Actions allowance (gameplay, rooms, accounts and every API change, counted once) | 120 per minute per user, 480 for `Tournament` | Gateway |
+| Reads allowance (listings, searches, leaderboards, `getscores`) | 300 per minute per user, 1 200 for `Tournament` | Gateway |
+| Chat allowance (`!mp` included) | 10 per 5 s per user, 40 for `Tournament` | Gateway |
+| Uploads allowance | 30 per minute, one at a time, 1 GiB per hour per user; 120 per minute and 4 GiB for `Tournament` | Gateway |
+| Streams allowance | 60 opened per minute and 20 open at once per user (spectate streams included); 240 and 80 for `Tournament` | Gateway |
+| `Tournament` allowance | ×4 on every per-user allowance but the poll, on every entry point | Gateway |
+| Concurrency: interactive, listing, scores, upload, live, asset | 256, 32, 32, 8, 1 024, 64 | Gateway |
+| Load threshold | 0.9 for every class; interactive, upload, live and poll work is shed on the process load alone, the others also when must-serve work passes 0.9 of its cap | Gateway |
 | Sign-in failures | 5 per 15 minutes per address and account (×10 per address), then a 15-minute lockout | Settings |
 | Password | bcrypt cost 10 of the client's md5; successful checks remembered in memory until the password changes; at least 8 characters | Sessions |
 | Registrations | 100 per hour per server; open registration on or off | Settings |
-| REST mutations | 60 per minute | Settings |
-| Streams per user | 20, spectate streams included | Settings |
 | Upload sizes | `.osz` 100 MiB; screenshot 10 MiB (8 192 px); menu image 10 MiB; avatar 5 MiB (4 096 px) | Settings |
 | Sessions | osu! client and IRC: replaceable after 10 s silent, expired after 300 s; tourney client: many at once, expired after 300 s; API: never replaced, expired after 8 h | Domain |
 | Rooms | 2 to 16 players, slots numbered 1 to 16; normal: one per person, closed when empty; tournament: at most 32 open per account (people setting), closed after 15 minutes empty; 60 s to load | Domain, Application |
@@ -450,7 +450,7 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
 13. No remote room control: `!mp in` and `!mp out` go; room commands only in the room's channel; `!mp help` anywhere,
     answered privately; `make`, `makeprivate`, `join` never in a room channel.
 14. `banlist` renamed `listbans` (no command chains, owner 2026-12-02).
-15. Capacity: 2 000 sessions; one load threshold; getscores its own class; `Tournament` ×4 on tournament multiplayer
+15. Capacity: 2 000 sessions; one load threshold; getscores its own concurrency cap; `Tournament` ×4 on every per-user allowance (owner, 2026-12-02)
     only; bcrypt cost 10 with remembered checks; session times as bancho.py (10 s replaceable, 300 s expired); 32 open
     tournament rooms per account.
 16. Slots are numbered 1 to 16 everywhere, the osu! wire excepted.

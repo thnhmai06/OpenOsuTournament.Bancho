@@ -25,11 +25,11 @@ internal static class UserRoutes
 	public static void MapUsers(this RouteGroupBuilder v1)
 	{
 		var users = v1.MapGroup("/users").WithTags("Users");
-		var token = users.MapGroup("").RequireToken();
+		var token = users.MapGroup("");
 
 		users.MapGet("/{id:int}", GetAsync).Returns<UserView>().WithSummary("Get an account.")
 			.WithDescription(
-				"Includes the granted and the effective privileges and the end of the silence in force. The profile and privileges of an account are public.");
+				"Includes the granted and the effective privileges and the end of the silence in force.");
 
 		token.MapSpectate();
 		token.MapGet("/", SearchAsync).Admitted(WorkClass.Listing).ReturnsList<UserView>().WithSummary("Search accounts.")

@@ -17,7 +17,7 @@ internal sealed class RestAdmission(RequestDelegate next)
 
 		var workClass = AdmissionRefusals.ClassOf(endpoint.Metadata);
 		var session = context.ConnectionOrNull();
-		var decision = admission.AdmitRest(context.Request, session, workClass, AdmissionRefusals.IsTournament(endpoint.Metadata));
+		var decision = admission.Admit(session, workClass, context.Request.ContentLength ?? 0);
 		if (!decision.Allowed)
 		{
 			context.Response.Headers.RetryAfter = AdmissionRefusals.RetryAfterOf(decision);

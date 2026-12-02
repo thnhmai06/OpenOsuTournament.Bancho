@@ -71,12 +71,6 @@ public static class TokenExtensions
 		return builder.Admitted(WorkClass.Live);
 	}
 
-	/// <summary>Declares the route an entry point of tournament multiplayer.</summary>
-	public static TBuilder Tournament<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder
-	{
-		return builder.WithMetadata(new TournamentAdmissionAttribute());
-	}
-
 	public static TBuilder Admitted<TBuilder>(this TBuilder builder, WorkClass workClass)
 		where TBuilder : IEndpointConventionBuilder
 	{

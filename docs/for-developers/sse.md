@@ -43,13 +43,12 @@ clock.
 
 | Route | Token | Stream |
 |---|---|---|
-| `GET /v1/matches/{id}` | optional | the match report, then its events as they happen; a private match needs a viewer who may see it |
+| `GET /v1/matches/{id}` | required | the match report, then its events as they happen; a private match needs a viewer who may see it |
 | `GET /v1/rooms/{id}` | required | the room record, then the room after each change; ends with `{"type":"closed"}` when the room closes |
 | `GET /v1/users/{id}/spectate` | required | a player's gameplay, as an osu! spectator sees it |
 | `GET /v1/diagnostics` and `/{category}` | required | live server measurements |
 
-An optional-token route authenticates when it can and otherwise behaves as an anonymous viewer, which is subject to the
-same visibility rules as the JSON API.
+Every stream route needs a token; a viewer sees only what the same visibility rules of the JSON API allow.
 
 ### Matches
 
@@ -73,7 +72,7 @@ category.
 
 Each stream has a bounded queue of 8 ready-to-send chunks. A stream that falls more than 3 ticks behind is closed
 instead of slowing the bundle for everyone else; the client reconnects and gets a fresh snapshot. The number of open
-streams per signed-in user is limited by `ServerSettings.RateLimits.Connections.StreamsPerUser`; beyond it the route answers
+streams per signed-in user is limited by `ServerSettings.RateLimits.Streams.Open` (times four for `Tournament`); beyond it the route answers
 `429` in the JSON envelope. The reverse proxy limits the connections per address.
 
 ## Errors before streaming

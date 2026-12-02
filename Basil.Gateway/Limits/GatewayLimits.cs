@@ -1,15 +1,28 @@
+using Basil.Application.Shared.Settings;
 using Basil.Gateway.Admission;
 
 namespace Basil.Gateway.Limits;
 
 public sealed record GatewayLimits
 {
-	/// <summary>Requests per window of interactive work: gameplay, chat, rooms and accounts.</summary>
-	public int Requests { get; init; } = 120;
+	public ServerSettings.Limit Poll { get; init; } = new(1200, TimeSpan.FromMinutes(1));
 
-	public TimeSpan Window { get; init; } = TimeSpan.FromMinutes(1);
+	public ServerSettings.Limit Actions { get; init; } = new(120, TimeSpan.FromMinutes(1));
 
-	public int ElevatedMultiplier { get; init; } = 4;
+	public ServerSettings.Limit Reads { get; init; } = new(300, TimeSpan.FromMinutes(1));
+
+	public ServerSettings.Limit Uploads { get; init; } = new(30, TimeSpan.FromMinutes(1));
+
+	public ServerSettings.Limit StreamsOpened { get; init; } = new(60, TimeSpan.FromMinutes(1));
+
+	/// <summary>Streams a user may have open at once.</summary>
+	public int StreamsOpen { get; init; } = 20;
+
+	/// <summary>Bytes a user may upload in an hour, counted from the declared length of each upload.</summary>
+	public long UploadBytesPerHour { get; init; } = 1L << 30;
+
+	/// <summary>The factor of every allowance but the poll for an account with the Tournament privilege.</summary>
+	public int TournamentMultiplier { get; init; } = 4;
 
 	public int InteractiveConcurrency { get; init; } = 256;
 
@@ -19,45 +32,38 @@ public sealed record GatewayLimits
 
 	public int LiveConcurrency { get; init; } = 1024;
 
-	/// <summary>Requests per window of the score lists the osu! client asks for at every map in song select.</summary>
-	public int ScoresRequests { get; init; } = 300;
-
 	public int ScoresConcurrency { get; init; } = 32;
 
 	public int AssetConcurrency { get; init; } = 64;
-
-	/// <summary>Requests per window of listings and searches.</summary>
-	public int ListingRequests { get; init; } = 60;
-
-	/// <summary>Uploads per window.</summary>
-	public int UploadRequests { get; init; } = 30;
-
-	/// <summary>Opened live streams per window.</summary>
-	public int LiveRequests { get; init; } = 30;
-
-	/// <summary>Requests per window of the bancho poll of an open osu! client.</summary>
-	public int PollRequests { get; init; } = 1200;
-
-	/// <summary>Bytes a user may upload in an hour, counted from the declared length of each upload.</summary>
-	public long UploadBytesPerHour { get; init; } = 1L << 30;
 
 	/// <summary>The one load from which every class of work is refused and the server reports itself shedding.</summary>
 	public double HardShedAbove { get; init; } = 0.9;
 
 	public TimeSpan BusyRetryAfter { get; init; } = TimeSpan.FromSeconds(5);
 
-	public int AllowanceOf(WorkClass workClass, AdmissionTier tier)
+	/// <summary>The allowance a kind of work is counted against.</summary>
+	public static Allowance AllowanceOf(WorkClass workClass)
 	{
-		var allowance = workClass switch
+		return workClass switch
 		{
-			WorkClass.Listing => ListingRequests,
-			WorkClass.Upload => UploadRequests,
-			WorkClass.Live => LiveRequests,
-			WorkClass.Poll => PollRequests,
-			WorkClass.Scores => ScoresRequests,
-			_ => Requests
+			WorkClass.Poll => Allowance.Poll,
+			WorkClass.Listing or WorkClass.Scores => Allowance.Reads,
+			WorkClass.Upload => Allowance.Uploads,
+			WorkClass.Live => Allowance.Streams,
+			_ => Allowance.Actions
 		};
-		return tier == AdmissionTier.Elevated ? allowance * ElevatedMultiplier : allowance;
+	}
+
+	public ServerSettings.Limit LimitOf(Allowance allowance)
+	{
+		return allowance switch
+		{
+			Allowance.Poll => Poll,
+			Allowance.Reads => Reads,
+			Allowance.Uploads => Uploads,
+			Allowance.Streams => StreamsOpened,
+			_ => Actions
+		};
 	}
 
 	public int ConcurrencyOf(WorkClass workClass)

@@ -29,7 +29,7 @@ carrying their own "(target)" notes.
 | The `Data/` layout (D26, D29): one `Data/` volume with `Data/metadata.json` and an ordered step list, shipped files copied where missing, `Cache/`, `Logs/` and `Temp/` beside it; a start is refused on a newer layout or an unknown database migration | Done; see [`configuration.md`](../for-technicians/configuration.md) |
 | Uploads (D27): early authorization, a streaming guarded read with magic-byte checks, each storage writes and moves its own temporary file; no spool and no quarantine | Done |
 | The osu! rulesets shipped with Basil, trimmed to what the calculation loads (W16, replaces D39 to D41) | Done |
-| Admission control (D31): one tier, the subject is a signed-in user; the hosts call the Gateway and enforce its answer; named rules, per-class allowances (`getscores` has its own), one load threshold of 0.9, `Elevated` for `Tournament` only on the entry points of tournament multiplayer | Done; see [`gateway.md`](gateway.md) |
+| Admission control (D31): one tier, the subject is a signed-in user; the hosts call the Gateway and enforce its answer; named rules, six per-user allowances (poll, actions, reads, chat, uploads, streams), one load threshold of 0.9, `Tournament` ×4 on every allowance but the poll | Done; see [`gateway.md`](gateway.md) |
 | The relationship registry (D45) and the presence filter | Done |
 | One room-view rule in Domain, used by BasilBot, IRC, the API and the match list | Done |
 

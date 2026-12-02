@@ -7,14 +7,13 @@ authoritative generated reference for each route is at `https://api.<domain>/doc
 
 | Route | Token | Carries |
 |---|---|---|
-| `GET /v1/matches/{id}` | optional | the match report: the match and its entries (rounds and events) in time order, then what happens in it |
+| `GET /v1/matches/{id}` | required | the match report: the match and its entries (rounds and events) in time order, then what happens in it |
 | `GET /v1/rooms/{id}` | required | the room record: name, settings, slots, host, referees, bans, then each change |
 | `GET /v1/users/{id}/spectate` | required | a player's in-game frames, score and status, as an osu! spectator sees them |
 | `GET /v1/diagnostics` | required | server measurements for every category |
 | `GET /v1/diagnostics/{category}` | required | server measurements for one category |
 
-Only the match report works without a token. A private match is still `404` unless the caller may view it; sending a
-token lets the server apply that rule.
+Every stream needs a token. A private match is `404` unless the caller may view it.
 
 ## Events
 

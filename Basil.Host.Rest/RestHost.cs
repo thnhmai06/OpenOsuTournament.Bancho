@@ -74,17 +74,19 @@ public static class RestHost
 		app.MapDocs();
 		app.MapDocsSite();
 		var v1 = app.MapGroup("/v1");
+		// Only the sign-in is open; every other route of the API needs a token.
 		v1.MapAuth();
-		v1.MapUsers();
-		v1.MapRooms();
-		v1.MapMatches();
-		v1.MapDiagnostics();
-		v1.MapChannels();
-		v1.MapBeatmaps();
-		v1.MapScores();
-		v1.MapContent();
-		v1.MapVersion();
-		v1.MapMenu();
+		var signed = v1.MapGroup("").RequireToken();
+		signed.MapUsers();
+		signed.MapRooms();
+		signed.MapMatches();
+		signed.MapDiagnostics();
+		signed.MapChannels();
+		signed.MapBeatmaps();
+		signed.MapScores();
+		signed.MapContent();
+		signed.MapVersion();
+		signed.MapMenu();
 		v1.MapAliases();
 		app.MapFallback(NoSuchRoute);
 	}

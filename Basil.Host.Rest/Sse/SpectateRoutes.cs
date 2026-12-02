@@ -21,7 +21,7 @@ internal static class SpectateRoutes
 
 	public static void MapSpectate(this RouteGroupBuilder users)
 	{
-		users.MapGet("/{id:int}/spectate", SpectateAsync).RequireToken().Sse()
+		users.MapGet("/{id:int}/spectate", SpectateAsync).Sse()
 			.WithSummary("Stream a player.")
 			.WithDescription("""
 			                 The response is streamed using Server-Sent Events. Opening it spectates the player as an osu! client would: the player sees a spectator, except when they watch themselves, and the spectating privilege applies. A player's block does not prevent it. The stream only watches; it joins no chat channel.

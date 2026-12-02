@@ -47,8 +47,8 @@ public readonly struct ScopedServerSettings
 			{
 				Login = from.RateLimits.Login,
 				Registration = from.RateLimits.Registration,
-				Connections = from.RateLimits.Connections,
-				Rest = from.RateLimits.Rest
+				Actions = from.RateLimits.Actions,
+				Streams = from.RateLimits.Streams
 			}
 		};
 	}

@@ -9,9 +9,6 @@ public enum RateRule : byte
 	/// <summary>Chat messages a user sends.</summary>
 	Chat,
 
-	/// <summary>Changes a user makes through the HTTP API.</summary>
-	RestMutation,
-
 	/// <summary>Accounts registered through the game client, for the whole server.</summary>
 	Registration,
 

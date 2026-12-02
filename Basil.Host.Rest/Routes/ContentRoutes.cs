@@ -16,7 +16,7 @@ internal static class ContentRoutes
 {
 	public static void MapContent(this RouteGroupBuilder v1)
 	{
-		var settings = v1.MapGroup("/settings").WithTags("Settings").RequireToken();
+		var settings = v1.MapGroup("/settings").WithTags("Settings");
 		settings.MapGet("/", GetAllAsync).Returns<object>().WithSummary("Get the server settings.")
 			.WithDescription("Needs the Developer privilege. Groups every setting by category; the same groups are available one at a time through `GET /v1/settings/{category}`.");
 		settings.MapGet("/{category}", GetCategoryAsync).Returns<object>().WithSummary("Get a settings category.")
@@ -26,12 +26,12 @@ internal static class ContentRoutes
 			.WithDescription(
 				"The body holds only the fields to change; nested objects are merged. The change applies at once, except that rate limits already counting a caller keep their old limit until they expire.");
 
-		v1.MapPost("/announce", AnnounceAsync).RequireToken().WithTags("Announcements")
+		v1.MapPost("/announce", AnnounceAsync).WithTags("Announcements")
 			.Takes<AnnounceRequest>().Returns<AnnounceResponse>().WithSummary("Create an announcement.")
 			.WithDescription(
 				"The text in `text` goes to the users listed in `to`, or to everyone online when `to` is empty or absent. The answer counts the users it reached. A user in `to` that does not exist is answered with 404.");
 
-		var screenshots = v1.MapGroup("/screenshots").WithTags("Screenshots").RequireToken();
+		var screenshots = v1.MapGroup("/screenshots").WithTags("Screenshots");
 		screenshots.MapGet("/", ListScreenshotsAsync).Admitted(WorkClass.Listing)
 			.ReturnsList<ScreenshotView>().WithSummary("List screenshots.")
 			.WithDescription("Needs the Moderator privilege. Each item names a screenshot, which `DELETE /v1/screenshots/{id}` removes.");
