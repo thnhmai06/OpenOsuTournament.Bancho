@@ -40,7 +40,7 @@ Each story has an id, the actor, what they do, the rule that must hold, and the 
 | --- | --- |
 | Normal room | A room opened from the osu! client's multiplayer screen, to play together. It exists only while it runs. |
 | Tournament room | A room opened with `!mp make`, `!mp makeprivate` or the API, to host a match that is managed and recorded. |
-| RoomId | The number of a room on the osu! wire (`MatchJoin`, `osump://<RoomId>/<password>`). Reused after the room closes. Only the protocol layer knows it; no user ever sees it. |
+| RoomId | The number of a room on the osu! wire (`MatchJoin`, `osump://<RoomId>/<password>`). Reused after the room closes. A user sees it only for a normal room, which has no MatchId: in its invite link and in the name of its channel (`#mp_r<RoomId>`); every other surface names a room by its MatchId. |
 | MatchId | The number of a tournament room's match. Never reused. It names the tournament room on every surface a user sees: `/v1/rooms/{MatchId}`, `/v1/matches/{MatchId}`, `#mp_<MatchId>`, `!mp`, BasilBot's replies. A normal room has none. |
 | Match report | The record of a tournament match (osu!'s "match history"): results, gameplay and the people in it. Survives the room. |
 | Room record | The live state of an open tournament room: everything needed to watch and manage it, as an observing client sees it. |

@@ -829,8 +829,10 @@ For the owner (2026-12-02, from the W17 triage). None blocks W18 to W22.
   Server-wide: concurrency caps per class unchanged, shed at 0.9, registration 100 per hour, login 5 failures per
   15 minutes then 15 minutes locked. nginx: no per-address request rate on the bancho host, 200 HTTP and 100 IRC
   connections per address, the menu body limit raised to 10 MB.
-* **Q19 (Pass 3 ambiguities).** Open: search-set status numbering, `{cs:` casing, RoomId in invite links and normal
-  room channel names (it must appear there; the glossary changes), presence Supporter bit (answered by Q17).
+* **Q19 (Pass 3 ambiguities).** Answered 2026-12-03: search-set writes the status as bancho.py (osu!api numbering, as
+  develop already does); the direct difficulty is written as `main` did (`{CS: 4 / OD: 8 / AR: 9 / HP: 5}`); RoomId
+  appears in the invite link and channel name of a normal room, and the glossary says so; search-set hides hidden sets
+  like the other osu!direct lines; presence Supporter bit answered by Q17.
 
 ## Roadmap
 
