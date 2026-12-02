@@ -53,4 +53,18 @@
 		<Project Path="Basil.Tests.Shared.Environment/Basil.Tests.Shared.Environment.csproj" />
 		<Project Path="Basil.Tests.LoadTests/Basil.Tests.LoadTests.csproj" />
 	</Folder>
+	<Folder Name="/Tests/Unit/">
+		<Project Path="tests/Shared/Basil.Shared.Tests.csproj" />
+		<Project Path="tests/Protocol/Irc/Basil.Protocol.Irc.Tests.csproj" />
+		<Project Path="tests/Protocol/Game.Stable/Basil.Protocol.Game.Stable.Tests.csproj" />
+		<Project Path="tests/Domain/Basil.Domain.Tests.csproj" />
+	</Folder>
+	<Folder Name="/Tests/Integration/">
+		<Project Path="tests/Infrastructure/Persistence/Basil.Infrastructure.Persistence.Tests.csproj" />
+		<Project Path="tests/Hosts/Rest/Basil.Host.Rest.Tests.csproj" />
+	</Folder>
+	<Folder Name="/Tests/System/">
+		<Project Path="tests/Basil/Basil.Tests.csproj" />
+		<Project Path="tests/Support/Basil.Tests.Support.csproj" />
+	</Folder>
 </Solution>
