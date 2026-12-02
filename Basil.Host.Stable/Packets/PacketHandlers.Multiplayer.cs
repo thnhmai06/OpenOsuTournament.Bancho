@@ -35,13 +35,13 @@ internal sealed partial class PacketHandlers
 			ClientPacketType.MatchChangeSlot => Ask(new ChangeSlot(osu, room, WireMap.SlotFromWire(reader.ReadInt32())), ct),
 			ClientPacketType.MatchReady => Ask(new SetReady(osu, room, true), ct),
 			ClientPacketType.MatchNotReady => Ask(new SetReady(osu, room, false), ct),
-			ClientPacketType.MatchLock => Ask(new ToggleSlotLock(osu, room, WireMap.SlotFromWire(reader.ReadInt32())), ct),
-			ClientPacketType.MatchChangeMods => Ask(new SetMods(osu, room, WireMap.Mods(reader.ReadInt32())),
+			ClientPacketType.MatchLock => AskHost(osu, room, new ToggleSlotLock(osu, room, WireMap.SlotFromWire(reader.ReadInt32())), ct),
+			ClientPacketType.MatchChangeMods => AskHost(osu, room, new SetMods(osu, room, WireMap.Mods(reader.ReadInt32())),
 				ct),
 			ClientPacketType.MatchChangeTeam => Ask(new ToggleTeam(osu, room), ct),
 			ClientPacketType.MatchNoBeatmap => Ask(new SetHasMap(osu, room, false), ct),
 			ClientPacketType.MatchHasBeatmap => Ask(new SetHasMap(osu, room, true), ct),
-			ClientPacketType.MatchStart => Ask(new HostStartRound(osu, room), ct),
+			ClientPacketType.MatchStart => AskHost(osu, room, new HostStartRound(osu, room), ct),
 			ClientPacketType.MatchLoadComplete => Ask(new MarkRoundLoaded(osu, room), ct),
 			ClientPacketType.MatchSkipRequest => Ask(new SkipRound(osu, room), ct),
 			ClientPacketType.MatchFailed => Ask(new FailRound(osu, room), ct),
@@ -49,9 +49,8 @@ internal sealed partial class PacketHandlers
 			ClientPacketType.MatchTransferHost =>
 				TransferHostAsync(osu, room, reader.ReadInt32(), ct),
 			ClientPacketType.MatchInvite => InviteAsync(osu, room, reader.ReadInt32(), ct),
-			ClientPacketType.MatchChangePassword => Ask(
-				new ChangeRoomPassword(osu, room, reader.ReadMatch().Password),
-				ct),
+			ClientPacketType.MatchChangePassword => AskHost(osu, room,
+				new ChangeRoomPassword(osu, room, reader.ReadMatch().Password), ct),
 			ClientPacketType.MatchChangeSettings => ChangeSettingsAsync(osu, room, reader.ReadMatch(),
 				ct),
 			ClientPacketType.MatchScoreUpdate => sender.Send(new RelayScore(osu, room, reader.ReadScoreFrame()), ct).AsTask(),
@@ -62,10 +61,18 @@ internal sealed partial class PacketHandlers
 	private async Task CreateMatchAsync(StableSession osu, RoomStatePacket match,
 		CancellationToken ct)
 	{
-		var (room, result) = await sender.Send(
-			new OpenRoom(osu, match.Name, match.Password, RoomSource.Game, false, SettingsOf(match),
-				await BeatmapOf(match)), ct);
-		if (room is null || result != LobbyResult.Ok) outbox.Send(osu, writer => writer.MatchJoinFail());
+		try
+		{
+			var (room, result) = await sender.Send(
+				new OpenRoom(osu, match.Name, match.Password, RoomSource.Game, false, SettingsOf(match),
+					await BeatmapOf(match)), ct);
+			if (room is not null && result == LobbyResult.Ok) return;
+		}
+		catch (InvalidRoomSettingsException)
+		{
+		}
+
+		outbox.Send(osu, writer => writer.MatchJoinFail());
 	}
 
 	private async Task JoinMatchAsync(StableSession osu, JoinMatchRequest request,
@@ -104,10 +111,32 @@ internal sealed partial class PacketHandlers
 	private async Task ChangeSettingsAsync(StableSession osu, Room room, RoomStatePacket match,
 		CancellationToken ct)
 	{
-		await sender.Send(new ChangeRoomSettings(osu, room,
+		var change = new ChangeRoomSettings(osu, room,
 			new WantedRoomSettings(match.Name, WireMap.Mods(match.Mods), match.FreeMods, await BeatmapOf(match),
 				ModeOf(match), WireMap.Known<GameTeamType>(match.TeamType),
-				WireMap.Known<GameWinCondition>(match.WinCondition))), ct);
+				WireMap.Known<GameWinCondition>(match.WinCondition)));
+		try
+		{
+			await AskHost(osu, room, change, ct);
+		}
+		catch (InvalidRoomSettingsException)
+		{
+			SendState(osu, room);
+		}
+	}
+
+	// A refused host packet gives the client the room as it is, so its screen drops what it changed locally.
+	private async Task AskHost<TMessage>(StableSession osu, Room room, TMessage message, CancellationToken ct)
+		where TMessage : IRequest<RoomActionResult>
+	{
+		if (await sender.Send(message, ct) != RoomActionResult.Ok) SendState(osu, room);
+	}
+
+	private void SendState(StableSession osu, Room room)
+	{
+		if (room.IsClosed) return;
+		var match = StableView.Match(room);
+		outbox.Send(osu, writer => writer.UpdateMatch(match));
 	}
 
 	private Task Ask<TMessage>(TMessage message, CancellationToken ct)
@@ -119,7 +148,7 @@ internal sealed partial class PacketHandlers
 	private Task TransferHostAsync(StableSession osu, Room room, int slot, CancellationToken ct)
 	{
 		return room.Slots.FirstOrDefault(candidate => candidate.Index == WireMap.SlotFromWire(slot)) is { } target && room.PlayerAt(target) is { } player
-			? Ask(new TransferHost(osu, room, player.Record.Id), ct)
+			? AskHost(osu, room, new TransferHost(osu, room, player.Record.Id), ct)
 			: Task.CompletedTask;
 	}
 

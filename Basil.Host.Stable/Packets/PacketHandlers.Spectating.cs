@@ -7,18 +7,18 @@ namespace Basil.Host.Stable.Packets;
 
 internal sealed partial class PacketHandlers
 {
-	private async Task StartSpectatingAsync(StableSession osu, int hostId, CancellationToken ct)
+	private async Task StartSpectatingAsync(Session osu, int hostId, CancellationToken ct)
 	{
 		await sender.Send(new SpectateUser(osu, hostId), ct);
 	}
 
-	private async Task StopSpectatingAsync(StableSession osu, CancellationToken ct)
+	private async Task StopSpectatingAsync(Session osu, CancellationToken ct)
 	{
 		if (registry.FindSpectating(osu) is { } host)
 			await sender.Send(new StopSpectating(osu, host.Record.Id), ct);
 	}
 
-	private async Task ReportSpectatingFailedAsync(StableSession osu, CancellationToken ct)
+	private async Task ReportSpectatingFailedAsync(Session osu, CancellationToken ct)
 	{
 		if (registry.FindSpectating(osu) is { } host)
 			await sender.Send(new ReportSpectatingFailed(osu, host), ct);

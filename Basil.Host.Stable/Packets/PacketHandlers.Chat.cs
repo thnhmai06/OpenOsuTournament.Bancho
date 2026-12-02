@@ -15,21 +15,21 @@ namespace Basil.Host.Stable.Packets;
 
 internal sealed partial class PacketHandlers
 {
-	private async Task JoinChannelAsync(StableSession osu, string name, CancellationToken ct)
+	private async Task JoinChannelAsync(Session osu, string name, CancellationToken ct)
 	{
 		var result = await sender.Send(new JoinChannel(osu, TargetOf(name)), ct);
 		if (result != ChannelJoinResult.Ok && result != ChannelJoinResult.AlreadyMember)
 			outbox.Send(osu, writer => writer.ChannelKick(name));
 	}
 
-	private async Task PartChannelAsync(StableSession osu, string name, CancellationToken ct)
+	private async Task PartChannelAsync(Session osu, string name, CancellationToken ct)
 	{
 		// The client leaves the match and spectator channels together with the match or the host.
 		if (name is StableView.MultiplayerAlias or StableView.SpectatorAlias) return;
 		await sender.Send(new PartChannel(osu, TargetOf(name)), ct);
 	}
 
-	private async Task<bool> MayChatAsync(StableSession osu, CancellationToken ct)
+	private async Task<bool> MayChatAsync(Session osu, CancellationToken ct)
 	{
 		if (admission.Admit(RateRule.Chat, osu).Allowed) return true;
 		outbox.Send(osu, writer => writer.Notification(StableReplies.ChatTooFast));
@@ -58,7 +58,7 @@ internal sealed partial class PacketHandlers
 		};
 	}
 
-	private async Task PublicMessageAsync(StableSession osu, StableMessage message,
+	private async Task PublicMessageAsync(Session osu, StableMessage message,
 		CancellationToken ct)
 	{
 		if (!await MayChatAsync(osu, ct)) return;
@@ -66,7 +66,7 @@ internal sealed partial class PacketHandlers
 		await sender.Send(new PostChatMessage(osu, TargetOf(message.Recipient), text, Action: action), ct);
 	}
 
-	private async Task PrivateMessageAsync(StableSession osu, StableMessage message,
+	private async Task PrivateMessageAsync(Session osu, StableMessage message,
 		CancellationToken ct)
 	{
 		if (await sender.Send(new FindOnlineUser(message.Recipient), ct) is not { } recipient) return;

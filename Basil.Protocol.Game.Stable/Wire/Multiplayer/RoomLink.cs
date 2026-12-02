@@ -17,6 +17,6 @@ public static class RoomLink
 	/// <param name="password">The room's password, empty when it has none.</param>
 	public static string Embed(string name, int wireId, string password)
 	{
-		return $"({name})[{Address(wireId, password)}]";
+		return $"[{Address(wireId, password)} {name}]";
 	}
 }

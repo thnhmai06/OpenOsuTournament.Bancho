@@ -185,9 +185,9 @@ public sealed partial class PacketWriter
 	}
 
 	// packet id: 46
-	public void MatchStart(RoomPacket room)
+	public void MatchStart(RoomPacket room, bool sendPassword = true)
 	{
-		Wrap(ServerPacketType.MatchStart, () => WriteMatchPayload(room, true));
+		Wrap(ServerPacketType.MatchStart, () => WriteMatchPayload(room, sendPassword));
 	}
 
 	// packet id: 48

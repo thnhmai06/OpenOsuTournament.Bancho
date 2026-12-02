@@ -102,12 +102,15 @@ public sealed partial class Room
 			if (PlayerOf(actor) is not { } player)
 				return IsClosed ? RoomActionResult.RoomClosed : RoomActionResult.NotPlaying;
 
+			// The slots that took part, read before the round ends and resets them.
+			var played = Players.Where(seated => SlotOf(seated) is { Status: RoomSlotStatus.Playing or RoomSlotStatus.Complete })
+				.ToList();
 			var (outcome, signal) = State.Rounds.ReportCompleted(player, Now);
 			if (signal is { } s)
 			{
 				if (s.All)
 				{
-					Emit(new RoomRoundCompleted(this, s.Round, s.Slot));
+					Emit(new RoomRoundCompleted(this, s.Round, s.Slot, played));
 					SettleRound();
 				}
 				else

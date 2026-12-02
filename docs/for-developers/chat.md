@@ -75,7 +75,7 @@ Text over `Message.MaxLength` (2000 characters) is truncated by the message rule
 
 ## Private messages
 
-A private message is a post into the recipient's `PmChannel`. It reaches the recipient's open connections except osu!tourney connections. The sender needs effective `Player`; a recipient who is silenced refuses it with `TargetSilenced`.
+A silence also tells every osu! client to wipe the silenced user's messages (packet 94). A private message is a post into the recipient's `PmChannel`. It reaches the recipient's open connections except osu!tourney connections. The sender needs effective `Player`; a recipient who is silenced refuses it with `TargetSilenced`.
 
 The recipient's block and friends-only setting both apply. A sender with effective `Moderator` bypasses those limits. If the recipient has an away message, the same posted-message event carries the automatic reply; a notice does not trigger an away reply.
 

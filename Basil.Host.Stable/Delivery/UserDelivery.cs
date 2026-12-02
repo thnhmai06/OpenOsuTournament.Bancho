@@ -71,6 +71,8 @@ internal sealed class UserSilencedDelivery(SessionRegistry registry, Outbox outb
 	{
 		var seconds = Math.Max(0, (int)(notification.Until - clock.GetUtcNow()).TotalSeconds);
 		outbox.Send(registry.Of(notification.User).Connections, writer => writer.SilenceEnd(seconds));
+		// Every osu! client wipes the silenced user's messages from its chat.
+		outbox.Send(registry.OpenStableClients(), writer => writer.UserSilenced(notification.User.Id));
 		return ValueTask.CompletedTask;
 	}
 }
@@ -133,7 +135,9 @@ internal sealed class SpectatorFailedDelivery(Outbox outbox) : INotificationHand
 {
 	public ValueTask Handle(SpectatorFailed notification, CancellationToken ct)
 	{
-		outbox.Send(notification.Host, writer => writer.SpectatorCantSpectate(notification.Spectator.Record.Id));
+		var id = notification.Spectator.Record.Id;
+		outbox.Send(notification.Host, writer => writer.SpectatorCantSpectate(id));
+		outbox.Send(notification.Host.Spectators, writer => writer.SpectatorCantSpectate(id));
 		return ValueTask.CompletedTask;
 	}
 }

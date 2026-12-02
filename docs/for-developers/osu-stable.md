@@ -64,8 +64,19 @@ operation, so a class each would only add files.
 
 * Packets any osu! or tournament connection may send (logout, stats and presence requests, tournament match info and
   channel joins) are handled first.
-* Packets of a regular osu! client (`StableSession`: status, friends, away message, channels, messages, lobby, spectating,
-  multiplayer) follow; a tourney client does not send them.
+* Packets both kinds of client send (status request, friends, away message, DM block, channels, messages, spectating) go
+  through the same handlers for a `StableSession` and a `TourneySession`. Each tourney session spectates its own player: the
+  spectator is the session, not the account, so several tourney clients of one account watch different players at once
+  (SPEC-3). A tourney client keeps no status or presence filter; `ChangeAction` and `ReceiveUpdates` from it are ignored, the
+  account's status stays the player client's.
+* Packets only a regular osu! client (`StableSession`) sends follow: status, presence filter, beatmap info, lobby,
+  spectator frames and multiplayer.
+* A refused host packet (settings, mods, slot lock, host transfer, password, start) and a room name the rules refuse answer
+  with `UpdateMatch`, so the client drops what it changed locally; a refused `CreateMatch` answers `MatchJoinFail`.
+* A status keeps its mode and text when the client names no beatmap. An invite is written `[osump://id/password name]`; a
+  tourney client receives the password in neither `UpdateMatch` nor `MatchStart`. `MatchComplete` goes to the players who
+  were in the round and the observing tourney clients; "can't spectate" to the host and all its spectators; a silence
+  sends packet 94 (`UserSilenced`) to every osu! client.
 * The presence filter (`ReceiveUpdates`, packet 79) is applied: a client receives another user's presence and stats only
   when its filter includes them (`All`, `Friends` for its friends, `None` for no one; a client always receives its own).
   The default is `All`, so a client that never sends the packet sees everyone. `PresenceAudience` asks each open client

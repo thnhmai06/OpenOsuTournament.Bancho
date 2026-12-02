@@ -66,9 +66,13 @@ public readonly struct ScopedRoomMembers
 			: RoomTargetResult.NotFound;
 	}
 
+	/// <summary>Refuses the invite unless the caller may give it: anyone seated or managing a normal room, only the staff of a tournament room, because the invite carries the room's password.</summary>
 	public RoomInviteResult? RequireInvite()
 	{
-		return _scoped.Require(RoomPrivileges.Player | _scoped.Managers) is null
+		var allowed = _scoped.Room.Kind is RoomKind.Tournament
+			? _scoped.Managers
+			: RoomPrivileges.Player | _scoped.Managers;
+		return _scoped.Require(allowed) is null
 			? null
 			: RoomInviteResult.Denied;
 	}

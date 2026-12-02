@@ -18,7 +18,8 @@ public sealed record RoomRoundAborted(Room Room, Round Round) : RoomRoundEvent(R
 
 public sealed record RoomRoundLoadExpired(Room Room, Round Round, IReadOnlyList<int> Slots) : RoomRoundEvent(Room, Round);
 
-public sealed record RoomRoundCompleted(Room Room, Round Round, int Slot) : RoomRoundEvent(Room, Round);
+public sealed record RoomRoundCompleted(Room Room, Round Round, int Slot, IReadOnlyList<StableSession> Players)
+	: RoomRoundEvent(Room, Round);
 
 public sealed record RoomRoundPlayerLoaded(Room Room, Round Round, int Slot) : RoomRoundEvent(Room, Round);
 

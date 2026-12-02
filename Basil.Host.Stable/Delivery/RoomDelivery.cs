@@ -157,7 +157,7 @@ internal sealed class LobbyRoomClosedDelivery(Lobby lobby, Outbox outbox) : INot
 	public ValueTask Handle(LobbyRoomClosed notification, CancellationToken ct)
 	{
 		var id = notification.Room.WireId;
-		outbox.Send(lobby.Watchers.Concat<Session>(notification.Evicted), writer => writer.DisposeMatch(id));
+		outbox.Send(lobby.WatchersOf(notification.Room).Concat<Session>(notification.Evicted), writer => writer.DisposeMatch(id));
 		return ValueTask.CompletedTask;
 	}
 }
@@ -180,8 +180,8 @@ internal sealed class RoundStartedDelivery(RoomAudience audience, Outbox outbox)
 	public ValueTask Handle(RoomRoundStarted notification, CancellationToken ct)
 	{
 		var match = StableView.Match(notification.Room);
-		var started = notification.Players.Cast<Session>().Concat(notification.Room.Members.Observers);
-		outbox.Send(started, writer => writer.MatchStart(match));
+		outbox.Send(notification.Players, writer => writer.MatchStart(match));
+		outbox.Send(notification.Room.Members.Observers, writer => writer.MatchStart(match, false));
 		audience.Refresh(notification.Room);
 		return ValueTask.CompletedTask;
 	}
@@ -227,11 +227,12 @@ internal sealed class RoundPlayerFailedDelivery(RoomAudience audience) : INotifi
 	}
 }
 
-internal sealed class RoundCompletedDelivery(RoomAudience audience) : INotificationHandler<RoomRoundCompleted>
+internal sealed class RoundCompletedDelivery(RoomAudience audience, Outbox outbox) : INotificationHandler<RoomRoundCompleted>
 {
 	public ValueTask Handle(RoomRoundCompleted notification, CancellationToken ct)
 	{
-		audience.ToRoom(notification.Room, writer => writer.MatchComplete());
+		outbox.Send(notification.Players.Cast<Session>().Concat(notification.Room.Members.Observers),
+			writer => writer.MatchComplete());
 		audience.Refresh(notification.Room);
 		return ValueTask.CompletedTask;
 	}

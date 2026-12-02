@@ -65,6 +65,7 @@ internal sealed partial class PacketHandlers(
 				TourneyLeaveAsync(actor, reader.ReadInt32(), ct),
 			_ when actor is StableSession osu => HandleOsuAsync(osu, packet.Type, packet.Payload, reader,
 				ct),
+			_ when actor is TourneySession => HandleClientAsync(actor, packet.Type, reader, ct) ?? Task.CompletedTask,
 			_ => Task.CompletedTask
 		};
 	}
@@ -76,25 +77,35 @@ internal sealed partial class PacketHandlers(
 		{
 			ClientPacketType.ChangeAction => ChangeActionAsync(osu, reader, ct),
 			ClientPacketType.ReceiveUpdates => ReceiveUpdatesAsync(osu, reader.ReadInt32(), ct),
-			ClientPacketType.RequestStatusUpdate => StatsRequestAsync(osu, [osu.Record.Id], ct),
-			ClientPacketType.FriendAdd => FriendAsync(osu, reader.ReadInt32(), true, ct),
-			ClientPacketType.FriendRemove => FriendAsync(osu, reader.ReadInt32(), false, ct),
-			ClientPacketType.SetAwayMessage => SetAwayAsync(osu, reader.ReadMessage().Text, ct),
-			ClientPacketType.ToggleBlockNonFriendDms => sender
-				.Send(new SetPmPrivate(osu, reader.ReadInt32() == 1), ct).AsTask(),
 			ClientPacketType.BeatmapInfoRequest => BeatmapInfoAsync(osu, reader.ReadBeatmapInfoRequest(),
 				ct),
-			ClientPacketType.ChannelJoin => JoinChannelAsync(osu, reader.ReadOsuString(), ct),
-			ClientPacketType.ChannelPart => PartChannelAsync(osu, reader.ReadOsuString(), ct),
-			ClientPacketType.SendPublicMessage => PublicMessageAsync(osu, reader.ReadMessage(), ct),
-			ClientPacketType.SendPrivateMessage => PrivateMessageAsync(osu, reader.ReadMessage(), ct),
 			ClientPacketType.JoinLobby => sender.Send(new WatchLobby(osu), ct).AsTask(),
 			ClientPacketType.PartLobby => sender.Send(new UnwatchLobby(osu), ct).AsTask(),
-			ClientPacketType.StartSpectating => StartSpectatingAsync(osu, reader.ReadInt32(), ct),
-			ClientPacketType.StopSpectating => StopSpectatingAsync(osu, ct),
-			ClientPacketType.CantSpectate => ReportSpectatingFailedAsync(osu, ct),
 			ClientPacketType.SpectateFrames => ForwardFramesAsync(osu, payload, ct),
-			_ => HandleRoomAsync(osu, type, reader, ct)
+			_ => HandleClientAsync(osu, type, reader, ct) ?? HandleRoomAsync(osu, type, reader, ct)
+		};
+	}
+
+	// What both the player client and a tourney client do: ask for stats, keep friends, away and the DM block,
+	// chat and spectate. A tourney client keeps no status or presence filter of its own; they stay the player client's.
+	private Task? HandleClientAsync(Session actor, ClientPacketType type, PacketReader reader, CancellationToken ct)
+	{
+		return type switch
+		{
+			ClientPacketType.RequestStatusUpdate => StatsRequestAsync(actor, [actor.Record.Id], ct),
+			ClientPacketType.FriendAdd => FriendAsync(actor, reader.ReadInt32(), true, ct),
+			ClientPacketType.FriendRemove => FriendAsync(actor, reader.ReadInt32(), false, ct),
+			ClientPacketType.SetAwayMessage => SetAwayAsync(actor, reader.ReadMessage().Text, ct),
+			ClientPacketType.ToggleBlockNonFriendDms => sender
+				.Send(new SetPmPrivate(actor, reader.ReadInt32() == 1), ct).AsTask(),
+			ClientPacketType.ChannelJoin => JoinChannelAsync(actor, reader.ReadOsuString(), ct),
+			ClientPacketType.ChannelPart => PartChannelAsync(actor, reader.ReadOsuString(), ct),
+			ClientPacketType.SendPublicMessage => PublicMessageAsync(actor, reader.ReadMessage(), ct),
+			ClientPacketType.SendPrivateMessage => PrivateMessageAsync(actor, reader.ReadMessage(), ct),
+			ClientPacketType.StartSpectating => StartSpectatingAsync(actor, reader.ReadInt32(), ct),
+			ClientPacketType.StopSpectating => StopSpectatingAsync(actor, ct),
+			ClientPacketType.CantSpectate => ReportSpectatingFailedAsync(actor, ct),
+			_ => null
 		};
 	}
 
@@ -134,10 +145,9 @@ internal sealed partial class PacketHandlers(
 		var status = new UserStatus
 		{
 			Activity = activity,
-			Detail = hash is { } beatmapHash
-				? new UserStatusDetail(new BeatmapReference(beatmapHash, action.MapId, action.InfoText, null), mode,
-					WireMap.Mods(action.Mods))
-				: null
+			// The mode and the text stay when the client names no beatmap; the reference then has no hash.
+			Detail = new UserStatusDetail(new BeatmapReference(hash ?? default, action.MapId, action.InfoText, null),
+				mode, WireMap.Mods(action.Mods))
 		};
 		await sender.Send(new SetPlayerStatus(osu, status), ct);
 	}
@@ -171,14 +181,14 @@ internal sealed partial class PacketHandlers(
 		});
 	}
 
-	private async Task FriendAsync(StableSession osu, int id, bool add, CancellationToken ct)
+	private async Task FriendAsync(Session osu, int id, bool add, CancellationToken ct)
 	{
 		var target = id;
 		if (add) await sender.Send(new AddFriend(osu, osu.Record.Id, target), ct);
 		else await sender.Send(new RemoveFriend(osu, osu.Record.Id, target), ct);
 	}
 
-	private async Task SetAwayAsync(StableSession osu, string text, CancellationToken ct)
+	private async Task SetAwayAsync(Session osu, string text, CancellationToken ct)
 	{
 		await sender.Send(new SetAwayMessage(osu, string.IsNullOrEmpty(text) ? null : text), ct);
 	}

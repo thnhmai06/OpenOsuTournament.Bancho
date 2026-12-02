@@ -28,11 +28,11 @@ public readonly struct ScopedRoomHostControls
 		return Task.FromResult(Require() ?? _scoped.Room.ChangeSettings(_scoped.Actor, wanted));
 	}
 
-	/// <summary>Changes the password of the room; a tournament room always keeps one.</summary>
+	/// <summary>Changes the password of the room; a tournament room always keeps one, and only its staff may change it, not its host.</summary>
 	/// <param name="password">The new password.</param>
 	public Task<RoomActionResult> ChangePasswordAsync(string password)
 	{
-		return Task.FromResult(Require() ??
+		return Task.FromResult((_scoped.Room.Kind is RoomKind.Tournament ? _scoped.Require(_scoped.Managers) : Require()) ??
 		                       _scoped.Room.Configure(_scoped.Actor, new RoomSettingsChange(Password: password)));
 	}
 
