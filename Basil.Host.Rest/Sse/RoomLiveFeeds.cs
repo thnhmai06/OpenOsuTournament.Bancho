@@ -15,6 +15,9 @@ internal abstract class RoomLiveFeed<TEvent>(SseHub hub) : INotificationHandler<
 		if (notification.Room.MatchId is not { } matchId) return ValueTask.CompletedTask;
 
 		var key = RoomRoutes.KeyOf(matchId);
+		// A private room's change may cost a watcher the view (made private, a referee removed, a player out).
+		if (notification.Room.Settings.IsPrivate)
+			hub.CloseUnless(key, session => notification.Room.CanBeViewedBy(session));
 		if (hub.IsWatched(key)) hub.Publish(key, new { type = "room", room = RoomView.Of(notification.Room) });
 		return ValueTask.CompletedTask;
 	}
@@ -40,17 +43,7 @@ internal sealed class RoomPlayerKickedLiveFeed(SseHub hub) : RoomLiveFeed<RoomPl
 
 internal sealed class RoomPlayerMovedLiveFeed(SseHub hub) : RoomLiveFeed<RoomPlayerMoved>(hub);
 
-/// <summary>Sends the room to its streams when its settings change, and ends the streams of callers who can no longer view it when it becomes private.</summary>
-internal sealed class RoomSettingsLiveFeed(SseHub hub) : RoomLiveFeed<RoomSettingsChanged>(hub)
-{
-	public override ValueTask Handle(RoomSettingsChanged notification, CancellationToken ct)
-	{
-		if (notification.Change.IsPrivate is not null && notification.Room.MatchId is { } matchId)
-			hub.CloseUnless(RoomRoutes.KeyOf(matchId), session => notification.Room.CanBeViewedBy(session));
-
-		return base.Handle(notification, ct);
-	}
-}
+internal sealed class RoomSettingsLiveFeed(SseHub hub) : RoomLiveFeed<RoomSettingsChanged>(hub);
 
 internal sealed class RoomHostLiveFeed(SseHub hub) : RoomLiveFeed<RoomHostChanged>(hub);
 

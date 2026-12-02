@@ -12,12 +12,15 @@ namespace Basil.Host.Rest.Sse;
 internal abstract class MatchLiveFeed<TEvent>(SseHub hub) : INotificationHandler<TEvent>
 	where TEvent : RoomEvent
 {
-	public virtual ValueTask Handle(TEvent notification, CancellationToken ct)
+	public ValueTask Handle(TEvent notification, CancellationToken ct)
 	{
 		// A normal room has no match and no stream.
 		if (notification.Room.MatchId is not { } matchId) return ValueTask.CompletedTask;
 
 		var key = MatchRoutes.KeyOf(matchId);
+		// A private room's change may cost a watcher the view (made private, a referee removed, a player out).
+		if (notification.Room.Settings.IsPrivate)
+			hub.CloseUnless(key, session => notification.Room.CanBeViewedBy(session));
 		if (hub.IsWatched(key) && Of(notification) is { } data) hub.Publish(key, data);
 		return ValueTask.CompletedTask;
 	}
@@ -127,19 +130,8 @@ internal sealed class MatchRefereeRemovedFeed(SseHub hub) : MatchLiveFeed<RoomRe
 	}
 }
 
-/// <summary>Sends the room's settings to the streams of its match, and ends the streams of callers who can no longer view it when it becomes private.</summary>
 internal sealed class MatchSettingsFeed(SseHub hub) : MatchLiveFeed<RoomSettingsChanged>(hub)
 {
-	private readonly SseHub _hub = hub;
-
-	public override ValueTask Handle(RoomSettingsChanged notification, CancellationToken ct)
-	{
-		if (notification.Change.IsPrivate is not null && notification.Room.MatchId is { } matchId)
-			_hub.CloseUnless(MatchRoutes.KeyOf(matchId), session => notification.Room.CanBeViewedBy(session));
-
-		return base.Handle(notification, ct);
-	}
-
 	protected override object Of(RoomSettingsChanged notification)
 	{
 		return new { type = "settings", room = RoomView.Of(notification.Room) };
