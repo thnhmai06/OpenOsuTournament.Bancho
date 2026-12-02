@@ -29,13 +29,13 @@ internal sealed partial class MpCommands
 		}
 
 		targets.Set(context.Sender.Id, room);
-		await context.Reply(BotReply.MpCreatedMatch,
+		// The reply carries the password and the invite link, so only the typist reads it.
+		await context.SayPrivately(context.Replies.Text(BotReply.MpCreatedMatch,
 			new
 			{
 				room = LabelOf(room), name = room.Settings.Name, privacy = isPrivate ? "private" : "public",
 				channel = RoomChannel.NameOf(room), wire = room.WireId, password = room.Settings.Password
-			},
-			ct);
+			}), ct);
 		return true;
 	}
 
