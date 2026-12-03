@@ -1,6 +1,10 @@
 # U1 - Thiết kế kiểm thử hộp đen
 
-Tài liệu thiết kế test case hộp đen cho issue **#13 - U1: Bảng case black-box**, lưu theo quy ước của [`tests/Design/README.md`](README.md) và [`docs/for-developers/testing.md`](../../docs/for-developers/testing.md).
+Tài liệu thiết kế test case hộp đen cho issue **#13 - U1: Bảng case black-box**, lưu theo quy ước của [`tests/Design/README.md`](README.md) và [`docs/how-to/development/write-tests.md`](../../docs/how-to/development/write-tests.md).
+
+> Các mã story (`ACC-4`, `TR-8`, `CHAT-2`, ...) và mục được trích bên dưới thuộc bản đặc tả cũ `docs/user-stories.md`, xem ở
+> [commit acbf9343d](https://github.com/thnhmai06/osuBasil/blob/acbf9343d/docs/user-stories.md). Đặc tả đó nay nằm trong
+> các trang `docs/explanation/` và mô tả hành vi theo code; khi hai bên khác nhau thì trang `docs/explanation/` thắng.
 
 ## Quy tắc áp dụng
 
@@ -107,7 +111,7 @@ Quy ước biên từ `docs/user-stories.md` mục `Glossary: Slot number`, `Cap
 | `BB-39` | `RoomSlots.Resize(size)` | `size = 17`, `MaxPlayers + 1` | Ném `ArgumentOutOfRangeException` | `docs/user-stories.md` `Capacity`: 2 to 16 | Off-point trên size |
 | `BB-40` | `RoomSlots.Seat(player)` | 15/16 slot có người, còn đúng 1 slot mở tại vị trí 16 | `Ok`, xếp người thứ 16 vào slot 16 | `docs/user-stories.md` `Capacity` | Sức chứa từ `Max - 1` lên `Max` |
 | `BB-41` | `RoomSlots.Seat(player)` | Đủ 16/16 người, hoặc đủ `size` và slot trống đều đang khoá | Từ chối bằng `RoomActionResult.Full` | `docs/user-stories.md` `Capacity` | Vượt sức chứa tối đa |
-| `BB-42` | `RoomSlots.Resize` + `Seat` | Người A ngồi ở slot 16, hạ `size = 2` rồi nhận thêm người B | Người A giữ nguyên slot 16 không bị đuổi; còn 1 slot trống mở cho người B | `docs/for-developers/multiplayer.md`; `docs/user-stories.md` | Size đếm slot khả dụng chứ không giới hạn chỉ số slot |
+| `BB-42` | `RoomSlots.Resize` + `Seat` | Người A ngồi ở slot 16, hạ `size = 2` rồi nhận thêm người B | Người A giữ nguyên slot 16 không bị đuổi; còn 1 slot trống mở cho người B | `docs/explanation/multiplayer/multiplayer.md`; `docs/user-stories.md` | Size đếm slot khả dụng chứ không giới hạn chỉ số slot |
 | `BB-43` | `RoomSlots.LockSlot(actor, index)` | `actor` tự khoá slot mình, khoá slot `0`/`17`, khoá slot `1..16` người khác | Slot `0`/`17` -> `SlotNotOpen`; slot mình -> `OwnSlot`; slot người khác -> `Ok` và đuổi người đó ra | `RoomSlots.LockSlot`; `NR-6`, `TR-9` | Phủ biên chỉ số và quy tắc tự tác động |
 
 ---
@@ -122,7 +126,7 @@ Quy ước biên từ `docs/user-stories.md` mục `The two kinds of room`, `TR-
 | `BB-44` | `AddReferee(u1)` | Phòng giải đấu có 0 trọng tài | `RoomActionResult.Ok`; tổng trọng tài = 1 | `docs/user-stories.md` `TR-8` | Biên dưới `0 -> 1` |
 | `BB-45` | `AddReferee(u8)` | Phòng giải đấu có 7 trọng tài, `u8` là người mới | `RoomActionResult.Ok`; tổng trọng tài = 8 | `docs/user-stories.md` `TR-8` | Biên hợp lệ đạt trần 8 |
 | `BB-46` | `AddReferee(u9)` | Phòng giải đấu đã có 8 trọng tài, `u9` là người mới | `RoomActionResult.TooManyReferees`; tổng trọng tài giữ nguyên 8 | `docs/user-stories.md` `TR-8` | Off-point vượt trần |
-| `BB-47` | `AddReferee(creator)` | Phòng giải đấu có 0 hoặc 7 trọng tài, truyền `Creator` | `RoomActionResult.IsCreator` | `docs/for-developers/multiplayer.md` | Creator tách biệt khỏi suất 8 |
+| `BB-47` | `AddReferee(creator)` | Phòng giải đấu có 0 hoặc 7 trọng tài, truyền `Creator` | `RoomActionResult.IsCreator` | `docs/explanation/multiplayer/multiplayer.md` | Creator tách biệt khỏi suất 8 |
 | `BB-48` | `AddReferee(u8)` | Phòng đã có 8 trọng tài, thêm lại chính `u8` đã là trọng tài | `RoomActionResult.AlreadyReferee`, không thêm trùng và không báo nhầm `TooManyReferees` | `RoomMembers.AddReferee` | Kiểm tra thứ tự guard |
 | `BB-49` | `RemoveReferee` + `AddReferee(u9)` | Đang có 8 trọng tài -> xoá 1 người còn 7 -> thêm `u9` | Xoá -> `Ok`; thêm `u9` -> `Ok`, trở lại 8 | `docs/user-stories.md` `TR-8` | Giải phóng suất trọng tài |
 | `BB-50` | `AddReferee(u1)` | Phòng thường `Normal`, số trọng tài = 0 | `RoomActionResult.NotTournament` | `docs/user-stories.md` `The two kinds of room` | Phòng thường trần = 0 |
@@ -131,7 +135,7 @@ Quy ước biên từ `docs/user-stories.md` mục `The two kinds of room`, `TR-
 
 ### 1.5 `SessionRules` 10 s / 300 s / 8 h
 
-Quy ước biên từ `docs/user-stories.md` `ACC-4`, `ACC-5`, `ACC-6`, `Capacity and limits`, và `docs/for-agents/identity-privileges.md`:
+Quy ước biên từ `docs/user-stories.md` `ACC-4`, `ACC-5`, `ACC-6`, `Capacity and limits`, và `docs/explanation/users/identity-and-privileges.md`:
 - Trạng thái theo thời gian im lặng `elapsed = now - LastActiveAt`, dùng `FakeTimeProvider` và tuyệt đối không dùng `Thread.Sleep`:
   - `< 10 s`: `Active`, từ chối đăng nhập mới cùng loại exclusive bằng `Active` / `AlreadyOnline`.
   - `>= 10 s` và `< ExpiresAfter`: `Replaceable`, `GiveWay` đóng phiên cũ với lý do `Replaced` và trả `Ok`.
@@ -142,20 +146,20 @@ Quy ước biên từ `docs/user-stories.md` `ACC-4`, `ACC-5`, `ACC-6`, `Capacit
 | --- | --- | --- | --- | --- | --- |
 | `BB-51` | `Stable` | `0 s`, vừa hoạt động | `StatusAt = Active`; `GiveWay -> Active`; `Heartbeat -> Ok` | `docs/user-stories.md` `ACC-4`; `SessionRules` | Biên 0 |
 | `BB-52` | `Stable` | `9 s` | `StatusAt = Active`; `GiveWay -> Active` | `docs/user-stories.md` `ACC-4` | Biên `10 s - 1 s` |
-| `BB-53` | `Stable` | `9.999 s` | `StatusAt = Active`; `GiveWay -> Active` | `docs/for-agents/identity-privileges.md` | Sub-second off-point dưới 10 s |
-| `BB-54` | `Stable` | `10.000 s` | `StatusAt = Replaceable`; `GiveWay -> Ok`, đóng phiên cũ với `Replaced` | `docs/for-agents/identity-privileges.md` | On-point đúng 10 s |
+| `BB-53` | `Stable` | `9.999 s` | `StatusAt = Active`; `GiveWay -> Active` | `docs/explanation/users/identity-and-privileges.md` | Sub-second off-point dưới 10 s |
+| `BB-54` | `Stable` | `10.000 s` | `StatusAt = Replaceable`; `GiveWay -> Ok`, đóng phiên cũ với `Replaced` | `docs/explanation/users/identity-and-privileges.md` | On-point đúng 10 s |
 | `BB-55` | `Irc` | `10.001 s` | `StatusAt = Replaceable`; `GiveWay -> Ok` với `Replaced` | `docs/user-stories.md` `ACC-6` | Áp dụng cho `Irc` |
 | `BB-56` | `Stable` | `299.999 s` | `StatusAt = Replaceable`; `Heartbeat -> Ok` và gia hạn `LastActiveAt` | `docs/user-stories.md` `ACC-4`; `SessionRules` | Biên `300 s - 1 ms` |
-| `BB-57` | `Stable` | `300.000 s` | `StatusAt = Expired`; `Heartbeat -> Expired` với `TimedOut`; `GiveWay -> Ok` với `TimedOut` | `docs/for-agents/identity-privileges.md` | On-point đúng 300 s |
+| `BB-57` | `Stable` | `300.000 s` | `StatusAt = Expired`; `Heartbeat -> Expired` với `TimedOut`; `GiveWay -> Ok` với `TimedOut` | `docs/explanation/users/identity-and-privileges.md` | On-point đúng 300 s |
 | `BB-58` | `Irc` | `300.000 s` | `StatusAt = Expired`; `Heartbeat -> Expired` với `TimedOut` | `docs/user-stories.md` `ACC-6` | Hạn `Irc` = 300 s |
 | `BB-59` | `StableTourney` | `10.000 s` và `299.999 s` | `IsExclusive = false`; ở 10 s là `Replaceable` nhưng không bị phiên Tourney khác thay thế; ở 299.999 s chưa hết hạn | `docs/user-stories.md` `ACC-5` | Không giới hạn 1 phiên |
 | `BB-60` | `StableTourney` | `300.000 s` | `StatusAt = Expired`; `Heartbeat -> Expired` với `TimedOut` | `docs/user-stories.md` `ACC-5` | Hạn `StableTourney` = 300 s |
 | `BB-61` | `Api` | `300.000 s` | Vẫn còn hạn: `StatusAt = Replaceable`; `Heartbeat -> Ok` | `docs/user-stories.md` `ACC-6` | Không nhầm ngưỡng 300 s |
 | `BB-62` | `Api` | `7 h 59 m 59.999 s` hay `28 799.999 s` | Chưa hết hạn: `StatusAt = Replaceable`; `Heartbeat -> Ok`; resume được bằng token | `docs/user-stories.md` `ACC-6` | Biên `8 h - 1 ms` |
-| `BB-63` | `Api` | `8 h 00 m 00.000 s` hay `28 800 s` | `StatusAt = Expired`; `Heartbeat -> Expired` với `TimedOut` | `docs/for-agents/identity-privileges.md` | On-point đúng 8 h |
+| `BB-63` | `Api` | `8 h 00 m 00.000 s` hay `28 800 s` | `StatusAt = Expired`; `Heartbeat -> Expired` với `TimedOut` | `docs/explanation/users/identity-and-privileges.md` | On-point đúng 8 h |
 | `BB-64` | `Api` | `8 h + 1 ms`, kiểm tra `IsExclusive` | `IsExclusive = false`; `StatusAt = Expired` | `docs/user-stories.md` `ACC-6` | Biên `8 h + 1 ms` |
 | `BB-65` | Bất kỳ | Phiên đã `Ended` ở `t = 5 s`, kiểm tra lại ở `t = 12 s` và `t = 400 s` | Giữ nguyên `Ended`, không chuyển sang `Replaceable`/`Expired`, giữ nguyên `EndedAt` và `Reason` | `Session.cs` contract | Trạng thái kết thúc là bất biến |
-| `BB-66` | `Stable` | `Heartbeat` tại `t = 250 s`, sau đó check ở `t = 549.999 s` vs `t = 550.000 s` | `549.999 s` -> `Replaceable`; `550.000 s` -> `Expired` | `docs/for-agents/identity-privileges.md` | Mốc hết hạn trượt theo `LastActiveAt` |
+| `BB-66` | `Stable` | `Heartbeat` tại `t = 250 s`, sau đó check ở `t = 549.999 s` vs `t = 550.000 s` | `549.999 s` -> `Replaceable`; `550.000 s` -> `Expired` | `docs/explanation/users/identity-and-privileges.md` | Mốc hết hạn trượt theo `LastActiveAt` |
 
 ---
 
@@ -223,7 +227,7 @@ Phân vùng spec:
 
 #### Phần A - Tên user: `UserData.Name`, `NormalizedName`, `TryNormalize`
 
-Phân vùng spec từ `docs/user-stories.md` `ACC-1`, `docs/for-agents/identity-privileges.md`, `bancho.py` `USERNAME` & `validate_username`, và `osu! wiki`:
+Phân vùng spec từ `docs/user-stories.md` `ACC-1`, `docs/explanation/users/identity-and-privileges.md`, `bancho.py` `USERNAME` & `validate_username`, và `osu! wiki`:
 - Ký tự hợp lệ: `a-z`, `A-Z`, `0-9`, `_`, `-`, `[`, `]`, và dấu cách `' '` đơn ở bên trong.
 - So sánh danh tính qua `NormalizedName`: không phân biệt hoa/thường và dấu cách `' '` tương đương `_`.
 - Các điểm cần đối chiếu giữa `bancho.py` và `Basil`:
@@ -236,7 +240,7 @@ Phân vùng spec từ `docs/user-stories.md` `ACC-1`, `docs/for-agents/identity-
 | `BB-103` | Tên tối thiểu chuẩn | `"abc"` | Hợp lệ; `NormalizedName = "abc"` | `osu!`; `UserData.Name` | On-point min = 3 |
 | `BB-104` | Tên tối đa chuẩn | `"Abcdef123456789"` dài 15 ký tự | Hợp lệ; `NormalizedName = "abcdef123456789"` | `bancho.py`; `osu!` | On-point max = 15 |
 | `BB-105` | Chứa đầy đủ nhóm ký tự hợp lệ | `"[a-b c1]"` | Hợp lệ; `NormalizedName = "[a-b_c1]"` | `osu! wiki`: `a-zA-Z0-9_-[] ` | Trường hợp trộn `'_'` và `' '` tách riêng ở `BB-112` |
-| `BB-106` | Dùng chỉ `' '` hoặc chỉ `'_'` | `"Bancho Bot"` và `"bancho_bot"` | Cả hai hợp lệ và cho cùng `NormalizedName = "bancho_bot"` | `docs/for-agents/identity-privileges.md`; `bancho.py` | Bất biến chuẩn hoá tên |
+| `BB-106` | Dùng chỉ `' '` hoặc chỉ `'_'` | `"Bancho Bot"` và `"bancho_bot"` | Cả hai hợp lệ và cho cùng `NormalizedName = "bancho_bot"` | `docs/explanation/users/identity-and-privileges.md`; `bancho.py` | Bất biến chuẩn hoá tên |
 | `BB-107` | Độ dài 2 ký tự | `"ab"` | Theo `bancho.py` thì hợp lệ; theo `UserData.Name` >= 3 thì từ chối | `bancho.py` `{2,15}` vs `UserData.Name` >= 3 | Chênh lệch 2 vs 3 với `bancho.py` |
 | `BB-108` | Độ dài 0-1 ký tự | `""`, `"a"` | Từ chối với `InvalidUserNameException` | `bancho.py`; `osu!` | Cả 2 spec đều cấm |
 | `BB-109` | Độ dài vượt ngưỡng > 15 | `"Abcdef1234567890"` dài 16 ký tự | Từ chối với `InvalidUserNameException` | `bancho.py`; `osu!` | Off-point `max + 1` |
@@ -263,7 +267,7 @@ Phân vùng spec từ `docs/user-stories.md` `ACC-1`, `docs/for-agents/identity-
 | `BB-125` | `GeneralChannelRecord.IsValidName` | Chứa dấu phẩy `,` hoặc NUL `\0` | `"#a,b"`, `"#a\0b"` | `false` | RFC 1459: `,` là dấu tách kênh trong `JOIN` | |
 | `BB-126` | `GeneralChannelRecord.IsValidName` | Chứa ký tự BELL `\x07` | `"#a\x07b"` | Theo RFC 1459: từ chối `false` | RFC 1459 Mục 1.3 và Mục 2.3.1 | `char.IsWhiteSpace('\x07') == false` nên `IsValidName` hiện bỏ lọt `\x07` |
 | `BB-127` | `RoomChannelRules.TryParse` | Kênh phòng giải đấu `#mp_<MatchId>` | `"#mp_1"`, `"#mp_420"` | `TryParse = true` với `1`, `420`; `TryParseNormal = false` | `docs/user-stories.md` `Glossary`; `RoomChannelRules` | |
-| `BB-128` | `RoomChannelRules.TryParseNormal` | Kênh nội bộ phòng thường `#mp_r<WireId>` | `"#mp_r1"`, `"#mp_r99"` | `TryParseNormal = true` với `1`, `99`; `TryParse = false` | `docs/for-developers/multiplayer.md`; `RoomChannelRules` | |
+| `BB-128` | `RoomChannelRules.TryParseNormal` | Kênh nội bộ phòng thường `#mp_r<WireId>` | `"#mp_r1"`, `"#mp_r99"` | `TryParseNormal = true` với `1`, `99`; `TryParse = false` | `docs/explanation/multiplayer/multiplayer.md`; `RoomChannelRules` | |
 | `BB-129` | `RoomChannelRules` | Thiếu phần số sau prefix | `"#mp_"`, `"#mp_r"` | `TryParse = false`; `TryParseNormal = false` | `RoomChannelRules` | |
 | `BB-130` | `RoomChannelRules` | Chứa chữ, dấu âm, dấu `+` hoặc dấu cách | `"#mp_abc"`, `"#mp_-1"`, `"#mp_+1"`, `"#mp_r-5"`, `"#mp_1 "` | `TryParse = false`; `TryParseNormal = false` | `RoomChannelRules` chỉ nhận `'0'..'9'` | Chặn `+1` và `-1` của `int.TryParse` |
 | `BB-131` | `RoomChannelRules` | Số vượt `int.MaxValue` | `"#mp_2147483648"`, `"#mp_r2147483648"` | `false`, không ném `OverflowException` | `RoomChannelRules` | Biên tràn 32-bit |
@@ -363,7 +367,7 @@ Phân vùng spec từ `bancho.py` `app/constants/regexes.py::OSU_VERSION` và `O
 
 ### 3.1 `UserAuthority.Covers` và ma trận quyền `USR-1..12`
 
-Quy tắc spec từ `docs/user-stories.md` mục `Roles`, `Authority over users`, `USR-1..12`, `Permission tables`, `Decisions` #10, #20, #21, #23, #25 và `docs/for-agents/identity-privileges.md` (quyết định owner 2026-12-03):
+Quy tắc spec từ `docs/user-stories.md` mục `Roles`, `Authority over users`, `USR-1..12`, `Permission tables`, `Decisions` #10, #20, #21, #23, #25 và `docs/explanation/users/identity-and-privileges.md` (quyết định owner 2026-12-03):
 - Các privilege là các bit độc lập: mỗi hành động thuộc đúng một bit, không bit nào bao hàm bit khác. `Moderator` quản lý người và nội dung, `Developer` quản lý hệ thống, `Tournament` quản lý multiplayer, `Owner` quản lý staff.
 - Tài khoản staff là tài khoản giữ ít nhất một bit thuộc `{Moderator, Developer, Tournament, Owner}`.
 - `UserAuthority.Covers(actor, target)` chỉ xét đối tượng bị tác động, không xét bit của hành động: trả `true` khi và chỉ khi `target` không giữ bit staff nào, hoặc `actor` giữ `Owner` (kể cả khi `target` là `Owner` khác).
@@ -401,7 +405,7 @@ Quy ước ô điều kiện: `Có` = giữ bit; `Không` = không giữ bit; `*
 | `BB-209` | `Player` / `Developer` / `Tournament` / `Owner` | `Self` | Khoá `Profiles` = ON | Sửa tên, quốc gia, mật khẩu, avatar theo `USR-2` | `Refused - Locked` | `docs/user-stories.md` `USR-2`, Q#20, Q#21 | `Owner` không còn được miễn khoá |
 | `BB-210` | `Moderator` | `Self` | Khoá `Profiles` = ON | Sửa tên, quốc gia, avatar, mật khẩu theo `USR-2` | `Allowed` | `docs/user-stories.md` Q#20 | Bit quản lý khu vực vượt khoá |
 | `BB-211` | `Moderator` | `Player` không giữ bit staff | Khoá `Profiles` = ON hoặc OFF | Sửa hồ sơ/mật khẩu/rank, silence, unsilence, sign-out, cấp/gỡ `Supporter`, xoá tài khoản theo `USR-6..9`, `ACC-9` | `Allowed` | `docs/user-stories.md` `USR-6..9`, `ACC-9`, `Permission tables` | |
-| `BB-212` | `Moderator` (kể cả kèm `Owner`) | `Self` | Không | Tự silence hoặc tự unsilence chính mình | `Refused - NotOutranking` | `docs/for-agents/identity-privileges.md` | Ngoại lệ của quy tắc Self |
+| `BB-212` | `Moderator` (kể cả kèm `Owner`) | `Self` | Không | Tự silence hoặc tự unsilence chính mình | `Refused - NotOutranking` | `docs/explanation/users/identity-and-privileges.md` | Ngoại lệ của quy tắc Self |
 | `BB-213` | `Moderator` không có `Owner` | Tài khoản staff, hoặc bất kỳ | Không | Silence / sửa hồ sơ một staff; hoặc cấp/gỡ `Moderator`, `Developer`, `Tournament`, `Owner` cho bất kỳ ai | Staff target -> `Refused - NotOutranking`; cấp/gỡ bit staff -> `Refused - Denied` | `docs/user-stories.md` `USR-6..10`, Q#10 | |
 | `BB-214` | `Moderator \| Owner` | `Moderator` / `Developer` / `Tournament` / `Owner` khác | Không | Sửa hồ sơ/mật khẩu, silence, sign-out, xoá tài khoản | `Allowed` | `docs/user-stories.md` `Authority over users`, Q#10 | Cần đủ cả hai bit |
 | `BB-215` | `Owner` không có `Moderator` | Bất kỳ, kể cả `Owner` khác | Không | (a) Cấp/gỡ `Moderator`, `Developer`, `Tournament`, `Owner`; (b) silence, sửa hồ sơ, xoá tài khoản, đọc friends/blocks người khác | (a) `Allowed`; (b) `Refused - Denied` | `docs/user-stories.md` `USR-5`, `USR-10`, Q#10 | Owner chỉ quản lý staff; chỉ `Console` đọc friends/blocks người khác |
