@@ -17,7 +17,7 @@ Then set up a working copy with [Make your first change](docs/tutorials/developm
 ## Make the change
 
 1. Open or pick an issue ([Work with issues](docs/how-to/development/work-with-issues.md)).
-2. Create a branch and keep the change to one purpose.
+2. Branch from `main` and keep the change to one purpose.
 3. Follow the rules for [C#](docs/how-to/development/write-csharp.md), [application code](docs/how-to/development/design-application-code.md),
    [tests](docs/how-to/development/write-tests.md) and [documentation](docs/how-to/development/write-documentation.md).
    Formatting and analyzers come from [`.editorconfig`](.editorconfig).
