@@ -282,7 +282,7 @@ object sends a snapshot, then events, until it ends with `closed`. Static resour
 | --- | --- | --- | --- | --- |
 | BOT-1 | Signed in | Uses `!help`, `!roll`, `!where`, `!faq`. | Open to all. | owner |
 | BOT-2 | Moderator | Edits FAQ entries, manages channels with `!channel list/create/set/delete`. | | owner |
-| BOT-3 | Moderator | Silences and unsilences with `!silence <user> <duration> <reason>` and `!unsilence <user>`. | On users under them. New command. | owner |
+| BOT-3 | Moderator | Silences and unsilences with `!silence <user> <duration> <reason>` and `!unsilence <user>`. | A staff target also needs `Owner`. New command. | owner |
 | BOT-4 | Signed in | Runs any command. | With their own privileges, never BasilBot's. | owner |
 | — | — | Not provided: pp commands (`!recent`, `!with`, `!np`), admin commands (`!alert`, `!addpriv`, `!map`). | The API and the console cover them. | owner |
 
