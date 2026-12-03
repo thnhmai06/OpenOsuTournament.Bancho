@@ -42,7 +42,7 @@ internal sealed class ScoreQueries(IBeatmapRepository beatmaps, IScoreRepository
 
 		GameMods? mods = request.Type == LeaderboardType.Mods ? request.Mods : null;
 		var query = new ScoreQuery(BeatmapHash: request.BeatmapHash, Mods: mods, UserIds: userIds,
-			BestPerPlayer: true, Mode: request.Mode);
+			BestPerPlayer: true, PassedOnly: true, Mode: request.Mode);
 		var page = await scores.ListAsync(query, new PageRequest(0, LeaderboardSize), ct);
 		var mine = (await scores.ListAsync(query with { UserIds = new HashSet<int> { me.Id } },
 			new PageRequest(0, 1), ct)).Items.FirstOrDefault();
