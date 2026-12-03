@@ -129,7 +129,7 @@ internal static class OpenApiSetup
 						{
 							["application/json"] = new OpenApiMediaType
 							{
-								Schema = EnvelopeSchemas.OfSuccess(context.Document, StatusCodes.Status200OK,
+								Schema = EnvelopeSchemas.OfSuccess(context.Document!, StatusCodes.Status200OK,
 									new OpenApiSchema { Type = JsonSchemaType.Null, Description = "Always null." })
 							}
 						}

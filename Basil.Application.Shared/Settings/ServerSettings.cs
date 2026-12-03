@@ -369,7 +369,7 @@ public sealed record ServerSettings
 	/// <summary>BasilBot settings.</summary>
 	public sealed record BotSettings
 	{
-		/// <summary>The text a chat message starts with to be a BasilBot command; it must not be empty and the default is <c>!</c>.</summary>
+		/// <summary>A command prefix kept for a later version; it must not be empty. BasilBot commands start with <c>!</c> whatever its value.</summary>
 		public string CommandPrefix
 		{
 			get;
