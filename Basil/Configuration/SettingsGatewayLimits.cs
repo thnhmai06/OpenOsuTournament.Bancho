@@ -15,13 +15,8 @@ public sealed class SettingsGatewayLimits(ISettingsRepository settings)
 		var limits = new GatewayLimits
 		{
 			Poll = source.Poll,
-			Actions = source.Actions,
-			Reads = source.Reads,
-			Uploads = source.Uploads.Requests,
-			UploadBytesPerHour = source.Uploads.BytesPerHour,
-			StreamsOpened = source.Streams.Opened,
-			StreamsOpen = source.Streams.Open,
-			TournamentMultiplier = source.TournamentMultiplier,
+			Windows = source.Windows,
+			Allowances = source.Allowances,
 			InteractiveConcurrency = admission.InteractiveConcurrency,
 			ListingConcurrency = admission.ListingConcurrency,
 			UploadConcurrency = admission.UploadConcurrency,

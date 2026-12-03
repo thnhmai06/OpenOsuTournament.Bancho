@@ -20,6 +20,11 @@ and the time allowed to calculate a score's pp. Policy is edited through the gen
 /v1/settings/{category}`) or the console (`settings <category> show`, `settings <category> set --field value`) and needs
 no restart.
 
+The per-user request allowances (`rateLimits.windows` and `rateLimits.allowances`) are set per privilege: one window per
+category, and for each privilege a count per category. A count left empty is the Player's, a count of 0 or less is
+unlimited, and an account gets the highest count among its privileges. [`gateway.md`](../for-developers/gateway.md) has
+the categories and the defaults.
+
 ## Deployment configuration
 
 ### Files and precedence

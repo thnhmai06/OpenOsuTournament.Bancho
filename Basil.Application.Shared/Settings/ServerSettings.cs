@@ -1,5 +1,7 @@
+using System.Numerics;
 using System.Text.Json.Serialization;
 using Basil.Domain.Content;
+using Basil.Domain.Users;
 using Basil.Shared.Utilities;
 
 namespace Basil.Application.Shared.Settings;
@@ -124,56 +126,191 @@ public sealed record ServerSettings
 		/// <summary>Requests per window of one open osu! client's own poll, counted per session.</summary>
 		public Limit Poll { get; init; } = new(1200, TimeSpan.FromMinutes(1));
 
-		/// <summary>Gameplay, rooms, accounts and every change through the HTTP API, counted once per request.</summary>
-		public Limit Actions { get; init; } = new(120, TimeSpan.FromMinutes(1));
-
-		/// <summary>Listings, searches and leaderboards.</summary>
-		public Limit Reads { get; init; } = new(300, TimeSpan.FromMinutes(1));
-
-		/// <summary>Chat messages, including <c>!mp</c> commands.</summary>
-		public Limit Chat { get; init; } = new(10, TimeSpan.FromSeconds(5));
-
-		/// <summary>Allowances for uploads.</summary>
-		public UploadLimitSettings Uploads { get; init; } = new();
-
-		/// <summary>Allowances for live streams.</summary>
-		public StreamLimitSettings Streams { get; init; } = new();
-
-		/// <summary>The factor of every per-user allowance but the poll for an account with the Tournament privilege.</summary>
-		public int TournamentMultiplier
+		/// <summary>The one window of each per-user allowance, the same for every privilege.</summary>
+		public WindowSettings Windows
 		{
 			get;
-			init => field = Positive(value);
-		} = 4;
+			init => field = value ?? throw new ArgumentNullException(nameof(value));
+		} = new();
+
+		/// <summary>The per-user counts of each privilege; an account gets the highest count among its privileges.</summary>
+		public AllowanceSettings Allowances
+		{
+			get;
+			init => field = value ?? throw new ArgumentNullException(nameof(value));
+		} = new();
 
 		/// <summary>How many requests of each kind of work the server serves at once and when it starts refusing work under load.</summary>
 		public AdmissionLimitSettings Admission { get; init; } = new();
 	}
 
-	public sealed record UploadLimitSettings
+	/// <summary>The window each per-user allowance is counted over.</summary>
+	public sealed record WindowSettings
 	{
-		/// <summary>Uploads per window; one runs at a time.</summary>
-		public Limit Requests { get; init; } = new(30, TimeSpan.FromMinutes(1));
-
-		/// <summary>Bytes a user may upload in an hour, counted from the declared length of each upload.</summary>
-		public long BytesPerHour
+		/// <summary>Window of the actions allowance: gameplay, rooms, accounts and every change through the HTTP API.</summary>
+		public TimeSpan Actions
 		{
 			get;
 			init => field = Positive(value);
-		} = 1L << 30;
+		} = TimeSpan.FromMinutes(1);
+
+		/// <summary>Window of the reads allowance: listings, searches and leaderboards.</summary>
+		public TimeSpan Reads
+		{
+			get;
+			init => field = Positive(value);
+		} = TimeSpan.FromMinutes(1);
+
+		/// <summary>Window of the chat allowance: chat messages, including <c>!mp</c> commands.</summary>
+		public TimeSpan Chat
+		{
+			get;
+			init => field = Positive(value);
+		} = TimeSpan.FromSeconds(5);
+
+		/// <summary>Window of the uploads allowance.</summary>
+		public TimeSpan Uploads
+		{
+			get;
+			init => field = Positive(value);
+		} = TimeSpan.FromMinutes(1);
+
+		/// <summary>Window of the allowance of live streams opened.</summary>
+		public TimeSpan Streams
+		{
+			get;
+			init => field = Positive(value);
+		} = TimeSpan.FromMinutes(1);
 	}
 
-	public sealed record StreamLimitSettings
+	/// <summary>
+	///     The counts of one privilege for each allowance. A count of 0 or less is unlimited; an empty count (<see langword="null" />)
+	///     takes the Player's count.
+	/// </summary>
+	public sealed record PrivilegeAllowance
 	{
-		/// <summary>Live streams a user may open per window.</summary>
-		public Limit Opened { get; init; } = new(60, TimeSpan.FromMinutes(1));
+		/// <summary>Actions per window.</summary>
+		public int? Actions { get; init; }
 
-		/// <summary>Live streams a user may have open at once.</summary>
-		public int Open
+		/// <summary>Reads per window.</summary>
+		public int? Reads { get; init; }
+
+		/// <summary>Chat messages per window.</summary>
+		public int? Chat { get; init; }
+
+		/// <summary>Uploads per window; one runs at a time.</summary>
+		public int? UploadRequests { get; init; }
+
+		/// <summary>Bytes a user may upload in an hour, counted from the declared length of each upload.</summary>
+		public long? UploadBytesPerHour { get; init; }
+
+		/// <summary>Live streams opened per window.</summary>
+		public int? StreamsOpened { get; init; }
+
+		/// <summary>Live streams open at once.</summary>
+		public int? StreamsOpen { get; init; }
+
+		internal bool IsComplete => Actions is not null && Reads is not null && Chat is not null &&
+		                            UploadRequests is not null && UploadBytesPerHour is not null &&
+		                            StreamsOpened is not null && StreamsOpen is not null;
+	}
+
+	/// <summary>The allowances of every privilege, each named by its privilege.</summary>
+	public sealed record AllowanceSettings
+	{
+		private static readonly UserPrivileges[] Held =
+		[
+			UserPrivileges.Player, UserPrivileges.Supporter, UserPrivileges.Moderator, UserPrivileges.Developer,
+			UserPrivileges.Tournament, UserPrivileges.Owner
+		];
+
+		/// <summary>The counts of every account; every count is set, because the other privileges fall back to them.</summary>
+		public PrivilegeAllowance Player
 		{
 			get;
-			init => field = Positive(value);
-		} = 20;
+			init => field = (value ?? throw new ArgumentNullException(nameof(value))).IsComplete
+				? value
+				: throw new ArgumentException("Every count of the Player must be set.", nameof(value));
+		} = new()
+		{
+			Actions = 120, Reads = 300, Chat = 10, UploadRequests = 30, UploadBytesPerHour = 1L << 30,
+			StreamsOpened = 60, StreamsOpen = 20
+		};
+
+		/// <summary>The counts of an account with the Supporter privilege.</summary>
+		public PrivilegeAllowance Supporter
+		{
+			get;
+			init => field = value ?? throw new ArgumentNullException(nameof(value));
+		} = new();
+
+		/// <summary>The counts of an account with the Moderator privilege.</summary>
+		public PrivilegeAllowance Moderator
+		{
+			get;
+			init => field = value ?? throw new ArgumentNullException(nameof(value));
+		} = new() { Actions = 240, Reads = 600 };
+
+		/// <summary>The counts of an account with the Developer privilege.</summary>
+		public PrivilegeAllowance Developer
+		{
+			get;
+			init => field = value ?? throw new ArgumentNullException(nameof(value));
+		} = new() { Actions = 240, Reads = 600 };
+
+		/// <summary>The counts of an account with the Tournament privilege.</summary>
+		public PrivilegeAllowance Tournament
+		{
+			get;
+			init => field = value ?? throw new ArgumentNullException(nameof(value));
+		} = new()
+		{
+			Actions = 480, Reads = 1200, Chat = 40, UploadRequests = 120, UploadBytesPerHour = 4L << 30,
+			StreamsOpened = 240, StreamsOpen = 80
+		};
+
+		/// <summary>The counts of an account with the Owner privilege.</summary>
+		public PrivilegeAllowance Owner
+		{
+			get;
+			init => field = value ?? throw new ArgumentNullException(nameof(value));
+		} = new() { Actions = 240, Reads = 600 };
+
+		/// <summary>
+		///     The count of one allowance for an account holding <paramref name="held" />: the highest among its privileges, where
+		///     an unlimited count wins. Returns 0 for unlimited; otherwise the count is above 0.
+		/// </summary>
+		public T CountOf<T>(UserPrivileges held, Func<PrivilegeAllowance, T?> pick) where T : struct, INumber<T>
+		{
+			var fallback = pick(Player)!.Value;
+			var highest = T.Zero;
+			var any = false;
+			foreach (var privilege in Held)
+			{
+				if (!held.Allows(privilege)) continue;
+
+				var count = pick(Of(privilege)) ?? fallback;
+				if (count <= T.Zero) return T.Zero;
+
+				highest = T.Max(highest, count);
+				any = true;
+			}
+
+			return any ? highest : T.Max(fallback, T.Zero);
+		}
+
+		private PrivilegeAllowance Of(UserPrivileges privilege)
+		{
+			return privilege switch
+			{
+				UserPrivileges.Supporter => Supporter,
+				UserPrivileges.Moderator => Moderator,
+				UserPrivileges.Developer => Developer,
+				UserPrivileges.Tournament => Tournament,
+				UserPrivileges.Owner => Owner,
+				_ => Player
+			};
+		}
 	}
 
 	public sealed record AdmissionLimitSettings
