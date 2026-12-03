@@ -139,14 +139,31 @@ internal mechanisms.
 
 #### Description
 
-Use Markdown paragraphs in this order:
+The description adds the business context the rest of the operation cannot show. English Markdown, short.
 
-1. what the endpoint provides
-2. important special cases
-3. related or live endpoints
-4. important errors
+* Say what the operation is for and how it behaves in business terms.
+* Write only what the summary, parameters, schemas, responses (every error code is listed there) and security do not
+  already show; never repeat them.
+* Prefer, when they apply: **Preconditions**, **Business Rules**, **Behavior**, **Side Effects**, **Constraints**,
+  **Special Cases**. Use them as bold labels over bullet lists when there is more than one point; there is no fixed
+  template, so leave out what does not apply.
+* Write only what the implementation guarantees; nothing guessed.
+* Use the same terms as the rest of the API (user, room, creator, referee, host, beatmapset, ...).
+* With nothing useful to add, keep it to one sentence or leave it out.
 
-Do not restate information already represented by the OpenAPI schema, such as the HTTP method, path, ordinary parameter definitions, or declared response type.
+```csharp
+.WithSummary("Kick Room Player")
+.WithDescription("""
+                 Removes a player from a tournament room.
+
+                 **Business Rules**
+                 - Only the creator and the referees can kick; a user with the Tournament privilege can in every tournament room.
+                 - The creator and the referees cannot be kicked.
+
+                 **Side Effects**
+                 - The player leaves the room and their slot opens.
+                 """)
+```
 
 Prefer raw strings for multi-paragraph descriptions.
 
