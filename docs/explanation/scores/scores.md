@@ -82,7 +82,8 @@ second request is answered busy. A score whose beatmap the server does not hold 
 
 A beatmap has a leaderboard only when its beatmapset is `Ranked`, `Approved` or `Loved` (see
 [Beatmap ingestion](../beatmaps/beatmap-ingestion.md)); for any other status the board is empty. The board lists up to
-50 players, one score per player, the highest score first, earlier plays winning a tie. It is asked for in a game mode
+50 players, one passed score per player, the highest score first, earlier plays winning a tie. A failed play is stored
+but never shown on a board. It is asked for in a game mode
 and in one of five views:
 
 | View | Lists |
