@@ -44,6 +44,8 @@ internal static class DiagnosticsRoutes
 			                 - The caller has the Developer privilege.
 			                 """);
 		diagnostics.MapPost("/{category}/{**action}", ActionAsync)
+			.Returns<ClearedCachesView>(description: "What `caches/clear` deleted; null for the other actions.",
+				nullable: true)
 			.Refuses(DiagnosticsCommandResult.Denied).Fails(RestErrors.NoSuchDiagnosticsAction, RestErrors.GcRateLimited)
 			.WithSummary("Run Maintenance Action")
 			.WithDescription("""
@@ -118,7 +120,7 @@ internal static class DiagnosticsRoutes
 				return collected == DiagnosticsCommandResult.Ok ? Api.Done("Garbage collected") : collected.Refusal();
 			case "caches/clear":
 				var (cleared, deleted) = await sender.Send(new ClearCaches(actor), context.RequestAborted);
-				return cleared == DiagnosticsCommandResult.Ok ? Api.Ok(new { deleted }, "Cache cleared") : cleared.Refusal();
+				return cleared == DiagnosticsCommandResult.Ok ? Api.Ok(new ClearedCachesView(deleted), "Cache cleared") : cleared.Refusal();
 			case "exceptions/reset":
 				var reset = await sender.Send(new ResetExceptions(actor), context.RequestAborted);
 				return reset == DiagnosticsCommandResult.Ok ? Api.Done("Exceptions reset") : reset.Refusal();
@@ -127,3 +129,7 @@ internal static class DiagnosticsRoutes
 		}
 	}
 }
+
+/// <summary>What clearing the caches removed.</summary>
+/// <param name="Deleted">The number of cached files deleted.</param>
+public sealed record ClearedCachesView(int Deleted);

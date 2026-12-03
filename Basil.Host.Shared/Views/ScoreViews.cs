@@ -11,7 +11,7 @@ namespace Basil.Host.Shared.Views;
 /// <param name="Mods">The mods the player played with.</param>
 /// <param name="TotalScore">The total score.</param>
 /// <param name="MaxCombo">The highest combo reached.</param>
-/// <param name="Accuracy">The accuracy as a fraction from 0 to 1.</param>
+/// <param name="Accuracy">The accuracy as a percentage from 0 to 100.</param>
 /// <param name="Grade">The grade of the play.</param>
 /// <param name="Passed">Whether the play was passed.</param>
 /// <param name="FullCombo">Whether the play had no combo break.</param>

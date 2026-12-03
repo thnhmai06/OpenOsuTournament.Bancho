@@ -9,10 +9,11 @@ public static class ResponseExtensions
 	/// <param name="builder">The route.</param>
 	/// <param name="status">The status of the success answer.</param>
 	/// <param name="description">What <c>data</c> holds, for a type that does not say it itself.</param>
+	/// <param name="nullable">Whether <c>data</c> can also be null, as when only some calls of the route return it.</param>
 	public static RouteHandlerBuilder Returns<TData>(this RouteHandlerBuilder builder, int status = 200,
-		string? description = null)
+		string? description = null, bool nullable = false)
 	{
-		return builder.WithMetadata(new ResponseData(typeof(TData), false, status, description));
+		return builder.WithMetadata(new ResponseData(typeof(TData), false, status, description, nullable));
 	}
 
 	/// <summary>Declares that <c>data</c> in the success answer is a page of a list of the type.</summary>
@@ -107,7 +108,8 @@ public static class ResponseExtensions
 	}
 }
 
-public sealed record ResponseData(Type Type, bool IsList, int Status = 200, string? Description = null);
+public sealed record ResponseData(Type Type, bool IsList, int Status = 200, string? Description = null,
+	bool Nullable = false);
 
 public sealed record RequestBody(Type Type, bool Required = true);
 

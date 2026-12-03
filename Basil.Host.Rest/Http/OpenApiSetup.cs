@@ -265,6 +265,9 @@ internal static class OpenApiSetup
 		if (data.Status == StatusCodes.Status202Accepted)
 			payload = new OpenApiSchema { Type = JsonSchemaType.Null, Description = "Always null; the work goes on after the answer." };
 		if (data.Description is not null && payload is OpenApiSchema described) described.Description = data.Description;
+		if (data.Nullable)
+			payload = new OpenApiSchema
+				{ Description = data.Description, AnyOf = [payload, new OpenApiSchema { Type = JsonSchemaType.Null }] };
 		if (payload is OpenApiSchema { Type: JsonSchemaType.Array, Description: null } list)
 			list.Description = data.IsList ? "The items of the page." : "The items.";
 		return new OpenApiResponse

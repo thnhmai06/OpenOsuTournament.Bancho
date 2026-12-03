@@ -144,6 +144,7 @@ internal static class ApiSamples
 		[RoomRoute + "addref"] = SampleRooms.Room with
 			{ Referees = [SampleUsers.Ref(SampleUsers.Kuroneko), SampleUsers.Ref(SampleUsers.Lumen)] },
 		[RoomRoute + "removeref"] = SampleRooms.Room with { Referees = [] },
+		["POST /v1/diagnostics/{category}/{action}"] = new ClearedCachesView(128),
 		["GET /v1/diagnostics"] = SampleContent.DiagnosticsAll,
 		["GET /v1/diagnostics/{category}"] = SampleContent.DiagnosticsProcess
 	};
@@ -230,8 +231,8 @@ internal static class ApiSamples
 			"otherId" => pattern.Contains("/blocks/") ? SampleUsers.TrollVex.Id : SampleUsers.Aki.Id,
 			"entry" => SampleContent.FaqEntry,
 			"image" => pattern.Contains("/seasonals/") ? SampleContent.SeasonalImage : SampleContent.BannerImage,
-			"category" => area == "settings" ? "general" : method == "POST" ? "gc" : "process",
-			"action" => "collect",
+			"category" => area == "settings" ? "general" : method == "POST" ? "caches" : "process",
+			"action" => "clear",
 			"name" => "%23osu",
 			"query" => area switch
 			{

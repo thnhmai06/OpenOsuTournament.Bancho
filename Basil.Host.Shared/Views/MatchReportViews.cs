@@ -82,7 +82,7 @@ public sealed record RoundVerdictView(
 /// <param name="Team">The team of the player; null in a round where players compete alone.</param>
 /// <param name="TotalScore">The total score.</param>
 /// <param name="MaxCombo">The highest combo reached.</param>
-/// <param name="Accuracy">The accuracy as a fraction from 0 to 1.</param>
+/// <param name="Accuracy">The accuracy as a percentage from 0 to 100.</param>
 /// <param name="Grade">The grade of the play.</param>
 /// <param name="Passed">Whether the play was passed.</param>
 /// <param name="ScoreId">The id of the score, which <c>GET /v1/scores/{id}</c> reads.</param>

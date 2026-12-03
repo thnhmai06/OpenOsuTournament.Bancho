@@ -62,6 +62,7 @@ internal static partial class ApiExamples
 			StatusCodes.Status202Accepted => route.StartsWith("POST /v1/scores", StringComparison.Ordinal)
 				? "Calculation started"
 				: "Reload started",
+			_ when route == "POST /v1/diagnostics/{category}/{action}" => "Cache cleared",
 			_ when data is null => "Operation successful",
 			_ when route.StartsWith("PATCH", StringComparison.Ordinal) => "Updated successfully",
 			_ => "Retrieval successful"
