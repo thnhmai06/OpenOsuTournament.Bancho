@@ -42,6 +42,6 @@ public sealed record MatchQuery(bool? Ended = null, bool? Private = null, int? V
 	public MatchQuery LimitTo(UserPrivileges effective, UserRecord viewer)
 	{
 		ArgumentNullException.ThrowIfNull(viewer);
-		return effective.Allows(UserPrivileges.Tournament) || effective.ReadsEveryTournamentMatch ? this : this with { VisibleTo = viewer.Id };
+		return effective.ReadsEveryTournamentMatch ? this : this with { VisibleTo = viewer.Id };
 	}
 }

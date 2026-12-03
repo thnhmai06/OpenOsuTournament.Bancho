@@ -24,7 +24,7 @@ internal static class MatchRoutes
 
 			                 **Business Rules**
 
-			                 - A private match is listed only to those who took part in it or manage it, and to users with the Tournament, Moderator or Owner privilege.
+			                 - A private match is listed only to those who took part in it or manage it, and to users with the Tournament privilege.
 			                 """);
 		matches.MapGet("/{id:int}", ReportAsync).Sse().Fails(RestErrors.NoSuchMatch, RestErrors.TooManyStreams)
 			.Emits(

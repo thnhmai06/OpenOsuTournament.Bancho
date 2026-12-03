@@ -16,7 +16,7 @@ public readonly struct ScopedUserSessions(SessionRegistry registry, ScopedUser s
 		SessionFilter state = SessionFilter.Any, IReadOnlyList<SessionType>? types = null,
 		CancellationToken ct = default)
 	{
-		var (user, refusal) = await GuardAsync(false, ct);
+		var (user, refusal) = await GuardAsync(ct);
 		if (user is null) return (refusal, null);
 
 		var sessions = await registry.Of(user.Record).ListAsync(actor, page, state, types, ct);
@@ -26,7 +26,7 @@ public readonly struct ScopedUserSessions(SessionRegistry registry, ScopedUser s
 	public async Task<(UserActionResult Result, SessionRecord? Session)> GetAsync(long id,
 		CancellationToken ct = default)
 	{
-		var (user, refusal) = await GuardAsync(false, ct);
+		var (user, refusal) = await GuardAsync(ct);
 		if (user is null) return (refusal, null);
 
 		var (outcome, session) = await registry.Of(user.Record).GetAsync(actor, id, ct);
@@ -35,21 +35,20 @@ public readonly struct ScopedUserSessions(SessionRegistry registry, ScopedUser s
 
 	public async Task<UserActionResult> CloseAsync(long id)
 	{
-		var (user, refusal) = await GuardAsync(true);
+		var (user, refusal) = await GuardAsync();
 		return user is null ? refusal : await registry.Of(user.Record).CloseAsync(id);
 	}
 
 	public async Task<UserActionResult> CloseAllAsync(bool keepCurrent = true)
 	{
-		var (user, refusal) = await GuardAsync(true);
+		var (user, refusal) = await GuardAsync();
 		return user is null ? refusal : await registry.Of(user.Record).CloseAllAsync(actor, keepCurrent);
 	}
 
-	// Another account's sessions need the privilege (Moderator to read, Moderator or Owner to close); nothing is read before it is held.
-	private async Task<(User? User, UserActionResult Refusal)> GuardAsync(bool closing,
-		CancellationToken ct = default)
+	// Another account's sessions need Moderator; nothing is read before it is held.
+	private async Task<(User? User, UserActionResult Refusal)> GuardAsync(CancellationToken ct = default)
 	{
-		if (!scoped.IsSelf && !(closing ? scoped.ManagesPeople : !scoped.Lacks(UserPrivileges.Moderator)))
+		if (!scoped.IsSelf && !scoped.ManagesPeople)
 			return (null, UserActionResult.Denied);
 		if (await scoped.ResolveAsync(ct) is not { } user) return (null, UserActionResult.NotFound);
 

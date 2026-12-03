@@ -23,7 +23,7 @@ internal static class ContentRoutes
 			                 Shows every server setting, grouped by category.
 
 			                 **Business Rules**
-			                 - Only a Moderator, Developer or Owner can read settings.
+			                 - Only a Developer can read settings.
 			                 """);
 		settings.MapGet("/{category}", GetCategoryAsync).Returns<object>().ReturnsSettings(false).Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.NoSuchSettingsCategory)
@@ -32,7 +32,7 @@ internal static class ContentRoutes
 			                 Shows one category of the server settings.
 
 			                 **Business Rules**
-			                 - Only a Moderator, Developer or Owner can read settings.
+			                 - Only a Developer can read settings.
 			                 """);
 		settings.MapPatch("/{category}", PatchCategoryAsync)
 			.Takes<object>().Returns<object>().ReturnsSettings(false).Refuses(ServerActionResult.Denied)
@@ -42,9 +42,7 @@ internal static class ContentRoutes
 			                 Changes server settings; the body holds only the fields to change, and nested objects are merged.
 
 			                 **Business Rules**
-			                 - A Moderator can change the sections about people: account, profile and room locks, sign-in, registration, request and stream limits.
-			                 - A Developer can change the technical sections, and an Owner both.
-			                 - A change that touches a section the caller may not change is refused as a whole.
+			                 - Only a Developer can change settings, every section of them and the locks.
 
 			                 **Side Effects**
 			                 - The change applies at once.
@@ -58,7 +56,7 @@ internal static class ContentRoutes
 			                 Sends a notice to users' osu! clients.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can announce.
+			                 - Only a Moderator can announce.
 			                 - `to` lists the recipients; when it is empty or absent the notice goes to every open osu! client and is also posted in the announcement channel as BasilBot. The count in the answer is the osu! clients told.
 
 			                 **Special Cases**
@@ -73,7 +71,7 @@ internal static class ContentRoutes
 			                 Lists the screenshots users have uploaded.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can list them.
+			                 - Only a Moderator can list them.
 			                 """);
 		screenshots.MapDelete("/{id}", DeleteScreenshotAsync)
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound).WithSummary("Delete Screenshot")
@@ -81,7 +79,7 @@ internal static class ContentRoutes
 			                 Removes a screenshot.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can delete screenshots.
+			                 - Only a Moderator can delete screenshots.
 			                 """);
 	}
 

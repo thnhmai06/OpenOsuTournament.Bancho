@@ -17,7 +17,7 @@ public readonly struct ScopedBeatmapset
 		return ScopedPrivileges.Lacks(Privileges, required);
 	}
 
-	private bool ManagesBeatmapsets => !Lacks(UserPrivileges.Moderator) || !Lacks(UserPrivileges.Owner);
+	private bool ManagesBeatmapsets => !Lacks(UserPrivileges.Moderator);
 
 	internal ScopedBeatmapset(Beatmapset beatmapset, IActor actor)
 	{

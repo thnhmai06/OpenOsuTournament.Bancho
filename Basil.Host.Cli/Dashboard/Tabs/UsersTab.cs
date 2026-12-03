@@ -94,7 +94,7 @@ internal sealed class UsersTab : ITabView, ISelectable, ISearchable
 	                            Words match the name (ignoring case) or the exact id.
 	                            country=usvn     only these countries (two-letter codes, joined)
 	                            privilege=player,supporter  only accounts granted all these privileges
-	                            deleted=1|0|*    only deleted, only existing (the default), or both (owner only)
+	                            deleted=1|0|*    only deleted, only existing (the default), or both (moderators only)
 	                            Example: country=vn privilege=supporter bob
 	                            """;
 

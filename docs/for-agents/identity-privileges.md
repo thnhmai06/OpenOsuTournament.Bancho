@@ -8,9 +8,9 @@ touching users, connections, privileges, silences or the bot.
   client knows and are sent to it as they are. They are stored on the account. There are no
   finer privileges beneath them and nothing is derived: a check asks for the privilege that owns the action. A new
   account holds `Player | Supporter` (fixed, not a setting). `Player` is never removed: Domain refuses a set of
-  privileges without it. Nothing implies another privilege (granting `Tournament` does not add `Supporter`), so an
-  owner who must act on everyone is granted every privilege. Moderator, Developer and Tournament are three separate
-  branches under Owner. Which privilege owns which action is [`privileges.md`](../for-developers/privileges.md); the
+  privileges without it. Privileges are independent bits: each action belongs to one, nothing implies another (granting
+  `Tournament` does not add `Supporter`, `Owner` adds nothing), and an account that must do everything is granted every
+  privilege. Which privilege owns which action is [`privileges.md`](../for-developers/privileges.md); the
   specification is [`user-stories.md`](../user-stories.md).
 * **Room privileges are a separate concept.** `RoomPrivileges` (Domain) is the set of roles a user holds in one room (creator, referee, host, seated player). It is derived per room, never stored, and no account privilege is derived from it. A room scope only starts from the account's effective `UserPrivileges` (`Tournament` holds the creator role in every tournament room and no role in a normal room, a missing `Player` holds no role). See [`multiplayer.md`](../for-developers/multiplayer.md).
 * **Privilege checks require every bit** (`UserPrivileges.Allows`); an empty requirement is satisfied. A refusal is the
@@ -23,36 +23,33 @@ touching users, connections, privileges, silences or the bot.
   someone who holds the matching privilege (`Moderator` for messages, `Tournament` for invitations and spectating). Every "prevent unless a higher privilege" rule follows this pattern.
 * **Chat administration is a privilege, not an IRC mode.** Creating, configuring and deleting a general channel
   (through the API or `!channel`) needs `Moderator`; sending an announcement needs `Moderator`. The menu, banners, seasonal
-  backgrounds, icon and FAQ need `Moderator` or `Owner`; the settings are split into people sections (`Moderator`) and
-  technical sections (`Developer`), `Owner` holds both.
+  backgrounds, icon and FAQ need `Moderator`; every section of the settings and the locks need `Developer`.
   Nobody manages a channel with `TOPIC`/`MODE`, and an IRC operator prefix grants nothing.
 * **Moderation history is a log.** Silencing, lifting a silence, adding a note and viewing a user's sessions append a `ModerationLog` entry (action, `actor`, target, reason, timestamp). The log is for
   people; it never affects a privilege.
-* **Hierarchy ("under").** An action aimed at another user (silence, unsilence, set privileges, set password,
-  revoke sessions) requires the target to be **under** the actor, a Domain rule (`UserAuthority.Covers`): an Owner
-  covers every account that is not an Owner; a Moderator covers an account that holds none of Moderator, Developer,
-  Tournament and Owner; every other holder covers nobody. Acting on oneself is exempt, except that nobody silences or
-  unsilences themselves. A Moderator grants or removes only `Supporter`; every other bit is the Owner's, who may grant
-  every privilege except that `Player` is never removed. Account creation keeps "only privileges the actor holds".
-* **Profile changes and ranks are not under the hierarchy** (owner decision 2026-12-03). Changing a name, country or
-  avatar needs only the account itself, or `Moderator` or `Owner` on any account, those of other staff and one's own
-  included; BasilBot's profile and an Owner's are the exceptions, changed only by an Owner (an Owner's also by itself) or
-  the console, a Moderator without `Owner` gets `NotOutranking`. Ranks (one integer from 0 per game mode, stored with the account; 0 shows no rank, duplicates allowed) are
-  set by hand by the same actors on any account but BasilBot's (`SystemAccount`). Password, silence, sign-out and
-  privileges keep the "under" rule above.
+* **Staff targets need `Owner`.** An action aimed at another user (name, country, avatar, rank, password, silence,
+  unsilence, sign-out, set privileges, delete) needs the privilege of the action and, when the target is a staff account
+  (it holds `Moderator`, `Developer`, `Tournament` or `Owner`), `Owner` too, a Domain rule (`UserAuthority.Covers`):
+  a target without a staff privilege is covered by everyone, a staff target only by an actor that holds `Owner`, Owners
+  included. Acting on oneself is exempt, except that nobody silences or unsilences themselves. `Supporter` is the
+  Moderator's to grant or remove; the staff privileges are the Owner's, on any account, and `Player` is never removed.
+  Account creation needs `Moderator`, and a staff privilege at creation needs `Owner` besides (owner decision 2026-12-03).
+  Ranks (one integer from 0 per game mode, stored with the account; 0 shows no rank, duplicates allowed) are set by hand
+  by a `Moderator` on any account but BasilBot's (`SystemAccount`), under the same staff rule.
 * **Changing an account closes its sessions.** Deleting a user publishes `UserDeleted`; changing a user's privileges
   publishes `UserPrivilegesChanged`. The Sessions module reacts by closing all of that user's sessions, or only those the
   new privileges no longer allow. The effective privileges change at once, because a session reads the live `User`; the
   connection closes one event-queue step later.
 * **BasilBot is the server's voice.** The server has one fixed user, id 1. At startup it makes sure id 1 is the bot: it
-  takes over an existing id (restoring a deleted account under the default name, keeping a live one's name and country,
-  setting its privileges to `Player | Moderator`, removing its password and silence and closing its sessions) or creates it
-  with the Vietnam flag. This is the one
+  takes over an existing id (restoring a deleted account under the default name with every privilege, keeping a live one's
+  name, country and privileges, removing its password and silence and closing its sessions) or creates it with every
+  privilege and the Vietnam flag. This is the one
   account the server creates and the one id it chooses. The bot is a friend of everybody. Nobody can sign in as it or
   act for it (no login, no presentable token, no delegation); its record is fixed (not deleted, silenced, given
-  privileges or a password, or disconnected), while its metadata (name, country, avatar) is editable. It never passes a
-  privilege check because it never asks for anything; its `Moderator` privilege is for display only (how a client shows
-  it), and its own connections act with no privileges. It is a module (`Application.Bot` and
+  a password, ranked or disconnected), while its metadata (name, country, avatar) and its privileges are editable like any
+  account's; while it holds a staff privilege it is a staff account, so changing it needs `Owner` besides the privilege
+  of the action. It never passes a privilege check because it never asks for anything; its privileges are for display
+  only (how a client shows it), and its own connections act with no privileges. It is a module (`Application.Bot` and
   `Infrastructure.Bot`) bound to user id 1. It is online with exactly one Stable and one Irc
   session, opened by the server with no transport behind them, and has no session type of its own: they are an
   ordinary `StableSession` and `IrcSession` that `Session.IsServerOwned` marks (the session of bot id 1).
@@ -68,7 +65,7 @@ touching users, connections, privileges, silences or the bot.
 * **There is no delegation.** No account acts for another. An outside tool signs in with its own account and privileges.
 * **Accounts come from registration, staff creation or the console.** Nobody is granted privileges for being first;
   a new account gets the defaults and more only by being granted. Anyone without an account may register one unless the
-  `Accounts` lock is set. REST has no self-registration: `POST /v1/users` is for `Owner`. The server creates no
+  `Accounts` lock is set. REST has no self-registration: `POST /v1/users` is for `Moderator` (a staff privilege at creation needs `Owner` besides). The server creates no
   account by itself; the first administrator is made by the operator with a console command.
 * **The console is the operator's entry point.** It runs in `Basil.Host.Cli`, as the dashboard command box or as
   `Basil.Host <command>` from a shell. It acts through `SessionRegistry.OperateAsync`, which returns an `OperatorSession`:
@@ -78,13 +75,13 @@ touching users, connections, privileges, silences or the bot.
   itself says (a message with no actor) and what its own osu! and IRC sessions post are never parsed as commands, so
   no reply can start a command. It
   is the **one entry point that skips privilege checks**, because whoever sits at the console owns the machine; BasilBot
-  itself acts with no privileges (its `Moderator` is display only).
-* **Locks freeze an area for everyone but an Owner.** `ServerSettings.Locks` is one flags enum: `Accounts`
+  itself acts with no privileges (its privileges are display only).
+* **Locks freeze an area for the users who act on themselves.** `ServerSettings.Locks` is one flags enum: `Accounts`
   (registration), `Rooms` (opening a room of either kind), `Beatmapsets` (upload and delete on every entry point, while
-  the file watcher keeps running) and `Profiles` (a user changing their own username, country, avatar or password; a
-  Moderator or Owner is not held by it and may change an account under them). A set lock holds every actor except one
-  with `Owner` (owner decision 2026-12-02); no other privilege exempts. Registration has no actor, so `Accounts` holds
-  everyone who signs up. A lock covers create, change and delete. It is checked in Application, never in a transport,
+  the file watcher keeps running) and `Profiles` (a user changing their own username, country, avatar or password). A set lock holds every actor except one that holds
+  the privilege that manages the area (owner decision 2026-12-03): `Moderator` for `Accounts`, `Profiles` and
+  `Beatmapsets`, `Tournament` for `Rooms`; `Owner` passes no lock by itself. `LocksExtensions.LocksOut` is the one place
+  of that mapping. Registration has no actor, so `Accounts` holds everyone who signs up. A lock covers create, change and delete. It is checked in Application, never in a transport,
   and refuses with a `Locked` outcome.
 * **Sessions and tokens.** One concept covers a sign-in, its token and its connection: the `Session`, one row in
   `sessions` with the auth data and the connection data together. There is no separate connection table, no connection

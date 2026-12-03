@@ -10,19 +10,19 @@ public enum UserPrivileges : byte
 	/// <summary>Every account holds it and it can never be removed: plays, chats, spectates, joins and creates rooms, submits scores and uploads. Manages nothing.</summary>
 	Player = 1 << 0,
 
-	/// <summary>People management: acts on accounts under it, silences, manages content (beatmaps, channels, announcements, menu, FAQ, screenshots) and the people sections of the settings.</summary>
+	/// <summary>People and content management: creates, changes, silences and deletes accounts that hold no staff privilege, grants Supporter, and manages content (beatmaps, channels, announcements, menu, FAQ, screenshots). Passes the Accounts, Profiles and Beatmapsets locks.</summary>
 	Moderator = 1 << 1,
 
 	/// <summary>The osu! supporter perks, such as osu!direct browsing; the holder is still an ordinary player.</summary>
 	Supporter = 1 << 2,
 
-	/// <summary>The owner: everything the console does; manages Moderators, Developers and Tournament staff.</summary>
+	/// <summary>Staff management: the only privilege that grants and removes Moderator, Developer, Tournament and Owner, and the one needed besides the privilege of an action to act on another staff account. Nothing else.</summary>
 	Owner = 1 << 3,
 
-	/// <summary>System management: diagnostics, recalculation and the technical sections of the settings. No power over people.</summary>
+	/// <summary>System management: every section of the settings and the locks, diagnostics, recalculation, beatmap reloads, shutdown and restart. No power over people.</summary>
 	Developer = 1 << 4,
 
-	/// <summary>Tournament management: manages tournament rooms and the people in them, uses the tourney client and sees hidden beatmapsets. No power over accounts.</summary>
+	/// <summary>Multiplayer management: manages tournament rooms and holds the host's power in every normal room, uses the tourney client, reads every private tournament room and match, sees hidden beatmapsets and passes the Rooms lock. No power over accounts.</summary>
 	Tournament = 1 << 5
 }
 
@@ -32,6 +32,10 @@ public static class UserPrivilegesExtensions
 	/// <summary>Every defined privilege: the set an administrator account holds.</summary>
 	public const UserPrivileges All = UserPrivileges.Player | UserPrivileges.Moderator | UserPrivileges.Supporter |
 	                                  UserPrivileges.Owner | UserPrivileges.Developer | UserPrivileges.Tournament;
+
+	/// <summary>The staff privileges: an account that holds any of them is a staff account.</summary>
+	public const UserPrivileges Staff = UserPrivileges.Moderator | UserPrivileges.Developer | UserPrivileges.Tournament |
+	                                    UserPrivileges.Owner;
 
 	/// <summary>The privileges a new account holds when none are named.</summary>
 	public const UserPrivileges Default = UserPrivileges.Player | UserPrivileges.Supporter;
@@ -46,7 +50,7 @@ public static class UserPrivilegesExtensions
 			return (held & required) == required;
 		}
 
-		/// <summary>Gets whether the privileges let their holder read every tournament match, private ones included: a Moderator or an Owner. Reading only; it gives no write in the room's chat and no management.</summary>
-		public bool ReadsEveryTournamentMatch => (held & (UserPrivileges.Moderator | UserPrivileges.Owner)) != 0;
+		/// <summary>Gets whether the privileges let their holder read every tournament match, private ones included: Tournament only. Reading only; it gives no write in the room's chat and no management.</summary>
+		public bool ReadsEveryTournamentMatch => (held & UserPrivileges.Tournament) != 0;
 	}
 }

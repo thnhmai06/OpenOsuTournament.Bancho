@@ -3,9 +3,10 @@
 ## Overview
 
 An account's authority is its **privileges**: the flags enum `UserPrivileges` (`Player`, `Moderator`, `Supporter`,
-`Owner`, `Developer`, `Tournament`). A privilege is stored on the account, granted by an owner, and is the only thing a
+`Owner`, `Developer`, `Tournament`). A privilege is stored on the account, granted by an Owner, and is the only thing a
 server action checks. There is no finer-grained privilege underneath it: an action is allowed because the actor holds the
-privilege that owns it.
+privilege that owns it. Privileges are independent bits: each action belongs to exactly one, nothing implies another,
+and an account that should do several things holds several privileges.
 
 The values of the enum are the privilege bits the osu! (stable) client reports and receives, so the Domain type is also
 the wire value. Nothing is derived, translated or configured in between.
@@ -16,13 +17,13 @@ the wire value. Nothing is derived, translated or configured in between.
 |---|---|
 | `Player` | Playing and chatting (public and private messages), creating and joining rooms, spectating, submitting scores, screenshots, browsing and downloading beatmapsets from the game client |
 | `Supporter` | The osu! supporter perks the client shows; osu!tourney also needs it. Server features do not depend on it |
-| `Tournament` | Managing tournament rooms and the people in them, viewing private tournament matches, opening tournament rooms, osu!tourney, viewing hidden beatmapsets. No power over accounts |
-| `Moderator` | Acting on accounts under it (name, country, avatar, password, silence, sign-out, `Supporter`), reading sessions and login history, messaging anyone, announcements, chat channels, uploading, deleting, hiding, locking and setting the status of beatmapsets and viewing hidden ones, screenshots, the menu, banners, icon and FAQ, the people sections of the settings |
-| `Developer` | The technical sections of the settings, diagnostics, reloading beatmaps and calculating the pp of stored scores. No power over people |
-| `Owner` | Everything the console does: creating and deleting accounts, granting every privilege but `Player`, managing Moderators, Developers and Tournament staff |
+| `Tournament` | Managing tournament rooms and the people in them, the host's power in every normal room, viewing private tournament rooms and matches, opening rooms past the `Rooms` lock, opening tournament rooms, osu!tourney, viewing hidden beatmapsets. No power over accounts |
+| `Moderator` | Creating, deleting and acting on accounts (name, country, avatar, rank, password, silence, sign-out, `Supporter`), reading sessions and login history, listing deleted accounts, messaging anyone, announcements, chat channels, uploading, deleting, hiding, locking and setting the status of beatmapsets and viewing hidden ones, screenshots, the menu, banners, icon and FAQ; passes the `Accounts`, `Profiles` and `Beatmapsets` locks |
+| `Developer` | Every section of the settings and the locks, diagnostics, reloading beatmaps, calculating the pp of stored scores, shutdown and restart. No power over people |
+| `Owner` | Granting and removing `Moderator`, `Developer`, `Tournament` and `Owner`, on any account, Owners included; and, besides the privilege of the action, acting on another staff account. Nothing else, and it passes no lock |
 
-Moderator, Developer and Tournament are three separate branches under Owner; none is under another. The tables of
-who may do what are in [`user-stories.md`](../user-stories.md).
+A **staff account** is one that holds `Moderator`, `Developer`, `Tournament` or `Owner`. The tables of who may do what
+are in [`user-stories.md`](../user-stories.md).
 
 A check asks for the privilege that owns the action: `Lacks(UserPrivileges.Moderator)`. A check requires every bit it
 asks for, and an empty requirement is always met. A refusal is the outcome `Denied`, nothing more.
@@ -32,19 +33,18 @@ asks for, and an empty requirement is always met. A refusal is the outcome `Deni
 * A new account holds `UserPrivilegesExtensions.Default` (`Player | Supporter`) when the creator names none; the
   default is fixed, not a setting.
 * `Player` is never removed: a set of privileges without it is refused (`PlayerRequired`).
-* A Moderator (or Owner) grants or removes `Supporter` on an account under them. Any other bit needs `Owner`, who may
-  grant every privilege. Creating an account gives only privileges the creator holds.
-* Nothing implies another privilege (`Tournament` does not bring `Supporter`). An owner who must act on every account
-  is granted every privilege.
+* A Moderator grants or removes `Supporter`. Granting or removing a staff privilege needs `Owner`, on any account.
+  Creating an account needs `Moderator`, and a staff privilege at creation needs `Owner` besides.
+* Nothing implies another privilege (`Tournament` does not bring `Supporter`, `Owner` brings nothing). An account that
+  must do everything is granted every privilege.
 * The first administrator is made by the operator with a console command; nobody receives a privilege for being first.
 
 ## Hierarchy
 
-An action aimed at another account (silencing, setting privileges or password, closing sessions, deleting it)
-requires the target to be **under** the actor (`UserAuthority.Covers`). An Owner covers every account that is not an
-Owner. A Moderator covers an account that holds none of Moderator, Developer, Tournament and Owner. Developer,
-Tournament, Supporter and Player cover nobody. Acting on oneself is exempt, except that nobody silences or unsilences
-themselves.
+An action aimed at another account (silencing, setting privileges or password, closing sessions, deleting it) needs the
+privilege of the action and, when the target is a staff account, `Owner` as well (`UserAuthority.Covers`): a target that
+holds no staff privilege is covered by everyone, a staff target only by an actor that holds `Owner`, Owners included.
+Acting on oneself is exempt, except that nobody silences or unsilences themselves.
 
 ## Silence
 
@@ -57,7 +57,7 @@ needs a timer: the silence is over when the clock reaches it. While it lasts:
 
 The osu! client is told how many seconds the silence lasts when it signs in and when it is silenced. Silencing and
 lifting a silence are recorded in the moderation log. BasilBot cannot be silenced. A silence needs `Moderator`, and the
-hierarchy rule applies.
+staff rule applies.
 
 ## Limits that yield to higher privileges
 
@@ -78,22 +78,27 @@ underscore. Deletion is permanent; a deleted account is not restored, its id is 
 available again.
 
 BasilBot is the server's fixed user (id 1), the voice the server speaks with, not an actor: nobody can sign in as it or
-act for it, and its privileges only decide how a client shows it. Its record cannot be deleted, silenced, given
-privileges or a password, or have its connections revoked; its public metadata may be edited. A BasilBot command acts
-with the typist's privileges, never with the bot's.
+act for it, and its privileges only decide how a client shows it. It holds every privilege when its account is created,
+and they can be changed like any account's: while it holds a staff privilege it is a staff account, so changing its name,
+country, avatar or privileges needs `Owner` besides the privilege of the action. Its record cannot be deleted,
+silenced or given a password, have its rank set or its connections revoked. A BasilBot command acts with the typist's
+privileges, never with the bot's.
 
 ## Invariants
 
 * A server action is allowed by privileges and nothing else.
 * A check requires every requested privilege.
 * A silence stops chat only and ends by itself at its end time.
-* Actions against another account require the target to be under the actor (`UserAuthority.Covers`). Changing a name, country, avatar or rank is the exception: the account itself, or a Moderator or Owner on any account except BasilBot (rank). BasilBot's and an Owner's name, country and avatar are changed only by an Owner (an Owner's also by itself) or the console.
+* Actions against another account need the privilege of the action, and `Owner` besides when the target is a staff account (`UserAuthority.Covers`). Acting on oneself is exempt.
+* Owner passes no lock and owns no action but the granting of staff privileges; a lock is passed by the privilege that manages its area (`Moderator`: `Accounts`, `Profiles`, `Beatmapsets`; `Tournament`: `Rooms`).
 * A moderation log is history, not an authorization source.
 * Names are unique among live accounts after normalization; deletion is permanent.
 
 ## Related code
 
-* [`UserPrivileges.cs`](../../Basil.Domain/Users/UserPrivileges.cs): the privilege flags, `Allows`, the default set
+* [`UserPrivileges.cs`](../../Basil.Domain/Users/UserPrivileges.cs): the privilege flags, `Allows`, the default and staff sets
+* [`UserAuthority.cs`](../../Basil.Domain/Users/UserAuthority.cs): the staff-target rule
+* [`Locks.cs`](../../Basil.Application.Shared/Settings/Locks.cs): which privilege passes which lock
 * [`UserRecord.cs`](../../Basil.Domain/Users/UserRecord.cs): the account data, its privileges and `SilencedEnd`
 * [`ScopedUser.cs`](../../Basil.Application.Users/Capabilities/ScopedUser.cs),
   [`ScopedUserSilence.cs`](../../Basil.Application.Users/Capabilities/ScopedUserSilence.cs),

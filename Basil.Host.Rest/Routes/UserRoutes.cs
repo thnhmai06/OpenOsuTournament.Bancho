@@ -46,7 +46,7 @@ internal static class UserRoutes
 			                 Finds users by name, country, privilege, rank and deletion state.
 
 			                 **Business Rules**
-			                 - Deleted users are listed only for a caller with the Owner privilege.
+			                 - Deleted users are listed only for a caller with the Moderator privilege.
 			                 """);
 		token.MapPost("/", CreateAsync).Takes<CreateUserRequest>().Returns<UserView>(201)
 			.Refuses(UserActionResult.Denied, UserActionResult.PlayerRequired, UserActionResult.PasswordTooShort,
@@ -57,8 +57,8 @@ internal static class UserRoutes
 			                 Creates a user from the API; users do not sign themselves up here.
 
 			                 **Business Rules**
-			                 - Only an Owner can create a user.
-			                 - `privileges` must include Player and only privileges the caller holds; left out, the user is a plain player.
+			                 - Only a Moderator can create a user; giving the new user a staff privilege (Moderator, Developer, Tournament or Owner) also needs the Owner privilege.
+			                 - `privileges` must include Player; left out, the user is a plain player.
 
 			                 **Special Cases**
 			                 - A `country` that is not a two-letter code is ignored.
@@ -74,11 +74,11 @@ internal static class UserRoutes
 			                 Changes the profile, privileges or ranks of a user; only the fields sent change.
 
 			                 **Business Rules**
-			                 - A user can change their own name and country, and a Moderator or Owner can change those of any user under them; the profile of BasilBot and of an Owner is changed only by an Owner.
-			                 - Name and country cannot be changed while the profiles are locked, except by a Moderator or Owner.
+			                 - A user can change their own name and country, and a Moderator can change those of any user; on a staff account (BasilBot included) the caller also needs the Owner privilege.
+			                 - Name and country cannot be changed while the profiles are locked, except by a Moderator.
 			                 - `away` and `pmPrivate` can be changed by the user alone, and an empty `away` clears the away message.
-			                 - A Moderator can only grant or remove Supporter; every other privilege change needs the Owner privilege. The user must be under the caller, and Player cannot be removed.
-			                 - Changing `ranks` needs the Moderator or Owner privilege and works on any user except BasilBot. A mode left out keeps its rank, 0 makes the game show no rank, and two users may hold the same rank.
+			                 - Granting or removing Supporter needs the Moderator privilege; granting or removing Moderator, Developer, Tournament or Owner needs the Owner privilege. On a staff account (BasilBot included) the caller also needs the Owner privilege, and Player cannot be removed.
+			                 - Changing `ranks` needs the Moderator privilege (and Owner on a staff account) and works on any user except BasilBot. A mode left out keeps its rank, 0 makes the game show no rank, and two users may hold the same rank.
 			                 """);
 		token.MapPut("/{id:int}/password", PasswordAsync).Takes<PasswordRequest>()
 			.Refuses(UserActionResult.Locked, UserActionResult.Denied, UserActionResult.NotFound,
@@ -90,8 +90,8 @@ internal static class UserRoutes
 			                 Replaces the password of a user.
 
 			                 **Business Rules**
-			                 - A user changes their own password with the current one; a Moderator or Owner changes the password of a user under them without it.
-			                 - While the profiles are locked, only a Moderator or Owner can change a password.
+			                 - A user changes their own password with the current one; a Moderator changes the password of a user without it; on a staff account the caller also needs the Owner privilege.
+			                 - While the profiles are locked, only a Moderator can change a password.
 
 			                 **Side Effects**
 			                 - Changing one's own password closes every other session of the user; with `includeCurrent` the calling session is closed too.
@@ -106,7 +106,7 @@ internal static class UserRoutes
 			                 Deletes a user.
 
 			                 **Business Rules**
-			                 - Only an Owner can delete a user, and the user must be under the caller.
+			                 - Only a Moderator can delete a user; deleting a staff account also needs the Owner privilege.
 
 			                 **Side Effects**
 			                 - Every session of the user ends.
@@ -125,8 +125,8 @@ internal static class UserRoutes
 			                 Sets the picture of a user.
 
 			                 **Business Rules**
-			                 - A user can change their own avatar, and a Moderator or Owner can change that of any user under them; the avatar of BasilBot and of an Owner is changed only by an Owner.
-			                 - While the profiles are locked, only a Moderator or Owner can change an avatar.
+			                 - A user can change their own avatar, and a Moderator can change that of any user; on a staff account (BasilBot included) the caller also needs the Owner privilege.
+			                 - While the profiles are locked, only a Moderator can change an avatar.
 
 			                 **Constraints**
 			                 - The picture is a PNG, JPEG, GIF or WebP within the size and pixel limits of avatars. A file over the size limit is cut off while it is sent, and content that is not a picture closes the connection.
@@ -155,7 +155,7 @@ internal static class UserRoutes
 			                 Lists the sessions of a user, filtered by state and type.
 
 			                 **Business Rules**
-			                 - A user reads their own sessions; a Moderator or Owner reads those of a user under them.
+			                 - A user reads their own sessions; a Moderator reads those of another user; on a staff account the caller also needs the Owner privilege.
 			                 """);
 		token.MapGet("/{id:int}/sessions/{sid:long}", GetSessionAsync)
 			.Returns<SessionView>()
@@ -166,7 +166,7 @@ internal static class UserRoutes
 			                 Shows one session of a user.
 
 			                 **Business Rules**
-			                 - A user reads their own sessions; a Moderator or Owner reads those of a user under them.
+			                 - A user reads their own sessions; a Moderator reads those of another user; on a staff account the caller also needs the Owner privilege.
 			                 """);
 		token.MapDelete("/{id:int}/sessions/{sid:long}", CloseSessionAsync)
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
@@ -176,7 +176,7 @@ internal static class UserRoutes
 			                 Closes one session of a user.
 
 			                 **Business Rules**
-			                 - A user closes their own sessions; a Moderator or Owner closes those of a user under them.
+			                 - A user closes their own sessions; a Moderator closes those of another user; on a staff account the caller also needs the Owner privilege.
 
 			                 **Side Effects**
 			                 - Closing an osu! session only disconnects the client, which can sign in again with the password; change the password to keep it out.
@@ -189,7 +189,7 @@ internal static class UserRoutes
 			                 Closes every session of a user.
 
 			                 **Business Rules**
-			                 - A user closes their own sessions; a Moderator or Owner closes those of a user under them.
+			                 - A user closes their own sessions; a Moderator closes those of another user; on a staff account the caller also needs the Owner privilege.
 
 			                 **Special Cases**
 			                 - Without a body, the calling session stays open.
@@ -244,7 +244,7 @@ internal static class UserRoutes
 			                 Silences a user until a given time.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can do this, for a user under them. `endsAt` must be in the future.
+			                 - Only a Moderator can do this, and on a staff account the caller also needs the Owner privilege. `endsAt` must be in the future.
 
 			                 **Side Effects**
 			                 - A silenced user cannot post chat messages and receives no private messages until the silence ends.
@@ -257,7 +257,7 @@ internal static class UserRoutes
 			                 Ends the silence of a user at once.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can do this, for a user under them.
+			                 - Only a Moderator can do this, and on a staff account the caller also needs the Owner privilege.
 			                 """);
 	}
 

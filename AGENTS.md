@@ -609,7 +609,7 @@ Referee, host, and creator are separate concepts, and a room is `Normal` or `Tou
 (`RoomKind`; see [`docs/user-stories.md`](docs/user-stories.md)).
 
 A normal room is opened from the osu! client by any `Player`; it has no creator role and no referees, and its host
-is its manager, and the console and an account with `Owner` hold the host's power in it without being its host or a member. A tournament room is opened only with `UserPrivileges.Tournament` (`!mp make`, `!mp makeprivate`,
+is its manager, and the console and an account with `Tournament` hold the host's power in it without being its host or a member. A tournament room is opened only with `UserPrivileges.Tournament` (`!mp make`, `!mp makeprivate`,
 `POST /v1/rooms`, the console). Whoever opens it is its creator, however it was opened; the creator is remembered on the
 match and ranks above referees; it is not added to the referee list. When a tournament room is opened, a creator whose
 game client is online and not in any room is seated in it as host; a creator already in another room stays there and does
@@ -623,7 +623,7 @@ Do not treat them as interchangeable.
 
 The creator has permanent match authority in a tournament room. Referee membership and host state have different lifecycles.
 
-Among accounts, `Moderator`, `Developer` and `Tournament` are three branches under `Owner`, none under another, and there is no restriction: `Player` is never removed and a Moderator silences. A slot is numbered 1 to 16 everywhere except on the osu! wire, which numbers from 0. The specification is [`docs/user-stories.md`](docs/user-stories.md).
+Among accounts, privileges are independent bits: each action belongs to one privilege and nothing implies another. `Moderator` manages people and content, `Developer` the system, `Tournament` multiplayer, `Owner` the staff (only `Owner` grants and removes `Moderator`, `Developer`, `Tournament` and `Owner`, and an action on a staff account needs the privilege of the action and `Owner`, Owners included; `Owner` passes no lock). There is no restriction: `Player` is never removed and a Moderator silences. A slot is numbered 1 to 16 everywhere except on the osu! wire, which numbers from 0. The specification is [`docs/user-stories.md`](docs/user-stories.md).
 
 See [`docs/for-developers/multiplayer.md`](docs/for-developers/multiplayer.md) before changing match privileges or `!mp` authorization.
 

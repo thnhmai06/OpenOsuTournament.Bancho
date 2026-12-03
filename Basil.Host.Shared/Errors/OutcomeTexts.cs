@@ -15,14 +15,14 @@ public static class OutcomeTexts
 		"Only the managers of the room can do this: its creator and referees in a tournament room, its host in a normal room. A user with the Tournament privilege can act in every tournament room.";
 
 	private const string UserRoles =
-		"This needs the Moderator or Owner privilege, or it must be your own account.";
+		"This needs the Moderator privilege, or it must be your own account.";
 
 	private const string PlayerOnly = "Only a user with the Player privilege can join rooms.";
 
 	private const string TournamentOnly = "Only a user with the Player and Tournament privileges can create a tournament room.";
 
 	private const string ServerRoles =
-		"This needs a staff privilege: Moderator for announcements, channels, the menu, help entries, beatmapsets and the people settings, Developer for the technical settings.";
+		"This needs a staff privilege: Moderator for announcements, channels, the menu, help entries and beatmapsets, Developer for the settings.";
 
 	private static readonly Dictionary<string, string> Texts = new()
 	{
@@ -52,13 +52,13 @@ public static class OutcomeTexts
 		["playerReady"] = "A player is ready.",
 		["tooManyReferees"] = "The room already has the most referees it can have.",
 		["notTournament"] = "This only applies to a tournament room.",
-		["notOutranking"] = "That account is not under your authority.",
+		["notOutranking"] = "That is a staff account; acting on it needs the Owner privilege.",
 		["systemAccount"] = "That is a system account and cannot be changed.",
 		["self"] = "This cannot be done to your own account.",
 		["deleted"] = "That account was deleted.",
 		["wrongPassword"] = "The password is wrong.",
 		["nameTaken"] = "That name is already in use.",
-		["locked"] = "That area is locked; only a Moderator or the Owner can change it.",
+		["locked"] = "That area is locked.",
 		["playerRequired"] = "Every account holds the Player privilege; it cannot be left out.",
 		["passwordTooShort"] = $"The password must be {PasswordRules.MinLength} to {PasswordRules.MaxLength} characters long.",
 		["invalidRank"] = "A rank must be 0 or more.",
@@ -126,7 +126,7 @@ public static class OutcomeTexts
 		if (info.Code == "locked" && outcome is BeatmapsetEditResult)
 			return "The beatmapset is locked.";
 		if (info.Code == "locked" && outcome is LobbyResult)
-			return "Room creation is locked; only an Owner can create a room.";
+			return "Room creation is locked; only a user with the Tournament privilege can create a room.";
 		if (info.Code == "wrongPassword" && outcome is RoomJoinResult)
 			return "The room password is wrong.";
 

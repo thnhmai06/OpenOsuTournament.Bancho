@@ -51,8 +51,8 @@ public readonly struct ScopedUser
 	/// <summary>The account of the actor, for what the actor does on its own behalf.</summary>
 	internal User ActorUser => _registry.Of(Actor.Record);
 
-	/// <summary>Whether the actor outranks even an account with its own privileges, which only the console's operator does.</summary>
-	internal bool IsOperator => Actor.Outranks(Effective, Effective);
+	/// <summary>Whether the actor acts on every account, a staff account included, whatever it holds, which only the console's operator does.</summary>
+	internal bool IsOperator => Actor.Outranks(UserPrivileges.None, UserPrivileges.Owner);
 
 	public bool IsSelf => _user is { } user ? Actor.Record.Equals(user.Record) : _targetId == Actor.Record.Id;
 
@@ -84,50 +84,51 @@ public readonly struct ScopedUser
 	public UserActionResult? Guard(User target, bool selfAllowed)
 	{
 		if (target.Record.Id == BasilBot.Id) return UserActionResult.SystemAccount;
-		return (IsSelf && selfAllowed) || Outranks(target) ? null : UserActionResult.NotOutranking;
+		return GuardStaff(target, selfAllowed);
 	}
 
-	/// <summary>Whether the actor holds Moderator or Owner, the people side of the server that may act on accounts under it.</summary>
-	public bool ManagesPeople => !Lacks(UserPrivileges.Moderator) || !Lacks(UserPrivileges.Owner);
-
-	/// <summary>Whether the actor may change the profile of a target: BasilBot's and an Owner's profile are changed only by an Owner or the console, so a Moderator without Owner may not.</summary>
-	internal bool MayChangeProfileOf(User target)
+	/// <summary>Checks only that the actor may act on the target's account: a staff target needs Owner, and acting on oneself is allowed when <paramref name="selfAllowed" />.</summary>
+	internal UserActionResult? GuardStaff(User target, bool selfAllowed)
 	{
-		return !Lacks(UserPrivileges.Owner) || (target.Record.Id != BasilBot.Id && !target.Record.Value.Privileges.Allows(UserPrivileges.Owner));
+		return (IsSelf ? selfAllowed : Outranks(target)) ? null : UserActionResult.NotOutranking;
 	}
 
-	/// <summary>Whether the profiles are locked against the actor: the lock holds everyone but Moderator and above.</summary>
+	/// <summary>Whether the actor holds Moderator, the people side of the server; a staff target also needs Owner.</summary>
+	public bool ManagesPeople => !Lacks(UserPrivileges.Moderator);
+
+	/// <summary>Whether the profiles are locked against the actor: the lock holds everyone but a Moderator.</summary>
 	public async Task<bool> IsProfilesLockedAsync(CancellationToken ct = default)
 	{
-		return (await _registry.Context.Settings.GetAsync(ct)).Locks.HasFlag(Locks.Profiles) && !ManagesPeople;
+		return (await _registry.Context.Settings.GetAsync(ct)).Locks.LocksOut(Locks.Profiles, Effective);
 	}
 
-	/// <summary>Checks a change of the target's privileges before it is made: the actor may manage people, the target is under the actor, the change needs only the privileges its bits ask for and the result keeps <see cref="UserPrivileges.Player" />.</summary>
+	/// <summary>Checks a change of the target's privileges before it is made: the actor may act on the target (BasilBot included, as any account), changing a staff privilege needs Owner, changing Supporter needs Moderator and the result keeps <see cref="UserPrivileges.Player" />.</summary>
 	/// <param name="privileges">The privileges the target would hold.</param>
 	/// <returns>The target when the change is allowed; otherwise the reason it is not.</returns>
 	internal async Task<(User? Target, UserActionResult Refusal)> GuardPrivilegesAsync(UserPrivileges privileges)
 	{
-		if (!ManagesPeople) return (null, UserActionResult.Denied);
+		if (!ManagesPeople && Lacks(UserPrivileges.Owner)) return (null, UserActionResult.Denied);
 		if (await ResolveAsync() is not { } target) return (null, UserActionResult.NotFound);
-		if (Guard(target, true) is { } refused) return (null, refused);
+		if (GuardStaff(target, true) is { } refused) return (null, refused);
 
-		// Supporter is the only privilege a Moderator may grant or remove; every other bit is the Owner's.
+		// Supporter is the Moderator's to grant or remove; every staff privilege is the Owner's.
 		var changed = target.Record.Value.Privileges ^ privileges;
-		if (changed != UserPrivileges.Supporter && changed != UserPrivileges.None && Lacks(UserPrivileges.Owner))
+		if (((changed & UserPrivilegesExtensions.Staff) != 0 && Lacks(UserPrivileges.Owner)) ||
+		    (changed.Allows(UserPrivileges.Supporter) && Lacks(UserPrivileges.Moderator)))
 			return (null, UserActionResult.Denied);
 		if (!privileges.Allows(UserPrivileges.Player)) return (null, UserActionResult.PlayerRequired);
 
 		return (target, default);
 	}
 
-	/// <summary>Checks a change of the target's ranks before it is made: the actor may manage people, the target is not BasilBot and every rank is valid; the target may be any account, the actor's own included.</summary>
+	/// <summary>Checks a change of the target's ranks before it is made: the actor may manage people and act on the target, the target is not BasilBot and every rank is valid; the actor's own account is allowed.</summary>
 	/// <param name="ranks">The ranks asked for.</param>
 	/// <returns>The target when the change is allowed; otherwise the reason it is not.</returns>
 	internal async Task<(User? Target, UserActionResult Refusal)> GuardRanksAsync(IReadOnlyDictionary<GameMode, int> ranks)
 	{
 		if (!ManagesPeople) return (null, UserActionResult.Denied);
 		if (await ResolveAsync() is not { } target) return (null, UserActionResult.NotFound);
-		if (target.Record.Id == BasilBot.Id) return (null, UserActionResult.SystemAccount);
+		if (Guard(target, true) is { } refused) return (null, refused);
 		if (ranks.Values.Any(rank => !UserRanks.IsValid(rank))) return (null, UserActionResult.InvalidRank);
 
 		return (target, default);
@@ -186,7 +187,7 @@ public readonly struct ScopedUser
 		return UserActionResult.Ok;
 	}
 
-	/// <summary>Whether the actor may change this account at all: its own, or any when the actor manages people.</summary>
+	/// <summary>Whether the actor may change this account at all: its own, or any when the actor holds Moderator.</summary>
 	public UserActionResult MayUpdate()
 	{
 		return IsSelf || ManagesPeople ? UserActionResult.Ok : UserActionResult.Denied;
@@ -194,7 +195,7 @@ public readonly struct ScopedUser
 
 	public async Task<UserActionResult> DeleteAsync()
 	{
-		if (Deny(UserPrivileges.Owner) is { } denied) return denied;
+		if (Deny(UserPrivileges.Moderator) is { } denied) return denied;
 		if (await ResolveAsync() is not { } user) return UserActionResult.NotFound;
 		if (Guard(user, true) is { } refused) return refused;
 		return await user.DeleteAsync();
