@@ -31,10 +31,12 @@ internal static class StreamResponse
 				Required = new HashSet<string> { "event", "data" },
 				Properties = new Dictionary<string, IOpenApiSchema>
 				{
-					["event"] = new OpenApiSchema { Type = JsonSchemaType.String, Const = sent.Name },
+					["event"] = new OpenApiSchema
+						{ Type = JsonSchemaType.String, Const = sent.Name, Description = "The name of the event." },
 					["data"] = new OpenApiSchema
 					{
 						Type = JsonSchemaType.String,
+						Description = "What the event carries, as JSON.",
 						ContentMediaType = "application/json",
 						ContentSchema = sent.IsList ? new OpenApiSchema { Type = JsonSchemaType.Array, Items = data } : data
 					}

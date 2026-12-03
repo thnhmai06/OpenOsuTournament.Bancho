@@ -6,9 +6,13 @@ namespace Basil.Host.Rest.Http;
 public static class ResponseExtensions
 {
 	/// <summary>Declares the type of <c>data</c> in the success answer.</summary>
-	public static RouteHandlerBuilder Returns<TData>(this RouteHandlerBuilder builder, int status = 200)
+	/// <param name="builder">The route.</param>
+	/// <param name="status">The status of the success answer.</param>
+	/// <param name="description">What <c>data</c> holds, for a type that does not say it itself.</param>
+	public static RouteHandlerBuilder Returns<TData>(this RouteHandlerBuilder builder, int status = 200,
+		string? description = null)
 	{
-		return builder.WithMetadata(new ResponseData(typeof(TData), false, status));
+		return builder.WithMetadata(new ResponseData(typeof(TData), false, status, description));
 	}
 
 	/// <summary>Declares that <c>data</c> in the success answer is a page of a list of the type.</summary>
@@ -21,6 +25,34 @@ public static class ResponseExtensions
 	public static RouteHandlerBuilder Takes<TBody>(this RouteHandlerBuilder builder)
 	{
 		return builder.WithMetadata(new RequestBody(typeof(TBody)));
+	}
+
+	/// <summary>Declares the JSON body the route reads when one is sent; the route also works without it.</summary>
+	public static RouteHandlerBuilder TakesOptional<TBody>(this RouteHandlerBuilder builder)
+	{
+		return builder.WithMetadata(new RequestBody(typeof(TBody), false));
+	}
+
+	/// <summary>Declares that the success answer is a file of one of the media types, not a JSON envelope.</summary>
+	/// <param name="builder">The route.</param>
+	/// <param name="description">What the file is.</param>
+	/// <param name="contentTypes">The media types the file can have.</param>
+	public static RouteHandlerBuilder ReturnsFile(this RouteHandlerBuilder builder, string description,
+		params string[] contentTypes)
+	{
+		return builder.WithMetadata(new ResponseFile(description, contentTypes));
+	}
+
+	/// <summary>Declares that the success answer is a 307 redirect whose <c>Location</c> names where to repeat the request.</summary>
+	public static RouteHandlerBuilder Redirects(this RouteHandlerBuilder builder, string description)
+	{
+		return builder.WithMetadata(new ResponseRedirect(description));
+	}
+
+	/// <summary>Declares that <c>data</c> (and the body, when the route reads one) holds server settings: every category, or one category named in the path.</summary>
+	public static RouteHandlerBuilder ReturnsSettings(this RouteHandlerBuilder builder, bool all)
+	{
+		return builder.WithMetadata(new SettingsShape(all));
 	}
 
 	/// <summary>Declares the multipart form the route reads.</summary>
@@ -66,9 +98,15 @@ public static class ResponseExtensions
 	}
 }
 
-public sealed record ResponseData(Type Type, bool IsList, int Status = 200);
+public sealed record ResponseData(Type Type, bool IsList, int Status = 200, string? Description = null);
 
-public sealed record RequestBody(Type Type);
+public sealed record RequestBody(Type Type, bool Required = true);
+
+public sealed record ResponseFile(string Description, IReadOnlyList<string> ContentTypes);
+
+public sealed record ResponseRedirect(string Description);
+
+public sealed record SettingsShape(bool All);
 
 public sealed record RequestForm(IReadOnlyList<FormField> Fields);
 

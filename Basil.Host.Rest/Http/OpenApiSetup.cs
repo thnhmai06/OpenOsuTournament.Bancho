@@ -11,19 +11,15 @@ internal static class OpenApiSetup
 {
 	private const string SchemeId = "Bearer";
 
-	private const string Overview = """
-	                                The HTTP API of Basil. Every route is under `/v1`.
+	// What every route shares (sign-in, envelope, errors, values, paging, streams), shown as the introduction of the reference.
+	private static readonly string Overview = ReadOverview();
 
-	                                **Authentication.** Every route but the sign-in and `/health` needs `Authorization: Bearer <token>`. Sign in with `POST /v1/auth/login`. To learn the id of your own user, call `GET /v1/auth/session`. `/v1/me` and `/v1/sessions` redirect with 307 to the same route under your own user.
-
-	                                **Envelope.** Every JSON answer has the shape `{ success, code, message, data, meta, errors, timestamp }`. A failed answer carries a stable `errors.code`. Images, files and Server-Sent Events are not wrapped.
-
-	                                **Paging.** Lists take `offset` (default 0) and `limit` (default 25, at most 100; more is 422).
-
-	                                **Live data.** Routes marked as streams use Server-Sent Events and need no content negotiation; data is up to about one second old.
-
-	                                **Guides.** The chat commands of BasilBot and the IRC server are described at [`/docs/`](/docs/).
-	                                """;
+	private static string ReadOverview()
+	{
+		using var stream = typeof(OpenApiSetup).Assembly.GetManifestResourceStream("ApiOverview.md")!;
+		using var reader = new StreamReader(stream);
+		return reader.ReadToEnd();
+	}
 
 	public static IServiceCollection AddBasilOpenApi(this IServiceCollection services)
 	{
@@ -102,30 +98,67 @@ internal static class OpenApiSetup
 
 				if (metadata.OfType<SseRoute>().Any())
 					operation.Responses["200"] = await StreamResponse.DescribeAsync(context, metadata, ct);
+				else if (metadata.OfType<ResponseFile>().FirstOrDefault() is { } file)
+					operation.Responses["200"] = new OpenApiResponse
+					{
+						Description = file.Description,
+						Content = file.ContentTypes.ToDictionary(type => type, IOpenApiMediaType (_) => new OpenApiMediaType
+							{ Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" } })
+					};
+				else if (metadata.OfType<ResponseRedirect>().FirstOrDefault() is { } redirect)
+					operation.Responses["307"] = new OpenApiResponse
+					{
+						Description = redirect.Description,
+						Headers = new Dictionary<string, IOpenApiHeader>
+						{
+							["Location"] = new OpenApiHeader
+							{
+								Description = "Where to repeat the request.",
+								Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uri-reference" }
+							}
+						}
+					};
 				else if (metadata.OfType<ResponseData>().FirstOrDefault() is { } data)
 					operation.Responses[data.Status.ToString(CultureInfo.InvariantCulture)] =
 						await SuccessAsync(context, data, ct);
 				else
 					operation.Responses["200"] = new OpenApiResponse
 					{
-						Description = "Success.",
+						Description = "Done; the action returns no data.",
 						Content = new Dictionary<string, IOpenApiMediaType>
 						{
 							["application/json"] = new OpenApiMediaType
 							{
-								Schema = new OpenApiSchemaReference(EnvelopeSchemas.Success, context.Document)
+								Schema = EnvelopeSchemas.OfSuccess(context.Document, StatusCodes.Status200OK,
+									new OpenApiSchema { Type = JsonSchemaType.Null, Description = "Always null." })
 							}
+						}
+					};
+
+				var settings = metadata.OfType<SettingsShape>().FirstOrDefault() is { } shape
+					? await SettingsSchemaAsync(context, shape.All, false, ct)
+					: null;
+				if (settings is not null && metadata.OfType<ResponseData>().FirstOrDefault() is { } settingsData)
+					operation.Responses[settingsData.Status.ToString(CultureInfo.InvariantCulture)] = new OpenApiResponse
+					{
+						Description = "Success.",
+						Content = new Dictionary<string, IOpenApiMediaType>
+						{
+							["application/json"] = new OpenApiMediaType
+								{ Schema = EnvelopeSchemas.OfSuccess(context.Document!, settingsData.Status, settings) }
 						}
 					};
 
 				if (metadata.OfType<RequestBody>().FirstOrDefault() is { } body)
 				{
-					var schema = await context.GetOrCreateSchemaAsync(body.Type, null, ct);
+					var schema = settings is not null && body.Type == typeof(object)
+						? await SettingsSchemaAsync(context, false, true, ct)
+						: await context.GetOrCreateSchemaAsync(body.Type, null, ct);
 					// The body is read as the server reads it: a field with no "no value" form is required.
 					schema.Required = new HashSet<string>(Targets.RequiredOf(body.Type));
 					operation.RequestBody = new OpenApiRequestBody
 					{
-						Required = true,
+						Required = body.Required,
 						Content = new Dictionary<string, IOpenApiMediaType>
 							{ ["application/json"] = new OpenApiMediaType { Schema = schema } }
 					};
@@ -193,12 +226,41 @@ internal static class OpenApiSetup
 		return paged;
 	}
 
+	// Every category as one object, or one category: the one the path names; a change sends only the fields it changes.
+	private static async Task<OpenApiSchema> SettingsSchemaAsync(OpenApiOperationTransformerContext context, bool all,
+		bool change, CancellationToken ct)
+	{
+		var categories = new Dictionary<string, IOpenApiSchema>();
+		foreach (var (name, type) in Basil.Host.Shared.Views.SettingsCategories.Types)
+		{
+			var schema = await context.GetOrCreateSchemaAsync(type, null, ct);
+			schema.Title = name;
+			if (change) schema.Required = null;
+			categories[name] = schema;
+		}
+
+		return all
+			? new OpenApiSchema
+			{
+				Type = JsonSchemaType.Object, Description = "Every settings category, by name.",
+				Required = new HashSet<string>(categories.Keys), Properties = categories
+			}
+			: new OpenApiSchema
+				{ Description = "The settings category the path names.", OneOf = [.. categories.Values] };
+	}
+
 	// The envelope with `data` described as the declared type (or a list of it).
 	private static async Task<OpenApiResponse> SuccessAsync(OpenApiOperationTransformerContext context,
 		ResponseData data, CancellationToken ct)
 	{
 		var item = await context.GetOrCreateSchemaAsync(data.Type, null, ct);
 		var payload = data.IsList ? new OpenApiSchema { Type = JsonSchemaType.Array, Items = item } : item;
+		// An accepted job answers before it runs, so its answer carries no data.
+		if (data.Status == StatusCodes.Status202Accepted)
+			payload = new OpenApiSchema { Type = JsonSchemaType.Null, Description = "Always null; the work goes on after the answer." };
+		if (data.Description is not null && payload is OpenApiSchema described) described.Description = data.Description;
+		if (payload is OpenApiSchema { Type: JsonSchemaType.Array, Description: null } list)
+			list.Description = data.IsList ? "The items of the page." : "The items.";
 		return new OpenApiResponse
 		{
 			Description = "Success.",

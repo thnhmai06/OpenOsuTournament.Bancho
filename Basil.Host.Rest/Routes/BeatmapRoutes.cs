@@ -80,24 +80,23 @@ internal static class BeatmapRoutes
 		sets.MapGet("/{id:int}/audiopreview", (HttpContext c, [Description(SetId)] int id, ISender s) =>
 				SetFileAsync(c, id, s, BeatmapsetFileType.Preview, RestErrors.SetHasNoPreview))
 			.Fails(RestErrors.SetHasNoPreview)
-			.WithSummary("Download the audio preview of a beatmapset.")
-			.WithDescription("The answer is the preview clip as audio, not a JSON envelope, and it supports ranges.");
+			.ReturnsFile("The preview clip; ranges are supported.", TypesOf(BeatmapsetFileType.Preview))
+			.WithSummary("Download the audio preview of a beatmapset.");
 		sets.MapGet("/{id:int}/storyboard", (HttpContext c, [Description(SetId)] int id, ISender s) =>
 				SetFileAsync(c, id, s, BeatmapsetFileType.Storyboard, RestErrors.SetHasNoStoryboard))
 			.Fails(RestErrors.SetHasNoStoryboard)
-			.WithSummary("Download the storyboard of a beatmapset.")
-			.WithDescription("The answer is the storyboard file, not a JSON envelope.");
+			.ReturnsFile("The storyboard file; ranges are supported.", TypesOf(BeatmapsetFileType.Storyboard))
+			.WithSummary("Download the storyboard of a beatmapset.");
 		sets.MapGet("/{id:int}/download", DownloadAsync).Fails(RestErrors.SetHasNoArchive)
-			.WithSummary("Download a beatmapset.")
-			.WithDescription("The answer is the beatmapset as an `.osz` file, not a JSON envelope.");
+			.ReturnsFile("The beatmapset as an `.osz` archive.", "application/x-osu-beatmap-archive")
+			.WithSummary("Download a beatmapset.");
 		foreach (var name in new[] { "audio", "video", "background" })
 		{
 			sets.MapGet("/{id:int}/" + name,
 					(HttpContext c, [Description(SetId)] int id, ISender s) => RedirectToLowestAsync(c, id, name, s))
 				.Fails(RestErrors.NoSuchBeatmapset, RestErrors.SetHasNoBeatmaps)
-				.WithSummary($"Download the {name} of a beatmapset.")
-				.WithDescription(
-					$"Redirects with 307 to the {name} of the lowest beatmap of the beatmapset.");
+				.Redirects($"The {name} of the lowest beatmap of the beatmapset, at `GET /v1/beatmaps/{{id}}/{name}`.")
+				.WithSummary($"Download the {name} of a beatmapset.");
 		}
 
 		AssetRoute(maps, "audio", BeatmapsetFileType.Audio, RestErrors.BeatmapHasNoAudio);
@@ -110,8 +109,14 @@ internal static class BeatmapRoutes
 		maps.MapGet("/{id:int}/" + name, async (HttpContext c, [Description("The id of the beatmap.")] int id,
 				ISender sender) =>
 			Serve(c, await sender.Send(new OpenBeatmapFile(id, type), c.RequestAborted), type, missing))
-			.Fails(missing).WithSummary($"Download the {name} of a beatmap.")
-			.WithDescription($"The answer is the {name} file, not a JSON envelope, and it supports ranges.");
+			.Fails(missing).ReturnsFile($"The {name} file; ranges are supported.", TypesOf(type))
+			.WithSummary($"Download the {name} of a beatmap.");
+	}
+
+	// The media types a file of the kind is sent with: those of its allowlist, else the opaque type.
+	private static string[] TypesOf(BeatmapsetFileType type)
+	{
+		return [.. AllowedTypes.GetValueOrDefault(type)?.Values.Distinct() ?? [], OpaqueType];
 	}
 
 	private static IResult Serve(HttpContext context, BeatmapFile? file, BeatmapsetFileType type, ApiError missing)

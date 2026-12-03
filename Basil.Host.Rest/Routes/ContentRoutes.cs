@@ -17,19 +17,19 @@ internal static class ContentRoutes
 	public static void MapContent(this RouteGroupBuilder v1)
 	{
 		var settings = v1.MapGroup("/settings").WithTags("Settings");
-		settings.MapGet("/", GetAllAsync).Returns<object>().Refuses(ServerActionResult.Denied)
+		settings.MapGet("/", GetAllAsync).Returns<object>().ReturnsSettings(true).Refuses(ServerActionResult.Denied)
 			.WithSummary("Get the server settings.")
 			.WithDescription("""
 			                 Needs the Moderator, Developer or Owner privilege. Groups every setting by category; the same groups are available one at a time through `GET /v1/settings/{category}`.
 			                 """);
-		settings.MapGet("/{category}", GetCategoryAsync).Returns<object>().Refuses(ServerActionResult.Denied)
+		settings.MapGet("/{category}", GetCategoryAsync).Returns<object>().ReturnsSettings(false).Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.NoSuchSettingsCategory)
 			.WithSummary("Get a settings category.")
 			.WithDescription("""
 			                 Needs the Moderator, Developer or Owner privilege.
 			                 """);
 		settings.MapPatch("/{category}", PatchCategoryAsync)
-			.Takes<object>().Returns<object>().Refuses(ServerActionResult.Denied)
+			.Takes<object>().Returns<object>().ReturnsSettings(false).Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.NoSuchSettingsCategory, RestErrors.SettingsInvalid)
 			.WithSummary("Update a settings category.")
 			.WithDescription("""

@@ -45,6 +45,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<EmbeddedResource Include="Http/ApiOverview.md" LogicalName="ApiOverview.md"/>
+	</ItemGroup>
+
+	<ItemGroup>
 		<PackageReference Include="Markdig"/>
 		<PackageReference Include="Mediator.Abstractions"/>
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi"/>

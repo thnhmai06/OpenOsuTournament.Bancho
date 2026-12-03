@@ -71,7 +71,7 @@ internal static class MenuRoutes
 			.WithDescription("Each item is the file name of a background.");
 		menu.MapPost("/seasonals", AddSeasonalAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.TakesForm(new FormField("image", "The background: a PNG, JPEG, GIF or WebP.", true, true))
-			.Returns<string>(201).Refuses(ServerActionResult.Denied)
+			.Returns<string>(201, "The file name of the new background.").Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.MenuFormRequired, RestErrors.MenuImageTooLarge, RestErrors.ImageFieldMissing)
 			.Throws<InvalidFileNameException>()
 			.WithSummary("Create a seasonal background.")

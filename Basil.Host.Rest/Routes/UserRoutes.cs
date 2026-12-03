@@ -128,13 +128,12 @@ internal static class UserRoutes
 			.WithDescription("""
 			                 Closing an osu! session only disconnects the client, which can sign in again with its password; change the password to keep the client out. A session that does not exist for the account is answered with 404.
 			                 """);
-		token.MapDelete("/{id:int}/sessions", CloseSessionsAsync).Takes<CloseSessionsRequest>()
+		token.MapDelete("/{id:int}/sessions", CloseSessionsAsync).TakesOptional<CloseSessionsRequest>()
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
 				UserActionResult.SystemAccount)
-			.Fails(RestErrors.BodyNotJson)
 			.WithSummary("Delete every session of an account.")
 			.WithDescription("""
-			                 The body is optional; `keepCurrent` (default `true`) keeps the calling session.
+			                 Without a body, the calling session is kept.
 			                 """);
 
 		token.MapGet("/{id:int}/friends", FriendsAsync).Admitted(WorkClass.Listing)

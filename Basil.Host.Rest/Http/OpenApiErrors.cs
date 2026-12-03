@@ -20,12 +20,14 @@ internal static class OpenApiErrors
 		var all = metadata.ToList();
 		if (all.OfType<TokenRequired>().Any()) yield return RestErrors.Unauthorized;
 		if (paged) yield return RestErrors.PagingOutOfRange;
-		if (all.OfType<RequestBody>().Any())
-			foreach (var error in new[]
-			         {
-				         RestErrors.Malformed, RestErrors.BodyRequired, RestErrors.BodyNotObject,
-				         RestErrors.BodyFieldRejected
-			         })
+		if (all.OfType<RequestBody>().FirstOrDefault() is { } body)
+			foreach (var error in body.Required
+				         ? new[]
+				         {
+					         RestErrors.Malformed, RestErrors.BodyRequired, RestErrors.BodyNotObject,
+					         RestErrors.BodyFieldRejected
+				         }
+				         : [RestErrors.BodyNotJson])
 				yield return error;
 
 		foreach (var outcome in all.OfType<RouteRefusals>().SelectMany(refusals => refusals.Outcomes))

@@ -75,6 +75,7 @@ internal static class EnvelopeSchemas
 				["errors"] = new OpenApiSchema
 				{
 					Type = JsonSchemaType.Object,
+					Description = "What was refused.",
 					Required = new HashSet<string> { "code" },
 					Properties = new Dictionary<string, IOpenApiSchema> { ["code"] = code }
 				},

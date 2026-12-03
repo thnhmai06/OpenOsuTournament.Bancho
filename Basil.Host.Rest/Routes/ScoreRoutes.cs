@@ -28,8 +28,8 @@ internal static class ScoreRoutes
 		scores.MapGet("/{id:int}", GetAsync).Returns<ScoreView>().Fails(RestErrors.NoSuchScore)
 			.WithSummary("Get a score.");
 		scores.MapGet("/{id:int}/replay", ReplayAsync).Fails(RestErrors.NoSuchScore, RestErrors.ScoreHasNoReplay)
-			.WithSummary("Download a replay.")
-			.WithDescription("The answer is the replay as an `.osr` file, not a JSON envelope.");
+			.ReturnsFile("The replay as an `.osr` file.", "application/octet-stream")
+			.WithSummary("Download a replay.");
 	}
 
 	/// <param name="beatmap">Only the scores on this beatmap, by its id.</param>
