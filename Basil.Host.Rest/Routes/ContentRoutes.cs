@@ -20,22 +20,34 @@ internal static class ContentRoutes
 		settings.MapGet("/", GetAllAsync).Returns<object>().ReturnsSettings(true).Refuses(ServerActionResult.Denied)
 			.WithSummary("Get Settings")
 			.WithDescription("""
-			                 Needs the Moderator, Developer or Owner privilege. Groups every setting by category; the same groups are available one at a time through `GET /v1/settings/{category}`.
+			                 Shows every server setting, grouped by category.
+
+			                 **Business Rules**
+			                 - Only a Moderator, Developer or Owner can read settings.
 			                 """);
 		settings.MapGet("/{category}", GetCategoryAsync).Returns<object>().ReturnsSettings(false).Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.NoSuchSettingsCategory)
 			.WithSummary("Get Settings Category")
 			.WithDescription("""
-			                 Needs the Moderator, Developer or Owner privilege.
+			                 Shows one category of the server settings.
+
+			                 **Business Rules**
+			                 - Only a Moderator, Developer or Owner can read settings.
 			                 """);
 		settings.MapPatch("/{category}", PatchCategoryAsync)
 			.Takes<object>().Returns<object>().ReturnsSettings(false).Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.NoSuchSettingsCategory, RestErrors.SettingsInvalid)
 			.WithSummary("Update Settings Category")
 			.WithDescription("""
-			                 The body holds only the fields to change; nested objects are merged. The change applies at once, except that rate limits already counting a caller keep their old limit until they expire.
+			                 Changes server settings; the body holds only the fields to change, and nested objects are merged.
 
-			                 A Moderator can change the sections about people (account, profile and room locks, sign-in, registration, request and stream limits), a Developer the technical sections, and an Owner both. A change that touches a section the caller may not change is refused with 403.
+			                 **Business Rules**
+			                 - A Moderator can change the sections about people: account, profile and room locks, sign-in, registration, request and stream limits.
+			                 - A Developer can change the technical sections, and an Owner both.
+			                 - A change that touches a section the caller may not change is refused as a whole.
+
+			                 **Side Effects**
+			                 - The change applies at once.
 			                 """);
 
 		v1.MapPost("/announce", AnnounceAsync).WithTags("Announcements")
@@ -43,9 +55,14 @@ internal static class ContentRoutes
 			.Fails(RestErrors.TextRequired, RestErrors.NoSuchRecipient)
 			.WithSummary("Send Announcement")
 			.WithDescription("""
-			                 Needs the Moderator privilege. The text in `text` goes to the users listed in `to`, or to everyone online when `to` is empty or absent. The answer counts the users it reached.
+			                 Sends a notice to users' osu! clients.
 
-			                 When a user in `to` does not exist, the answer is 404 and names the first such user.
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can announce.
+			                 - `to` lists the recipients; when it is empty or absent the notice goes to every open osu! client and is also posted in the announcement channel as BasilBot. The count in the answer is the osu! clients told.
+
+			                 **Special Cases**
+			                 - When any user in `to` does not exist, nothing is sent and the first such user is named.
 			                 """);
 
 		var screenshots = v1.MapGroup("/screenshots").WithTags("Screenshots");
@@ -53,12 +70,18 @@ internal static class ContentRoutes
 			.Returns<IReadOnlyList<ScreenshotView>>().Refuses(ServerActionResult.Denied)
 			.WithSummary("List Screenshots")
 			.WithDescription("""
-			                 Needs the Moderator privilege. Each item names a screenshot, which `DELETE /v1/screenshots/{id}` removes.
+			                 Lists the screenshots users have uploaded.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can list them.
 			                 """);
 		screenshots.MapDelete("/{id}", DeleteScreenshotAsync)
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound).WithSummary("Delete Screenshot")
 			.WithDescription("""
-			                 Needs the Moderator privilege.
+			                 Removes a screenshot.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can delete screenshots.
 			                 """);
 	}
 

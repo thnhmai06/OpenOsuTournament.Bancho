@@ -23,25 +23,38 @@ internal static class MenuRoutes
 			.Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<string>>()
 			.WithSummary("List FAQ Entries")
-			.WithDescription("An entry in a folder has the folder in its name, separated by `:`.");
+			.WithDescription("Lists the names of the FAQ entries; an entry in a folder has the folder in its name, separated by `:`.");
 		faqs.MapGet("/{entry}", GetFaqAsync).Returns<FaqView>().Fails(RestErrors.NoSuchFaqEntry)
 			.Throws<InvalidFaqNameException>()
 			.WithSummary("Get FAQ Entry")
-			.WithDescription("Reads the text of one entry.");
+			.WithDescription("Reads the text of one FAQ entry.");
 		faqs.MapPut("/{entry}", SaveFaqAsync).Takes<FaqRequest>().Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.TextRequired).Throws<InvalidFaqNameException>()
 			.WithSummary("Replace FAQ Entry")
-			.WithDescription("Needs the Moderator or Owner privilege. Creates the entry when no entry has the name.");
+			.WithDescription("""
+			                 Saves the text of a FAQ entry.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can change FAQ entries.
+
+			                 **Special Cases**
+			                 - An entry that does not exist yet is created.
+			                 """);
 		faqs.MapDelete("/{entry}", DeleteFaqAsync)
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound).Throws<InvalidFaqNameException>()
 			.WithSummary("Delete FAQ Entry")
-			.WithDescription("Needs the Moderator or Owner privilege; a caller without it is refused with 403 whether or not the entry exists.");
+			.WithDescription("""
+			                 Removes a FAQ entry.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can delete entries; anyone else is refused whether or not the entry exists.
+			                 """);
 
 		var menu = v1.MapGroup("/menu").WithTags("Menu");
 		menu.MapGet("/banners", ListBannersAsync).Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<BannerView>>()
 			.WithSummary("List Menu Banners")
-			.WithDescription("Each banner says whether it is current.");
+			.WithDescription("Lists the banners of the osu! main menu; each says whether it is current.");
 		menu.MapPost("/banners", AddBannerAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.TakesForm(
 				new FormField("image", "The picture of the banner: a PNG, JPEG, GIF or WebP.", true, true),
@@ -55,20 +68,30 @@ internal static class MenuRoutes
 			.Throws<InvalidBannerWindowException>()
 			.WithSummary("Create Menu Banner")
 			.WithDescription("""
-			                 Needs the Moderator or Owner privilege. A banner without `begins` and `expires` is always current.
+			                 Adds a banner to the osu! main menu.
 
-			                 An image over the size limit for menu images (10 MB by default) is refused with 413 when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can add banners.
+			                 - `begins` and `expires` bound when the banner shows; a banner without them is always current.
+
+			                 **Constraints**
+			                 - The image is a PNG, JPEG, GIF or WebP within the size limit for menu images.
 			                 """);
 		menu.MapDelete("/banners/{image}", DeleteBannerAsync)
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound)
 			.WithSummary("Delete Menu Banner")
-			.WithDescription("Needs the Moderator or Owner privilege. The banner is named by the file name of its `image`.");
+			.WithDescription("""
+			                 Removes a banner from the osu! main menu.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can remove banners.
+			                 """);
 		menu.MapGet("/seasonals", async (ISender sender, CancellationToken ct) =>
 				Api.Ok((await sender.Send(new ListSeasonals(), ct)).Select(r => Path.GetFileName(r.Value)).ToList()))
 			.Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<string>>()
 			.WithSummary("List Seasonal Backgrounds")
-			.WithDescription("Each item is the file name of a background.");
+			.WithDescription("Lists the seasonal backgrounds of the osu! client, by file name.");
 		menu.MapPost("/seasonals", AddSeasonalAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.TakesForm(new FormField("image", "The background: a PNG, JPEG, GIF or WebP.", true, true))
 			.Returns<string>(201, "The file name of the new background.").Refuses(ServerActionResult.Denied)
@@ -76,21 +99,30 @@ internal static class MenuRoutes
 			.Throws<InvalidFileNameException>()
 			.WithSummary("Create Seasonal Background")
 			.WithDescription("""
-			                 Needs the Moderator or Owner privilege. The answer is the file name of the new background.
+			                 Adds a seasonal background to the osu! client.
 
-			                 An image over the size limit for menu images (10 MB by default) is refused with 413 when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can add backgrounds.
+
+			                 **Constraints**
+			                 - The image is a PNG, JPEG, GIF or WebP within the size limit for menu images.
 			                 """);
 		menu.MapDelete("/seasonals/{image}", DeleteSeasonalAsync)
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound)
 			.WithSummary("Delete Seasonal Background")
-			.WithDescription("Needs the Moderator or Owner privilege. The background is named by its file name.");
+			.WithDescription("""
+			                 Removes a seasonal background.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can remove backgrounds.
+			                 """);
 		menu.MapGet("/icon", async (ISender sender, CancellationToken ct) =>
 		{
 			var icon = (await sender.Send(new ReadSettings(), ct)).MenuIcon;
 			return Api.Ok(new IconView(icon.Image is { } image ? Path.GetFileName(image.Value) : null,
 				icon.Url?.AbsoluteUri));
 		}).Returns<IconView>().WithSummary("Get Menu Icon")
-			.WithDescription("`image` and `url` are `null` when the icon has none.");
+			.WithDescription("Shows the icon of the osu! main menu; `image` and `url` are `null` when the icon has none.");
 		menu.MapPut("/icon", SetIconAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.TakesForm(
 				new FormField("image", "The picture of the icon: a PNG, JPEG, GIF or WebP. Without it the current picture stays.",
@@ -101,15 +133,28 @@ internal static class MenuRoutes
 			.Throws<InvalidFileNameException>().Throws<InvalidAddressException>()
 			.WithSummary("Replace Menu Icon")
 			.WithDescription("""
-			                 Needs the Moderator or Owner privilege.
+			                 Sets the picture and link of the osu! main menu icon.
 
-			                 An image over the size limit for menu images (10 MB by default) is refused with 413 when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can change the icon.
+			                 - Without `image` the current picture stays; without `url` the icon has no link.
+
+			                 **Constraints**
+			                 - The image is a PNG, JPEG, GIF or WebP within the size limit for menu images.
 			                 """);
 		menu.MapDelete("/icon", async (HttpContext context, ISender sender) =>
 				(await sender.Send(new ClearMenuIcon(context.Session()), context.RequestAborted)).Answer())
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound)
 			.WithSummary("Delete Menu Icon")
-			.WithDescription("Needs the Moderator or Owner privilege; the icon loses its picture and its link. An icon that has neither is answered with 404.");
+			.WithDescription("""
+			                 Clears the picture and the link of the osu! main menu icon.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can clear the icon.
+
+			                 **Special Cases**
+			                 - An icon that has neither picture nor link is answered with 404.
+			                 """);
 	}
 
 	/// <param name="entry">The name of the entry; an entry in a folder has the folder in its name, separated by <c>:</c>.</param>
