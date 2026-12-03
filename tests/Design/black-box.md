@@ -5,7 +5,7 @@ Tài liệu thiết kế test case hộp đen cho issue **#13 - U1: Bảng case 
 ## Quy tắc áp dụng
 
 1. **Specification-first - Quy tắc #2 và #3:** Toàn bộ Expected value được suy diễn độc lập từ spec gốc gồm `docs/user-stories.md`, `osuAkatsuki/bancho.py`, `osu! wiki`, `RFC 1459`, `RFC 2812`, `IRCv3 message-tags`, và `Microsoft Learn - Naming Files, Paths, and Namespaces`. Tuyệt đối không chạy code dưới test để lấy kết quả.
-2. **Thứ tự ưu tiên spec:** Theo `docs/user-stories.md`, `docs/user-stories.md` và `AGENTS.md` thắng tài liệu hoặc code cũ. Phần nào chưa quy định thì dùng hành vi `osu! stable`, `bancho.py`, `osu! wiki`, hoặc chuẩn giao thức tương ứng.
+2. **Thứ tự ưu tiên spec:** `docs/user-stories.md` và `AGENTS.md` thắng tài liệu hoặc code cũ. Phần nào chưa quy định thì dùng hành vi `osu! stable`, `bancho.py`, `osu! wiki`, hoặc chuẩn giao thức tương ứng.
 3. **Quy ước ID và ánh xạ sang mã test C#:**
    - Mỗi case mang một ID duy nhất từ `BB-01` đến `BB-281`.
    - Khi viết unit test ở các task `U3-U6`, đặt tên hàm theo mẫu `BB_<Số>_<HànhVi>`, gắn trait `[Trait("Technique", "BVA" | "EP" | "DT")]` và `[Trait("Source", "<nguồn>")]`.
@@ -26,7 +26,7 @@ Tài liệu thiết kế test case hộp đen cho issue **#13 - U1: Bảng case 
 | 2.2 | EP | Tên user `UserData.Name` và tên channel `GeneralChannelRecord`, `RoomChannelRules` | `BB-103` - `BB-133` | 31 |
 | 2.3 | EP | `GameMods` theo mode `Standard`, `Taiko`, `Catch`, `Mania` và parse chuỗi mod | `BB-134` - `BB-171` | 38 |
 | 2.4 | EP | `OsuVersionExtensions` gồm `Parse`, `TryParse`, `ToText` | `BB-172` - `BB-191` | 20 |
-| 3.1 | DT | `UserAuthority.Covers` và ma trận quyền `USR-1..12` | `BB-192` - `BB-217` | 26 |
+| 3.1 | DT | `UserAuthority.Covers` và ma trận quyền `USR-1..12` (mô hình privilege độc lập, 2026-12-03) | `BB-192` - `BB-217` | 26 |
 | 3.2 | DT | `Room.Managers` theo kiểu phòng, vai trò phòng và quyền tài khoản | `BB-218` - `BB-239` | 22 |
 | 3.3 | DT | `Grade` theo mode `osu!standard`, `osu!taiko`, `osu!catch`, `osu!mania` | `BB-240` - `BB-281` | 42 |
 
@@ -363,50 +363,50 @@ Phân vùng spec từ `bancho.py` `app/constants/regexes.py::OSU_VERSION` và `O
 
 ### 3.1 `UserAuthority.Covers` và ma trận quyền `USR-1..12`
 
-Quy tắc spec từ `docs/user-stories.md` mục `Authority over users`, `USR-1..12`, `Permission tables`, và `docs/for-agents/identity-privileges.md`:
-- Cây phân cấp gồm 3 nhánh độc lập dưới `Owner`: `Moderator` quản lý người dùng, `Developer` quản lý hệ thống, `Tournament` quản lý phòng giải đấu. Không nhánh nào nằm dưới nhánh khác.
-- `UserAuthority.Covers(actor, target)` trả `true` khi và chỉ khi:
-  - `actor` giữ `Owner` và `target` không giữ `Owner`; hoặc
-  - `actor` giữ `Moderator` không kèm `Owner` và `target` không giữ bit nào thuộc `{Moderator, Developer, Tournament, Owner}`.
-- Ngoại lệ tự tác động `Self` ở `USR`: hành động trên chính tài khoản mình được miễn `Covers`, ngoại trừ tự silence hoặc tự unsilence chính mình luôn bị từ chối.
+Quy tắc spec từ `docs/user-stories.md` mục `Roles`, `Authority over users`, `USR-1..12`, `Permission tables`, `Decisions` #10, #20, #21, #23, #25 và `docs/for-agents/identity-privileges.md` (quyết định owner 2026-12-03):
+- Các privilege là các bit độc lập: mỗi hành động thuộc đúng một bit, không bit nào bao hàm bit khác. `Moderator` quản lý người và nội dung, `Developer` quản lý hệ thống, `Tournament` quản lý multiplayer, `Owner` quản lý staff.
+- Tài khoản staff là tài khoản giữ ít nhất một bit thuộc `{Moderator, Developer, Tournament, Owner}`.
+- `UserAuthority.Covers(actor, target)` chỉ xét đối tượng bị tác động, không xét bit của hành động: trả `true` khi và chỉ khi `target` không giữ bit staff nào, hoặc `actor` giữ `Owner` (kể cả khi `target` là `Owner` khác).
+- Một hành động lên tài khoản khác cần **cả** bit của hành động **và** `Covers`. Ví dụ silence một `Developer` cần `Moderator | Owner`.
+- Ngoại lệ tự tác động `Self`: hành động trên chính tài khoản mình được miễn `Covers`, ngoại trừ tự silence hoặc tự unsilence luôn bị từ chối.
 
 #### Bảng 3.1A - Hàm thuần tuý `UserAuthority.Covers(actor, target)`
 
 Quy ước ô điều kiện: `Có` = giữ bit; `Không` = không giữ bit; `*` = không ảnh hưởng.
 
-| ID | Actor giữ `Owner` | Actor giữ `Moderator` | Actor nhánh khác | Target giữ `Owner` | Target giữ nhánh `Moderator` / `Developer` / `Tournament` | Expected `Covers` | Nguồn spec | Đối chiếu |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | --- | --- |
-| `BB-192` | `Có` | `*` | `*` | `Không` | `Không` | `true` | `docs/user-stories.md` `USR-10` | Owner cover Player / Supporter |
-| `BB-193` | `Có` | `*` | `*` | `Không` | `Moderator` | `true` | `docs/user-stories.md` `USR-10` | Owner cover Moderator |
-| `BB-194` | `Có` | `*` | `*` | `Không` | `Developer` | `true` | `docs/user-stories.md` `USR-10` | Owner cover Developer |
-| `BB-195` | `Có` | `*` | `*` | `Không` | `Tournament` | `true` | `docs/user-stories.md` `USR-10` | Owner cover Tournament |
-| `BB-196` | `Có` | `*` | `*` | `Có` | `*` | `false` | `docs/for-agents/identity-privileges.md` | Hai Owner không cover lẫn nhau |
-| `BB-197` | `Không` | `Có` | `*` | `Không` | `Không` | `true` | `docs/user-stories.md` `USR-6..9` | Moderator cover Player / Supporter / None, kể cả khi actor giữ thêm Dev/Tourney |
-| `BB-198` | `Không` | `Có` | `*` | `Không` | `Moderator` | `false` | `docs/user-stories.md` `USR-6` | Moderator không cover Moderator khác |
-| `BB-199` | `Không` | `Có` | `*` | `Không` | `Developer` | `false` | `docs/user-stories.md` `USR-6` | Ba nhánh độc lập |
-| `BB-200` | `Không` | `Có` | `*` | `Không` | `Tournament` | `false` | `docs/user-stories.md` `USR-6` | Ba nhánh độc lập |
-| `BB-201` | `Không` | `Có` | `*` | `Có` | `*` | `false` | `docs/user-stories.md` `USR-6` | Moderator không cover Owner |
-| `BB-202` | `Không` | `Có` | `*` | `Không` | `Supporter \| Tournament` | `false` | `docs/user-stories.md` `USR-6` | Chỉ cần target có 1 bit nhánh là ngoài tầm Moderator |
-| `BB-203` | `Không` | `Không` | `Developer` | `*` | `*` | `false` | `docs/user-stories.md` `USR-11` | Developer không có quyền trên tài khoản |
-| `BB-204` | `Không` | `Không` | `Tournament` | `*` | `*` | `false` | `docs/user-stories.md` `USR-12` | Tournament chỉ quản lý phòng giải đấu |
-| `BB-205` | `Không` | `Không` | `Player \| Supporter` | `*` | `*` | `false` | `docs/user-stories.md` `Authority` | Player thường không cover ai |
-| `BB-206` | `Không` | `Không` | `None` | `*` | `*` | `false` | `UserAuthority.cs` | Không có bit nào -> `false` |
+| ID | Actor giữ `Owner` | Actor giữ bit khác | Target giữ `Owner` | Target giữ `Moderator` / `Developer` / `Tournament` | Expected `Covers` | Nguồn spec | Đối chiếu |
+| --- | :---: | :---: | :---: | :---: | :---: | --- | --- |
+| `BB-192` | `Có` | `*` | `Không` | `Không` | `true` | `docs/user-stories.md` `Authority over users` | Target không phải staff |
+| `BB-193` | `Có` | `*` | `Không` | `Moderator` | `true` | `docs/user-stories.md` `USR-10`, Q#10 | Owner tác động lên staff |
+| `BB-194` | `Có` | `*` | `Không` | `Developer` | `true` | `docs/user-stories.md` Q#10 | |
+| `BB-195` | `Có` | `*` | `Không` | `Tournament` | `true` | `docs/user-stories.md` Q#10 | |
+| `BB-196` | `Có` | `*` | `Có` | `*` | `true` | `docs/user-stories.md` Q#10: "Owners included" | Owner tác động được lên Owner khác |
+| `BB-197` | `Không` | `Moderator` | `Không` | `Không` | `true` | `docs/user-stories.md` `USR-6..9` | Target là Player / Supporter |
+| `BB-198` | `Không` | `Moderator` | `Không` | `Moderator` | `false` | `docs/user-stories.md` `Authority over users` | Staff target cần Owner |
+| `BB-199` | `Không` | `Moderator` | `Không` | `Developer` | `false` | `docs/user-stories.md` `Authority over users` | |
+| `BB-200` | `Không` | `Moderator` | `Không` | `Tournament` | `false` | `docs/user-stories.md` `Authority over users` | |
+| `BB-201` | `Không` | `Moderator` | `Có` | `*` | `false` | `docs/user-stories.md` `Authority over users` | |
+| `BB-202` | `Không` | `Moderator` | `Không` | `Supporter \| Tournament` | `false` | `docs/user-stories.md` `Authority over users` | Chỉ cần 1 bit staff là ngoài tầm |
+| `BB-203` | `Không` | `Developer` | `Không` | `Không` | `true` | `UserAuthority.Covers` | `Covers` không xét bit của hành động; Developer vẫn không có hành động nào trên tài khoản (`USR-11`) |
+| `BB-204` | `Không` | `Tournament` | `Không` | `Moderator` | `false` | `docs/user-stories.md` `Authority over users` | |
+| `BB-205` | `Không` | `Player \| Supporter` | `Không` | `Không` | `true` | `UserAuthority.Covers` | Như `BB-203`: quyền hành động bị chặn ở bước kiểm bit |
+| `BB-206` | `Không` | `None` | `Có` | `*` | `false` | `UserAuthority.Covers` | |
 
 #### Bảng 3.1B - Ma trận hành động theo `USR-1..12` và `Permission tables`
 
 | ID | Actor | Target | Điều kiện thêm | Hành động `USR-*` | Expected outcome | Nguồn spec | Đối chiếu |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `BB-207` | Bất kỳ user đã đăng nhập | Bất kỳ user khác | Đã sign in | Đọc hồ sơ công khai `USR-1` | `Allowed` | `docs/user-stories.md` `USR-1` | Mở cho mọi tài khoản đăng nhập |
-| `BB-208` | `Player` / `Dev` / `Tourney` | `Self` | Khoá `Profiles` = OFF | Sửa tên, quốc gia, avatar, password, away, friends, sign-out theo `USR-2..5`, `ACC-8` | `Allowed` | `docs/user-stories.md` `USR-2..5`, `Permission tables` | Đổi password vẫn phải đưa old password theo `ACC-7` |
-| `BB-209` | `Player` / `Dev` / `Tourney` | `Self` | Khoá `Profiles` = ON | Sửa tên, quốc gia, mật khẩu, avatar theo `USR-2` | `Refused - Locked` | `docs/user-stories.md` `USR-2`, Q#20; `identity-privileges.md` | Khoá `Profiles` chặn tới dưới Moderator |
-| `BB-210` | `Moderator` | `Self` | Khoá `Profiles` = ON | Sửa tên, quốc gia, avatar, mật khẩu theo `USR-2` | `Allowed` | `docs/user-stories.md` Q#20 | Moderator trở lên vượt khoá `Profiles` |
-| `BB-211` | `Moderator` | `Player` dưới quyền | Khoá `Profiles` = ON hoặc OFF | Sửa hồ sơ/mật khẩu, silence, unsilence, sign-out, cấp/gỡ `Supporter` theo `USR-6..9` | `Allowed` | `docs/user-stories.md` `USR-6..9`; `identity-privileges.md` | Moderator quản lý người dưới cấp bất chấp khoá `Profiles` |
-| `BB-212` | `Moderator` | `Self` | Không | Tự silence hoặc tự unsilence chính mình | `Refused - Denied` | `docs/for-agents/identity-privileges.md` | Ngoại lệ của quy tắc Self |
-| `BB-213` | `Moderator` | `Player` dưới quyền | Không | Cấp/gỡ `Tournament`, `Moderator`, `Developer`, `Owner`, hoặc tạo/xoá tài khoản | `Refused - Denied` | `docs/user-stories.md` `USR-9`, `USR-10`, Q#10 | Moderator chỉ cấp/gỡ được `Supporter` |
-| `BB-214` | `Owner` | `Moderator` / `Developer` / `Tournament` | Không | Sửa hồ sơ/mật khẩu, silence, sign-out, cấp/gỡ quyền vẫn giữ `Player`, xoá tài khoản theo `USR-10` | `Allowed` | `docs/user-stories.md` `USR-10` | Owner cover cả 3 nhánh |
-| `BB-215` | `Owner` | Bất kỳ hoặc `Self` | Set quyền mới thiếu `UserPrivileges.Player` | Gỡ quyền `Player` theo `USR-10` | `Refused - PlayerRequired` / `ArgumentOutOfRangeException` | `docs/user-stories.md` `USR-10`, Q#9; `privileges.md` | Bit `Player` là bất biến |
-| `BB-216` | `Owner` / `Moderator` | `BasilBot` Id 1 | Không | Silence, xoá, đổi mật khẩu, thay quyền, hoặc thu hồi session của `BasilBot` | `Refused` | `docs/for-agents/identity-privileges.md` | Chỉ cho phép sửa metadata gồm tên, quốc gia, avatar |
-| `BB-217` | `Owner` | Người dùng khác là `Player` hoặc `Owner` khác | Không | Đọc danh sách bạn/chặn của người khác theo `USR-5` | `Refused` | `docs/user-stories.md` `USR-5`, `Permission tables` | Chỉ `Console` được đọc friends/blocks của tài khoản khác |
+| `BB-208` | `Player` / `Developer` / `Tournament` / `Owner` | `Self` | Khoá `Profiles` = OFF | Sửa tên, quốc gia, avatar, password, away, friends, sign-out theo `USR-2..5`, `ACC-8` | `Allowed` | `docs/user-stories.md` `USR-2..5`, `Permission tables` | Đổi password vẫn phải đưa old password theo `ACC-7` |
+| `BB-209` | `Player` / `Developer` / `Tournament` / `Owner` | `Self` | Khoá `Profiles` = ON | Sửa tên, quốc gia, mật khẩu, avatar theo `USR-2` | `Refused - Locked` | `docs/user-stories.md` `USR-2`, Q#20, Q#21 | `Owner` không còn được miễn khoá |
+| `BB-210` | `Moderator` | `Self` | Khoá `Profiles` = ON | Sửa tên, quốc gia, avatar, mật khẩu theo `USR-2` | `Allowed` | `docs/user-stories.md` Q#20 | Bit quản lý khu vực vượt khoá |
+| `BB-211` | `Moderator` | `Player` không giữ bit staff | Khoá `Profiles` = ON hoặc OFF | Sửa hồ sơ/mật khẩu/rank, silence, unsilence, sign-out, cấp/gỡ `Supporter`, xoá tài khoản theo `USR-6..9`, `ACC-9` | `Allowed` | `docs/user-stories.md` `USR-6..9`, `ACC-9`, `Permission tables` | |
+| `BB-212` | `Moderator` (kể cả kèm `Owner`) | `Self` | Không | Tự silence hoặc tự unsilence chính mình | `Refused - NotOutranking` | `docs/for-agents/identity-privileges.md` | Ngoại lệ của quy tắc Self |
+| `BB-213` | `Moderator` không có `Owner` | Tài khoản staff, hoặc bất kỳ | Không | Silence / sửa hồ sơ một staff; hoặc cấp/gỡ `Moderator`, `Developer`, `Tournament`, `Owner` cho bất kỳ ai | Staff target -> `Refused - NotOutranking`; cấp/gỡ bit staff -> `Refused - Denied` | `docs/user-stories.md` `USR-6..10`, Q#10 | |
+| `BB-214` | `Moderator \| Owner` | `Moderator` / `Developer` / `Tournament` / `Owner` khác | Không | Sửa hồ sơ/mật khẩu, silence, sign-out, xoá tài khoản | `Allowed` | `docs/user-stories.md` `Authority over users`, Q#10 | Cần đủ cả hai bit |
+| `BB-215` | `Owner` không có `Moderator` | Bất kỳ, kể cả `Owner` khác | Không | (a) Cấp/gỡ `Moderator`, `Developer`, `Tournament`, `Owner`; (b) silence, sửa hồ sơ, xoá tài khoản, đọc friends/blocks người khác | (a) `Allowed`; (b) `Refused - Denied` | `docs/user-stories.md` `USR-5`, `USR-10`, Q#10 | Owner chỉ quản lý staff; chỉ `Console` đọc friends/blocks người khác |
+| `BB-216` | `Owner` hoặc `Moderator` | Bất kỳ hoặc `Self` | Set quyền mới thiếu `UserPrivileges.Player` | Gỡ quyền `Player` theo `USR-10` | `Refused - PlayerRequired` | `docs/user-stories.md` `USR-10`, Q#9; `privileges.md` | Bit `Player` là bất biến |
+| `BB-217` | `Moderator \| Owner` | `BasilBot` Id 1 (mặc định giữ mọi bit, là staff) | Không | (a) Silence, xoá, đổi mật khẩu, thu hồi session, đặt rank; (b) đổi tên/quốc gia/avatar, đổi privilege | (a) `Refused - SystemAccount`; (b) `Allowed` | `docs/user-stories.md` Q#23, Q#25 | Thiếu `Owner` thì (b) -> `NotOutranking` vì BasilBot là staff |
 
 ---
 
@@ -417,34 +417,36 @@ Quy tắc spec từ `docs/user-stories.md` mục `Roles`, `Effective power in a 
   - `RoomKind.Normal` đặt `Room.Managers = RoomPrivileges.Host`; phòng thường không có `Creator` hay `Referee`.
   - `RoomKind.Tournament` đặt `Room.Managers = RoomPrivileges.Moderators` tức `Referee | Creator`. Trong phòng giải đấu, `Host` chỉ giữ host controls trên osu! client và không thuộc `Managers`.
 - Ở tầng Effective authority qua `ScopedRoom`:
-  - `UserPrivileges.Tournament` giữ quyền `Creator` ở mọi phòng giải đấu, không có quyền gì ở phòng thường.
-  - `UserPrivileges.Owner` và `Console` giữ quyền `Host` ở mọi phòng thường; ở phòng giải đấu nếu `Owner` chưa có bit `Tournament` và không phải Manager thì chỉ có quyền đọc cho cả phòng `make` và `makeprivate`.
-  - `UserPrivileges.Moderator` được đọc cả phòng giải đấu `makeprivate`, nhưng không được viết hay quản lý phòng.
-  - Tài khoản mất `UserPrivileges.Player`, đồng thời không có `Tournament` ở Tourney hay `Owner` ở Normal, bị hạ xuống `Viewer`.
+  - `UserPrivileges.Tournament` giữ quyền `Creator` ở mọi phòng giải đấu và quyền `Host` ở mọi phòng thường, đồng thời đọc được mọi phòng giải đấu `makeprivate`.
+  - `Console` giữ quyền `Host` ở mọi phòng thường và mọi quyền ở phòng giải đấu.
+  - `UserPrivileges.Owner` và `UserPrivileges.Moderator` không có quyền gì trong phòng, kể cả quyền đọc phòng `makeprivate`.
+  - Phòng thường chỉ hiện với người tham gia (`Involves`): ngồi slot hoặc quan sát. Quyền `Host` của `Tournament` vì vậy chỉ dùng được khi người đó đang ở trong phòng, vì phòng thường không có API và chỉ nhận lệnh `!mp` trong `#multiplayer` của chính phòng.
+  - `!mp invite`: phòng thường cho mọi người đang ngồi và host; phòng giải đấu chỉ cho `Creator`, `Referee` và `Tournament`.
+  - Tài khoản mất `UserPrivileges.Player` và không có `Tournament` bị hạ xuống `Viewer`.
 
 | ID | `RoomKind` | Vai trò phòng `RoomPrivileges` | Quyền tài khoản `UserPrivileges` | `Room.Managers` | Quản lý phòng `!mp` / API | Đổi host controls osu! | Quản lý list Referee | Xem phòng `makeprivate` & đọc `#mp` | Nguồn spec |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `BB-218` | `Normal` | `Viewer` ngoài phòng | `Player` | `Host` | `Denied` | `Denied` | N/A | N/A, luôn ẩn ngoài phòng | `NR-9`; `Room.cs` |
-| `BB-219` | `Normal` | `Player` ngồi slot, != `Host` | `Player` | `Host` | `Denied` | `Denied` | N/A | Xem và chat `#multiplayer` | `NR-4`, `NR-7` |
+| `BB-219` | `Normal` | `Player` ngồi slot, != `Host` | `Player` | `Host` | `Denied`, trừ `invite` -> `Allowed` | `Denied` | N/A | Xem và chat `#multiplayer` | `NR-4`, `NR-7`; `ScopedRoomMembers.RequireInvite` |
 | `BB-220` | `Normal` | `Host` | `Player` | `Host` | `Allowed`, trừ `ref` cmds | `Allowed` | `Denied - NotTournament` | Xem và chat `#multiplayer` | `NR-3`, `NR-5`, `NR-6` |
-| `BB-221` | `Normal` | `Viewer` ngoài phòng | `Tournament` + `Player` | `Host` | `Denied` | `Denied` | N/A | `Denied` | `Effective power`; `TC-2` |
-| `BB-222` | `Normal` | `Viewer` ngoài phòng | `Moderator` + `Player` | `Host` | `Denied` | `Denied` | N/A | `Denied` | `multiplayer.md` dòng 66 |
-| `BB-223` | `Normal` | `Viewer` ngoài phòng | `Owner` | `Host` | `Allowed` theo scope Host | `Allowed` | N/A | `Allowed` | `docs/user-stories.md` Q#22; `ScopedRoom` |
-| `BB-224` | `Normal` | `Viewer` / `Player` | `Console` / `Operator` | `Host` | `Allowed` | `Allowed` | N/A | `Allowed` | `docs/user-stories.md` Q#22 |
-| `BB-225` | `Normal` | `Host` giữ slot trước đó | Mất `Player`, != `Owner` | `Host` | `Denied` | `Denied` | N/A | `Denied` | `multiplayer.md` dòng 82; `ScopedRoom` |
-| `BB-226` | `Tournament` | `Viewer` phòng `make` | `Player` | `Creator \| Referee` | `Denied`, chỉ `!mp settings`, `listbans` | `Denied` | `Denied` | Xem công khai, không chat | `TR-12`; `Permission tables` |
-| `BB-227` | `Tournament` | `Viewer` phòng `makeprivate` | `Player` | `Creator \| Referee` | `Denied`, trả như không tồn tại | `Denied` | `Denied` | `Denied`, ẩn như 404 | `TR-13`; `Permission tables` |
-| `BB-228` | `Tournament` | `Player` ngồi slot, != Host/Ref/Creator | `Player` | `Creator \| Referee` | `Denied` | `Denied` | `Denied` | Xem và chat `#mp_<id>` | `Permission tables` |
-| `BB-229` | `Tournament` | Chỉ `Host`, != Ref/Creator/`Tournament` | `Player` | `Creator \| Referee` | `Denied` cho `!mp` và API; không đổi được password | `Allowed` cho map, mods, settings, lock slot, start, transfer host | `Denied` | Xem và chat `#mp_<id>` | `docs/user-stories.md` Q#18, `TR-6`; `multiplayer.md` |
-| `BB-230` | `Tournament` | `Host \| Referee` | `Player` | `Creator \| Referee` | `Allowed` | `Allowed` | `Denied`, chỉ Creator | Xem và chat `#mp_<id>` | `TR-8`, `TR-9` |
-| `BB-231` | `Tournament` | `Referee` ngồi hoặc ngoài slot | `Player` | `Creator \| Referee` | `Allowed` với `clearhost`, kick, ban, `private`, close, `listrefs` | `Allowed` theo `Host \| Managers` | `Denied`, chỉ Creator | Xem và chat `#mp_<id>` | `TR-8`, `TR-9`, `Room commands` |
-| `BB-232` | `Tournament` | `Creator` ngồi hoặc ngoài slot | `Player` | `Creator \| Referee` | `Allowed` | `Allowed` | `Allowed` với `addref`, `removeref` | Xem và chat `#mp_<id>` | `TR-8`, `Room commands` |
-| `BB-233` | `Tournament` | `Viewer` bất kỳ phòng `make`/`makeprivate` | `Tournament` + `Player` | `Creator \| Referee` | `Allowed`, giữ vai trò `Creator` mọi phòng giải đấu | `Allowed` | `Allowed` | Xem và chat `#mp_<id>`, gồm cả tourney client | `docs/user-stories.md` `Effective power`, `TC-3` |
-| `BB-234` | `Tournament` | `Viewer` phòng `makeprivate` | `Moderator` + `Player` | `Creator \| Referee` | `Denied` | `Denied` | `Denied` | Đọc được, không chat và không quản lý | `docs/user-stories.md` `TR-13`, Q#22 |
-| `BB-235` | `Tournament` | `Viewer` phòng `makeprivate` | `Owner` không bật `Tournament` | `Creator \| Referee` | `Denied` theo vai trò phòng | `Denied` | `Denied` | Đọc được qua `ReadsEveryTournamentMatch` | `identity-privileges.md` dòng 12; `ScopedRoom` |
-| `BB-236` | `Tournament` | `Viewer` phòng `makeprivate` | `Owner \| Tournament` | `Creator \| Referee` | `Allowed` do có `Tournament` | `Allowed` | `Allowed` | Xem và chat `#mp_<id>` | `identity-privileges.md` dòng 12; `ScopedRoom` |
-| `BB-237` | `Tournament` | `Creator` / `Referee` | Mất `Player` và không có `Tournament` | `Creator \| Referee` | `Denied`, mất mọi `RoomPrivileges` | `Denied` | `Denied` | Không `Involves` | `multiplayer.md` dòng 82; `ScopedRoom.cs` |
-| `BB-238` | `Tournament` | `Viewer` | `Console` / `Operator` | `Creator \| Referee` | `Allowed` | `Allowed` | `Allowed` | Xem và chat | `identity-privileges.md` dòng 68 |
+| `BB-221` | `Normal` | `Player` ngồi slot, != `Host` | `Tournament` + `Player` | `Host` | `Allowed` theo scope Host, trừ `ref` cmds | `Allowed` | `Denied - NotTournament` | Xem và chat `#multiplayer` | `docs/user-stories.md` `Effective power`, Q#22 |
+| `BB-222` | `Normal` | `Viewer` ngoài phòng | `Tournament` + `Player` | `Host` | `MayAct(Staff) = Ok` nhưng không có đường gửi lệnh | `Denied` | N/A | `Denied`, không `Involves` | `docs/user-stories.md` Q#22; `Room.Involves` |
+| `BB-223` | `Normal` | `Viewer` ngoài phòng | `Moderator` + `Player` | `Host` | `Denied` | `Denied` | N/A | `Denied` | `docs/user-stories.md` Q#22 |
+| `BB-224` | `Normal` | `Player` ngồi slot, != `Host` | `Owner` + `Player`, không `Tournament` | `Host` | `Denied`, trừ `invite` -> `Allowed` | `Denied` | N/A | Xem và chat `#multiplayer` | `docs/user-stories.md` Q#22 |
+| `BB-225` | `Normal` | `Viewer` / `Player` | `Console` / `Operator` | `Host` | `Allowed` | `Allowed` | N/A | `Allowed` | `docs/user-stories.md` Q#22 |
+| `BB-226` | `Normal` | `Host` giữ slot trước đó | Mất `Player`, không `Tournament` | `Host` | `Denied` | `Denied` | N/A | `Denied` | `multiplayer.md`; `ScopedRoom` |
+| `BB-227` | `Tournament` | `Viewer` phòng `make` | `Player` | `Creator \| Referee` | `Denied`, chỉ `!mp settings`, `listbans` | `Denied` | `Denied` | Xem công khai, không chat | `TR-12`; `Permission tables` |
+| `BB-228` | `Tournament` | `Viewer` phòng `makeprivate` | `Player` | `Creator \| Referee` | `Denied`, trả như không tồn tại | `Denied` | `Denied` | `Denied`, ẩn như 404 | `TR-13`; `Permission tables` |
+| `BB-229` | `Tournament` | `Player` ngồi slot, != Host/Ref/Creator | `Player` | `Creator \| Referee` | `Denied`, kể cả `invite` | `Denied` | `Denied` | Xem và chat `#mp_<id>` | `Permission tables`; `ScopedRoomMembers.RequireInvite` |
+| `BB-230` | `Tournament` | Chỉ `Host`, != Ref/Creator/`Tournament` | `Player` | `Creator \| Referee` | `Denied` cho `!mp` và API; không đổi được password | `Allowed` cho map, mods, settings, lock slot, start, transfer host | `Denied` | Xem và chat `#mp_<id>` | `docs/user-stories.md` Q#18, `TR-6`; `multiplayer.md` |
+| `BB-231` | `Tournament` | `Host \| Referee` | `Player` | `Creator \| Referee` | `Allowed` | `Allowed` | `Denied`, chỉ Creator | Xem và chat `#mp_<id>` | `TR-8`, `TR-9` |
+| `BB-232` | `Tournament` | `Referee` ngồi hoặc ngoài slot | `Player` | `Creator \| Referee` | `Allowed` với `clearhost`, kick, ban, `private`, close, `listrefs`, `invite` | `Allowed` theo `Host \| Managers` | `Denied`, chỉ Creator | Xem và chat `#mp_<id>` | `TR-8`, `TR-9`, `Room commands` |
+| `BB-233` | `Tournament` | `Creator` ngồi hoặc ngoài slot | `Player` | `Creator \| Referee` | `Allowed` | `Allowed` | `Allowed` với `addref`, `removeref` | Xem và chat `#mp_<id>` | `TR-8`, `Room commands` |
+| `BB-234` | `Tournament` | `Viewer` bất kỳ phòng `make`/`makeprivate` | `Tournament` + `Player` | `Creator \| Referee` | `Allowed`, giữ vai trò `Creator` mọi phòng giải đấu | `Allowed` | `Allowed` | Xem và chat `#mp_<id>`, gồm cả tourney client | `docs/user-stories.md` `Effective power`, Q#22, `TC-3` |
+| `BB-235` | `Tournament` | `Viewer` phòng `makeprivate` | `Moderator` + `Player` | `Creator \| Referee` | `Denied` | `Denied` | `Denied` | `Denied`, ẩn như 404 | `docs/user-stories.md` `TR-13`, Q#22 |
+| `BB-236` | `Tournament` | `Viewer` phòng `makeprivate` | `Owner` + `Player`, không `Tournament` | `Creator \| Referee` | `Denied` | `Denied` | `Denied` | `Denied`, ẩn như 404 | `docs/user-stories.md` Q#10, Q#22 |
+| `BB-237` | `Tournament` | `Creator` / `Referee` | Mất `Player` và không có `Tournament` | `Creator \| Referee` | `Denied`, mất mọi `RoomPrivileges` | `Denied` | `Denied` | Không `Involves` | `multiplayer.md`; `ScopedRoom.cs` |
+| `BB-238` | `Tournament` | `Viewer` | `Console` / `Operator` | `Creator \| Referee` | `Allowed` | `Allowed` | `Allowed` | Xem và chat | `identity-privileges.md` |
 | `BB-239` | `Tournament` | `Player` / `Referee` | Bị `Silence` | `Creator \| Referee` | Bị chặn gửi lệnh `!mp` trong `#mp`; vẫn được phép chơi trong phòng giải đấu theo `TR-14` | Không gửi chat `!mp` khi bị silence | N/A | Đọc được; gửi chat bị từ chối theo `CHAT-4` | `docs/user-stories.md` `TR-14`, `CHAT-4` |
 
 ---
