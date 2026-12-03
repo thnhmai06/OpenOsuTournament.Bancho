@@ -19,7 +19,7 @@ internal sealed class LobbyRoomClosedRecorder(
 			await rounds.CreateOrUpdateAsync(abortedRound);
 		await matchEvents.RecordAsync(
 			new MatchEvent(@event.Room.Match, MatchEventType.Closed, @event.Timestamp, @event.Actor, null,
-				@event.Actor is null ? "Empty" : null));
+				@event.ServerStopped ? MatchEvent.ServerStoppedDetail : @event.Actor is null ? "Empty" : null));
 		// The match reads as ended only once its report is complete.
 		await matches.UpdateAsync(@event.Room.Match);
 	}

@@ -8,7 +8,7 @@ public sealed class ConfigurationWatcher(IConfiguration configuration, ILogger<C
 	public static readonly IReadOnlyList<string> RestartRequired =
 	[
 		"Kestrel", "ConnectionStrings", "OpenTelemetry", "Logging:File", "Basil:Server", "Basil:Database",
-		"Basil:Storage", "Basil:Assets", "Logging:SlowRequest"
+		"Basil:Assets", "Logging:SlowRequest", "Logging:QueueCapacity"
 	];
 
 	public static readonly IReadOnlyList<string> Live = ["Logging:LogLevel", "Basil:Updates"];

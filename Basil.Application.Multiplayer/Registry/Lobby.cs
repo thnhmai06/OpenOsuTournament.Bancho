@@ -71,9 +71,9 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 		Emptied(room);
 	}
 
-	void IRoomLobbyPort.Close(Room room, UserRecord? actor)
+	void IRoomLobbyPort.Close(Room room, UserRecord? actor, bool serverStopped)
 	{
-		Close(room, actor);
+		Close(room, actor, serverStopped);
 	}
 
 	bool IRoomLobbyPort.TryClaim(StableSession player, Room room)
@@ -195,7 +195,7 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 		Context.Events.Publish(new LobbyRoomClosingAnnounced(room, StartEmptyClock(room)));
 	}
 
-	internal void Close(Room room, UserRecord? actor)
+	internal void Close(Room room, UserRecord? actor, bool serverStopped = false)
 	{
 		RoomOccupied(room);
 		if (room.IsClosed) return;
@@ -209,7 +209,7 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 		room.Members.MutableObservers.Clear();
 		room.MarkClosed();
 		Remove(room);
-		Context.Events.Publish(new LobbyRoomClosed(room, actor, evicted, aborted));
+		Context.Events.Publish(new LobbyRoomClosed(room, actor, evicted, aborted, serverStopped));
 	}
 
 	private static void RoomOccupied(Room room)
@@ -385,7 +385,7 @@ public sealed class Lobby : IRoomLobbyPort, IScoreBeatmapAcceptance
 		{
 			if (room.IsClosed) continue;
 
-			room.Close(null);
+			room.Close(null, serverStopped: true);
 			closed++;
 		}
 

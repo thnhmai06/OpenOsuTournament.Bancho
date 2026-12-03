@@ -78,7 +78,7 @@ public static class RestHost
 			.WithTags("Operations")
 			.WithSummary("Get Health")
 			.WithDescription(
-				"The state is `healthy`, `degraded` when the server is busier than usual, or `shedding` when it is overloaded and refuses the least valuable work.");
+				"The state is `healthy`, or `shedding` when the server is overloaded and refuses the least valuable work.");
 		app.MapDocs();
 		app.MapDocsSite();
 		var v1 = app.MapGroup("/v1");

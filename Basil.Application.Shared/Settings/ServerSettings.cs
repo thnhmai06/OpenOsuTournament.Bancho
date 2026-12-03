@@ -506,7 +506,7 @@ public sealed record ServerSettings
 	/// <summary>BasilBot settings.</summary>
 	public sealed record BotSettings
 	{
-		/// <summary>A command prefix kept for a later version; it must not be empty. BasilBot commands start with <c>!</c> whatever its value.</summary>
+		/// <summary>The text that starts a BasilBot command in a channel; it must not be empty. A private message to BasilBot is a command with or without it.</summary>
 		public string CommandPrefix
 		{
 			get;

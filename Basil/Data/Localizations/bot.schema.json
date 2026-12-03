@@ -2,7 +2,7 @@
 	"$schema": "http://json-schema.org/draft-07/schema#",
 	"$id": "./bot.schema.json",
 	"title": "BasilBot replies",
-	"description": "The wording of each reply related to BasilBot can be customized in the localization file. Values use ICU MessageFormat and may reference only the variables listed under Arguments. Replies omitted from the file keep their default wording from the code.",
+	"description": "The wording of each reply related to BasilBot can be customized in the localization file. Values use ICU MessageFormat and may reference only the variables listed under Arguments, and every reply may also use {prefix}, the command prefix set by the bot.commandPrefix setting. Replies omitted from the file keep their default wording from the code.",
 	"type": "object",
 	"properties": {
 		"$schema": {

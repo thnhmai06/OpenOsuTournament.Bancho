@@ -60,10 +60,11 @@ internal static class CommandCatalog
 				$"!{command.Path}{(command.Usage.Length == 0 ? "" : " " + command.Usage)} - {replies.Text(command.Summary)}"));
 	}
 
-	public static string? Line(IReplies<BotReply> replies, string path)
+	/// <summary>Gets the help line of one command, written with the prefix that starts a command.</summary>
+	public static string? Line(IReplies<BotReply> replies, string path, string prefix)
 	{
 		return All.FirstOrDefault(command => command.Path == path) is { } found
-			? $"!{found.Path}{(found.Usage.Length == 0 ? "" : " " + found.Usage)} - {replies.Text(found.Summary)}"
+			? $"{prefix}{found.Path}{(found.Usage.Length == 0 ? "" : " " + found.Usage)} - {replies.Text(found.Summary)}"
 			: null;
 	}
 

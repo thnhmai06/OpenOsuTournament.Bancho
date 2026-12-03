@@ -121,8 +121,6 @@ internal static class MonitorMetrics
 			"Number of room countdowns that BasilBot is counting down now."),
 		["application.openStreams"] = new("Live streams", MetricUnit.Count,
 			"Number of live HTTP streams that clients keep open."),
-		["application.diagnosticsWatchers"] = new("Diagnostics watchers", MetricUnit.Count,
-			"Number of clients that follow this very feed now."),
 		["database.commandsTotal"] = new("Commands run", MetricUnit.Count,
 			"How many commands the server sent to the database since it started. It shows how much the database is used."),
 		["database.commandsFailedTotal"] = new("Commands failed", MetricUnit.Count,

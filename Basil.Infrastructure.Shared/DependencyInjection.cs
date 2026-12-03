@@ -50,10 +50,11 @@ public static class DependencyInjection
 
 		/// <summary>Registers the wording of a surface: its reply enum is worded from <c>Data/Localizations/&lt;surface&gt;.json</c>.</summary>
 		/// <param name="surface">The name of the surface, which is the name of its replies file.</param>
-		public IServiceCollection AddReplies<TReply>(string surface) where TReply : struct, Enum
+		/// <param name="shared">The arguments every reply of the surface may use besides the ones it declares.</param>
+		public IServiceCollection AddReplies<TReply>(string surface, params string[] shared) where TReply : struct, Enum
 		{
 			services.AddSingleton(sp => new ReplyCatalog<TReply>(surface, sp.GetRequiredService<DataPaths>(),
-				sp.GetRequiredService<ILogger<ReplyCatalog<TReply>>>()));
+				sp.GetRequiredService<ILogger<ReplyCatalog<TReply>>>(), shared));
 			services.AddSingleton<IReplies<TReply>>(sp => sp.GetRequiredService<ReplyCatalog<TReply>>());
 			services.AddSingleton<RepliesWatcher<TReply>>();
 			services.AddHostedService(sp => sp.GetRequiredService<RepliesWatcher<TReply>>());

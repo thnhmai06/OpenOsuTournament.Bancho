@@ -82,13 +82,13 @@ internal enum BotReply
 
 
 	// ── !where ───────────────────────────────────────────────────────────────────────────────
-	[Reply("Usage: !where <username>")]
+	[Reply("Usage: {prefix}where <username>")]
 	BotWhereUsage,
 
 	[Reply("The country of {name} is not known.", "name")]
 	BotWhereUnknownCountry,
 
-	[Reply("Unknown command !{command}. Type !help for the list.", "command")]
+	[Reply("Unknown command {prefix}{command}. Type {prefix}help for the list.", "command")]
 	BotUnknownCommand,
 
 	[Reply("yes")]
@@ -102,7 +102,7 @@ internal enum BotReply
 
 
 	// ── !faq ─────────────────────────────────────────────────────────────────────────────────
-	[Reply("Usage: !faq <entry>|list")]
+	[Reply("Usage: {prefix}faq <entry>|list")]
 	BotFaqUsage,
 
 	[Reply("No FAQ entry found for ''{entry}''.", "entry")]
@@ -119,15 +119,15 @@ internal enum BotReply
 	[Reply("{user} rolls {points} point(s)", "user", "points")]
 	BotRollResult,
 
-	[Reply("Usage: !roll [max], where max is a positive whole number.")]
+	[Reply("Usage: {prefix}roll [max], where max is a positive whole number.")]
 	BotRollUsage,
 
 
 	// ── !silence / !unsilence ────────────────────────────────────────────────────────────────
-	[Reply("Usage: !silence <user> <duration> <reason>, for example !silence Alice 30m spamming")]
+	[Reply("Usage: {prefix}silence <user> <duration> <reason>, for example {prefix}silence Alice 30m spamming")]
 	BotSilenceUsage,
 
-	[Reply("Usage: !unsilence <user>")]
+	[Reply("Usage: {prefix}unsilence <user>")]
 	BotUnsilenceUsage,
 
 	[Reply("Silenced {user} for {duration}.", "user", "duration")]
@@ -151,10 +151,10 @@ internal enum BotReply
 	[Reply("The server refused that: {outcome}.", "outcome")]
 	BotSilenceRefused,
 
-	[Reply("Commands: {commands}. Type !help <command> for its usage.", "commands")]
+	[Reply("Commands: {commands}. Type {prefix}help <command> for its usage.", "commands")]
 	BotHelpList,
 
-	[Reply("Usage: !channel list | create <#name> [topic=<text>] [read=<mask>] [write=<mask>] [autojoin=<true|false>] [visible=<true|false>] | set <#name> <option>=<value>... | delete <#name>")]
+	[Reply("Usage: {prefix}channel list | create <#name> [topic=<text>] [read=<mask>] [write=<mask>] [autojoin=<true|false>] [visible=<true|false>] | set <#name> <option>=<value>... | delete <#name>")]
 	ChannelUsage,
 
 	[Reply("{name} read={read} write={write} autojoin={autoJoin} visible={visible} topic={topic}", "name", "read", "write", "autoJoin", "visible", "topic")]
@@ -178,7 +178,7 @@ internal enum BotReply
 	[Reply("There is no channel named {name}.", "name")]
 	ChannelNotFound,
 
-	[Reply("That is not a valid channel name or option. Type !channel for the usage.")]
+	[Reply("That is not a valid channel name or option. Type {prefix}channel for the usage.")]
 	ChannelInvalidArguments,
 
 	[Reply("Only a moderator can manage channels.")]
@@ -202,7 +202,7 @@ internal enum BotReply
 
 
 	// ── !mp join ───────────────────────────────────────────────────────────────────────────
-	[Reply("Usage: !mp join <MatchId>")]
+	[Reply("Usage: {prefix}mp join <MatchId>")]
 	MpJoinUsage,
 
 	[Reply("No active room with id {room}.", "room")]
@@ -291,13 +291,13 @@ internal enum BotReply
 	[Reply("Unlocked the room.")]
 	MpUnlockedMatch,
 
-	[Reply("Usage: !mp size <2-16>")]
+	[Reply("Usage: {prefix}mp size <2-16>")]
 	MpSizeUsage,
 
 	[Reply("The room size must be between {min} and {max}.", "min", "max")]
 	MpSizeOutOfRange,
 
-	[Reply("Commands: {commands}. Type !mp help <command> for its usage.", "commands")]
+	[Reply("Commands: {commands}. Type {prefix}mp help <command> for its usage.", "commands")]
 	MpHelpList,
 
 
@@ -307,7 +307,7 @@ internal enum BotReply
 
 
 	// ── !mp move / host / clearhost ────────────────────────────────────────────────────────
-	[Reply("Usage: !mp move <name/id> <slot 1-16>")]
+	[Reply("Usage: {prefix}mp move <name/id> <slot 1-16>")]
 	MpMoveUsage,
 
 	[Reply("Destination slot is not open.")]
@@ -316,7 +316,7 @@ internal enum BotReply
 	[Reply("Moved {player} into slot {slot}.", "player", "slot")]
 	MpMovedToSlot,
 
-	[Reply("Usage: !mp host <name/id>")]
+	[Reply("Usage: {prefix}mp host <name/id>")]
 	MpHostUsage,
 
 	[Reply("Changed the room host to {player}.", "player")]
@@ -327,7 +327,7 @@ internal enum BotReply
 
 
 	// ── !mp name / password / private ──────────────────────────────────────────────────────
-	[Reply("Usage: !mp name <text>")]
+	[Reply("Usage: {prefix}mp name <text>")]
 	MpNameUsage,
 
 	[Reply("Room name updated to \"{name}\".", "name")]
@@ -348,12 +348,12 @@ internal enum BotReply
 	[Reply("The room is now public.")]
 	MpMatchNowPublic,
 
-	[Reply("Usage: !mp private [on|off]")]
+	[Reply("Usage: {prefix}mp private [on|off]")]
 	MpPrivateUsage,
 
 
 	// ── !mp invite ─────────────────────────────────────────────────────────────────────────
-	[Reply("Usage: !mp invite <name/id>")]
+	[Reply("Usage: {prefix}mp invite <name/id>")]
 	MpInviteUsage,
 
 	[Reply("That user is already in a room.")]
@@ -364,7 +364,7 @@ internal enum BotReply
 
 
 	// ── !mp addref / removeref / listrefs ──────────────────────────────────────────────────
-	[Reply("Usage: !mp addref <name/id>")]
+	[Reply("Usage: {prefix}mp addref <name/id>")]
 	MpAddRefUsage,
 
 	[Reply("That user was not found.")]
@@ -373,7 +373,7 @@ internal enum BotReply
 	[Reply("Added {player} as a referee of the room.", "player")]
 	MpAddedReferee,
 
-	[Reply("Usage: !mp removeref <name/id>")]
+	[Reply("Usage: {prefix}mp removeref <name/id>")]
 	MpRemoveRefUsage,
 
 	[Reply("Removed {player} as a referee of the room.", "player")]
@@ -393,13 +393,13 @@ internal enum BotReply
 
 
 	// ── !mp team / set ─────────────────────────────────────────────────────────────────────
-	[Reply("Usage: !mp team <name/id> <red|blue>")]
+	[Reply("Usage: {prefix}mp team <name/id> <red|blue>")]
 	MpTeamUsage,
 
 	[Reply("Moved {player} to team {team}.", "player", "team")]
 	MpMovedToTeam,
 
-	[Reply("Usage: !mp set <teammode 0-3> [scoremode 0-3] [size 2-16]")]
+	[Reply("Usage: {prefix}mp set <teammode 0-3> [scoremode 0-3] [size 2-16]")]
 	MpSetUsage,
 
 	[Reply("Changed the room settings to {teamType}, {winCondition}{size, select, none {.} other {, {size} slots.}}", "teamType", "winCondition", "size")]
@@ -407,7 +407,7 @@ internal enum BotReply
 
 
 	// ── !mp map / mods ─────────────────────────────────────────────────────────────────────
-	[Reply("Usage: !mp map <beatmap id> [playmode]")]
+	[Reply("Usage: {prefix}mp map <beatmap id> [playmode]")]
 	MpMapUsage,
 
 	[Reply("No beatmap with ID {beatmap} found.", "beatmap")]
@@ -419,7 +419,7 @@ internal enum BotReply
 	[Reply("Invalid mods.")]
 	MpInvalidMods,
 
-	[Reply("Usage: !mp mods <mods>|Freemod|None")]
+	[Reply("Usage: {prefix}mp mods <mods>|Freemod|None")]
 	MpModsUsage,
 
 	[Reply("Enabled {mods}", "mods")]
@@ -445,7 +445,7 @@ internal enum BotReply
 	[Reply("Started the round.")]
 	MpMatchStarted,
 
-	[Reply("Usage: !mp timer [seconds]")]
+	[Reply("Usage: {prefix}mp timer [seconds]")]
 	MpTimerUsage,
 
 	[Reply("No countdown is running.")]
@@ -459,19 +459,19 @@ internal enum BotReply
 
 
 	// ── !mp kick / ban / unban / close ─────────────────────────────────────────────────────
-	[Reply("Usage: !mp kick <name/id>")]
+	[Reply("Usage: {prefix}mp kick <name/id>")]
 	MpKickUsage,
 
 	[Reply("Kicked {player} from the room.", "player")]
 	MpKickedFromMatch,
 
-	[Reply("Usage: !mp ban <name/id>")]
+	[Reply("Usage: {prefix}mp ban <name/id>")]
 	MpBanUsage,
 
 	[Reply("Banned {player} from the room.", "player")]
 	MpBannedPlayerFromMatch,
 
-	[Reply("Usage: !mp unban <name/id>")]
+	[Reply("Usage: {prefix}mp unban <name/id>")]
 	MpUnbanUsage,
 
 	[Reply("Unbanned {player} from the room.", "player")]
@@ -497,7 +497,7 @@ internal enum BotReply
 	[Reply("Unknown mod: {mod}.", "mod")]
 	MpUnknownMod,
 
-	[Reply("Unknown !mp subcommand: {subcommand}. Type !mp help to see the subcommands.", "subcommand")]
+	[Reply("Unknown {prefix}mp subcommand: {subcommand}. Type {prefix}mp help to see the subcommands.", "subcommand")]
 	MpUnknownMpSubcommand,
 
 	[Reply("That could not be done ({outcome}).", "outcome")]

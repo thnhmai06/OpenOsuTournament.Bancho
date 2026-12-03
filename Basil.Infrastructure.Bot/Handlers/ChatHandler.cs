@@ -33,7 +33,7 @@ internal sealed class ChatHandler(
 		if (posted.Channel is PmChannel && !privateMessage) return ValueTask.CompletedTask;
 
 		// Ordinary channel chatter is not a command; only the commands reach the worker queue.
-		if (!privateMessage && !posted.Message.Content.StartsWith(ChatCommands.CommandPrefix, StringComparison.Ordinal))
+		if (!privateMessage && !posted.Message.Content.StartsWith(commands.Prefix, StringComparison.Ordinal))
 			return ValueTask.CompletedTask;
 
 		var context = NewContext(posted, actor, privateMessage);
