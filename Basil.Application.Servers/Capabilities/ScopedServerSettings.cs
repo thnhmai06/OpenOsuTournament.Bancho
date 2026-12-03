@@ -6,7 +6,7 @@ namespace Basil.Application.Servers.Capabilities;
 public readonly struct ScopedServerSettings
 {
 	// The people sections of the settings (the stories' "Content and system" table): the account, profile and room
-	// locks, the sign-in, registration, REST and stream limits. Every other section is technical.
+	// locks, the sign-in, registration and per-user allowance limits. Every other section is technical.
 	private const Locks PeopleLocks = Locks.Accounts | Locks.Rooms | Locks.Profiles;
 
 	private readonly ScopedServer _scoped;
@@ -47,8 +47,8 @@ public readonly struct ScopedServerSettings
 			{
 				Login = from.RateLimits.Login,
 				Registration = from.RateLimits.Registration,
-				Actions = from.RateLimits.Actions,
-				Streams = from.RateLimits.Streams
+				Windows = from.RateLimits.Windows,
+				Allowances = from.RateLimits.Allowances
 			}
 		};
 	}

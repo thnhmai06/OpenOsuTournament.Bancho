@@ -72,7 +72,7 @@ category.
 
 Each stream has a bounded queue of 8 ready-to-send chunks. A stream that falls more than 3 ticks behind is closed
 instead of slowing the bundle for everyone else; the client reconnects and gets a fresh snapshot. The number of open
-streams per signed-in user is limited by `ServerSettings.RateLimits.Streams.Open` (times four for `Tournament`); beyond it the route answers
+streams per signed-in user is limited by the streams-open count of the user's privileges (`rateLimits.allowances`); beyond it the route answers
 `429` in the JSON envelope. The reverse proxy limits the connections per address.
 
 ## Errors before streaming

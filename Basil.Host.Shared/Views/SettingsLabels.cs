@@ -24,7 +24,6 @@ public static class SettingsLabels
 		["rateLimits.chat.window"] = "Chat flood: window",
 		["rateLimits.admission.requests"] = "Requests per user",
 		["rateLimits.admission.window"] = "Requests per user: window",
-		["rateLimits.admission.elevatedMultiplier"] = "Elevated user limit multiplier",
 		["rateLimits.admission.interactiveConcurrency"] = "Concurrent interactive requests",
 		["rateLimits.admission.listingConcurrency"] = "Concurrent listing requests",
 		["rateLimits.admission.uploadConcurrency"] = "Concurrent upload requests",

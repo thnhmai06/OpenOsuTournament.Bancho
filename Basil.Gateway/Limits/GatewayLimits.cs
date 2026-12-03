@@ -1,4 +1,5 @@
 using Basil.Application.Shared.Settings;
+using Basil.Domain.Users;
 using Basil.Gateway.Admission;
 
 namespace Basil.Gateway.Limits;
@@ -7,22 +8,11 @@ public sealed record GatewayLimits
 {
 	public ServerSettings.Limit Poll { get; init; } = new(1200, TimeSpan.FromMinutes(1));
 
-	public ServerSettings.Limit Actions { get; init; } = new(120, TimeSpan.FromMinutes(1));
+	/// <summary>The window of each per-user allowance but the poll.</summary>
+	public ServerSettings.WindowSettings Windows { get; init; } = new();
 
-	public ServerSettings.Limit Reads { get; init; } = new(300, TimeSpan.FromMinutes(1));
-
-	public ServerSettings.Limit Uploads { get; init; } = new(30, TimeSpan.FromMinutes(1));
-
-	public ServerSettings.Limit StreamsOpened { get; init; } = new(60, TimeSpan.FromMinutes(1));
-
-	/// <summary>Streams a user may have open at once.</summary>
-	public int StreamsOpen { get; init; } = 20;
-
-	/// <summary>Bytes a user may upload in an hour, counted from the declared length of each upload.</summary>
-	public long UploadBytesPerHour { get; init; } = 1L << 30;
-
-	/// <summary>The factor of every allowance but the poll for an account with the Tournament privilege.</summary>
-	public int TournamentMultiplier { get; init; } = 4;
+	/// <summary>The counts of each privilege for each per-user allowance but the poll.</summary>
+	public ServerSettings.AllowanceSettings Allowances { get; init; } = new();
 
 	public int InteractiveConcurrency { get; init; } = 256;
 
@@ -54,16 +44,42 @@ public sealed record GatewayLimits
 		};
 	}
 
-	public ServerSettings.Limit LimitOf(Allowance allowance)
+	/// <summary>The window an allowance is counted over.</summary>
+	public TimeSpan WindowOf(Allowance allowance)
 	{
 		return allowance switch
 		{
-			Allowance.Poll => Poll,
-			Allowance.Reads => Reads,
-			Allowance.Uploads => Uploads,
-			Allowance.Streams => StreamsOpened,
-			_ => Actions
+			Allowance.Poll => Poll.Window,
+			Allowance.Reads => Windows.Reads,
+			Allowance.Uploads => Windows.Uploads,
+			Allowance.Streams => Windows.Streams,
+			_ => Windows.Actions
 		};
+	}
+
+	/// <summary>The count an allowance gives an account holding the privileges; 0 is unlimited.</summary>
+	public int CountOf(Allowance allowance, UserPrivileges held)
+	{
+		return allowance switch
+		{
+			Allowance.Poll => Poll.Count,
+			Allowance.Reads => Allowances.CountOf(held, static a => a.Reads),
+			Allowance.Uploads => Allowances.CountOf(held, static a => a.UploadRequests),
+			Allowance.Streams => Allowances.CountOf(held, static a => a.StreamsOpened),
+			_ => Allowances.CountOf(held, static a => a.Actions)
+		};
+	}
+
+	/// <summary>The streams an account holding the privileges may have open at once; 0 is unlimited.</summary>
+	public int StreamsOpenOf(UserPrivileges held)
+	{
+		return Allowances.CountOf(held, static a => a.StreamsOpen);
+	}
+
+	/// <summary>The bytes an account holding the privileges may upload in an hour; 0 is unlimited.</summary>
+	public long UploadBytesPerHourOf(UserPrivileges held)
+	{
+		return Allowances.CountOf(held, static a => a.UploadBytesPerHour);
 	}
 
 	public int ConcurrencyOf(WorkClass workClass)

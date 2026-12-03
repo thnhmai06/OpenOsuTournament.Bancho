@@ -46,8 +46,8 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 	/// <summary>
 	/// Admits a request. A request without a session meets only the server's capacity; a signed-in user also meets the
 	/// allowance for the kind of work (the poll is counted per session), and an upload is one at a time per user and counts
-	/// its declared bytes against an hourly allowance. A user with the Tournament privilege has every allowance but the
-	/// poll multiplied.
+	/// its declared bytes against an hourly allowance. The count of each allowance is the highest among the user's
+	/// effective privileges; an unlimited count is not charged.
 	/// </summary>
 	public AdmissionDecision Admit(Session? session, WorkClass workClass = WorkClass.Interactive, long uploadBytes = 0)
 	{
@@ -74,12 +74,13 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 		var limits = settings.Current.RateLimits;
 		var (subject, count, window) = rule switch
 		{
-			RateRule.Chat => (UserOf(session!), limits.Chat.Count * MultiplierOf(session!), limits.Chat.Window),
+			RateRule.Chat => (UserOf(session!), limits.Allowances.CountOf(PrivilegesOf(session!), static a => a.Chat),
+				limits.Windows.Chat),
 			RateRule.Registration => ("server", limits.Registration.PerServer.Count, limits.Registration.PerServer.Window),
 			RateRule.GcCollect => ("server", 1, GcCollectInterval),
 			_ => throw new ArgumentOutOfRangeException(nameof(rule), rule, null)
 		};
-		return rate.TryAcquire(rule, subject, count, window)
+		return count <= 0 || rate.TryAcquire(rule, subject, count, window)
 			? AdmissionDecision.Allow
 			: Deny(rule.ToString(), AdmissionDenial.RateExceeded, window);
 	}
@@ -95,8 +96,8 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 	public bool TryOpenStream(Session session)
 	{
 		var owner = UserOf(session);
-		var limit = Volatile.Read(ref _source)().StreamsOpen * MultiplierOf(session);
-		if (_streams.AddOrUpdate(owner, 1, (_, count) => count + 1) <= limit) return true;
+		var limit = Volatile.Read(ref _source)().StreamsOpenOf(PrivilegesOf(session));
+		if (_streams.AddOrUpdate(owner, 1, (_, count) => count + 1) <= limit || limit <= 0) return true;
 
 		CloseStream(session);
 		Denied.Add(1, new KeyValuePair<string, object?>("class", WorkClass.Live.ToString()),
@@ -128,19 +129,20 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 		if (subject is not { } user) return AdmissionDecision.Allow;
 
 		var allowance = GatewayLimits.AllowanceOf(workClass);
-		var limit = current.LimitOf(allowance);
-		var multiplier = allowance == Allowance.Poll || !user.Tournament ? 1 : current.TournamentMultiplier;
+		var count = current.CountOf(allowance, user.Privileges);
+		var window = current.WindowOf(allowance);
 		var owner = allowance == Allowance.Poll ? user.SessionKey : user.Key;
-		if (!rate.TryAcquire($"{allowance}:{owner}", limit.Count * multiplier, limit.Window))
+		if (count > 0 && !rate.TryAcquire($"{allowance}:{owner}", count, window))
 		{
 			Release(workClass);
-			return Deny(workClass, AdmissionDenial.RateExceeded, limit.Window);
+			return Deny(workClass, AdmissionDenial.RateExceeded, window);
 		}
 
 		if (workClass != WorkClass.Upload) return AdmissionDecision.Allow;
 
 		var units = (int)Math.Min(int.MaxValue, (uploadBytes + UploadByteUnit - 1) / UploadByteUnit);
-		var allowed = (int)Math.Min(int.MaxValue, current.UploadBytesPerHour * multiplier / UploadByteUnit);
+		var bytesPerHour = current.UploadBytesPerHourOf(user.Privileges);
+		var allowed = (int)Math.Min(int.MaxValue, bytesPerHour / UploadByteUnit);
 		lock (_uploadersLock)
 		{
 			if (!_uploaders.Add(user.Key))
@@ -150,7 +152,7 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 			}
 		}
 
-		if (units == 0 || rate.TryAcquire($"upload-bytes:{user.Key}", allowed, UploadByteWindow, units))
+		if (units == 0 || bytesPerHour <= 0 || rate.TryAcquire($"upload-bytes:{user.Key}", allowed, UploadByteWindow, units))
 			return AdmissionDecision.Allow;
 
 		Release(workClass, user.Key);
@@ -190,7 +192,7 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 	{
 		return session is null
 			? null
-			: new AdmissionSubject(KeyOf(session), $"session:{session.Token}", IsTournament(session));
+			: new AdmissionSubject(KeyOf(session), $"session:{session.Token}", PrivilegesOf(session));
 	}
 
 	private static string KeyOf(Session session)
@@ -198,14 +200,9 @@ public sealed class Admission(RateLimiter rate, Func<GatewayLimits> source, Sess
 		return $"user:{session.Record.Id}";
 	}
 
-	private bool IsTournament(Session session)
+	private UserPrivileges PrivilegesOf(Session session)
 	{
-		return session.EffectivePrivileges(clock.GetUtcNow()).Allows(UserPrivileges.Tournament);
-	}
-
-	private int MultiplierOf(Session session)
-	{
-		return IsTournament(session) ? Volatile.Read(ref _source)().TournamentMultiplier : 1;
+		return session.EffectivePrivileges(clock.GetUtcNow());
 	}
 
 	private static string UserOf(Session session)

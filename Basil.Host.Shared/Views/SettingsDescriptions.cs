@@ -40,8 +40,6 @@ public static class SettingsDescriptions
 			"How many requests a standard user may make within the window. Whole number, at least 1. Default: 120.",
 		["rateLimits.admission.window"] =
 			"The window of the request limit. Duration as [d.]hh:mm:ss. Default: 00:01:00 (1 minute).",
-		["rateLimits.admission.elevatedMultiplier"] =
-			"The factor applied to the request limit for an elevated user. Whole number, at least 1. Default: 4.",
 		["rateLimits.admission.interactiveConcurrency"] =
 			"How many interactive requests may run at once. Whole number, at least 1. Default: 256.",
 		["rateLimits.admission.listingConcurrency"] =
