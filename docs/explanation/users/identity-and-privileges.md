@@ -89,8 +89,7 @@ private-message channel) and nothing more.
 
 The console is the one entry point that skips privilege checks, because whoever sits at it owns the machine. It acts
 through an `OperatorSession`: a session on BasilBot's account that holds every privilege and outranks every account. It
-is never registered, so no client can present it. A chat command is the opposite: the bot runs it with the privileges
-of the person who typed it.
+is never registered, so no client can present it. The bot runs a chat command with the privileges of the person who typed it.
 
 ### BasilBot
 

@@ -5,8 +5,8 @@ Audience: Developers
 Use this page when BasilBot needs a new chat command, or an existing command needs a new reply. BasilBot is a server
 feature: a command is an entry point that acts on objects through the typist's own session, and the bot only replies. How
 the bot works is in [BasilBot](../../explanation/bot/basilbot.md). Check that the command is in scope in
-[What Basil is](../../explanation/servers/what-basil-is.md) first, because a chat command is one of the things a bancho.py
-command does not earn just by existing upstream.
+[What Basil is](../../explanation/servers/what-basil-is.md) first, because a bancho.py command is not in scope merely because
+it exists upstream.
 
 ## Where commands live
 

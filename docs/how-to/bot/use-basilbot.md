@@ -9,7 +9,7 @@ works the way it does, see [BasilBot](../../explanation/bot/basilbot.md).
 
 ## What it does
 
-BasilBot is the voice of the server in chat. It is a fixed account that shows as online to the osu! client and to IRC,
+BasilBot speaks for the server in chat. It is a fixed account that shows as online to the osu! client and to IRC,
 and nobody can sign in as it. It answers commands: some are for everyone, such as `!help`, `!roll`, `!where` and `!faq`,
 and some belong to staff, such as `!silence` and `!unsilence`, `!channel` for the general channels, and the `!mp`
 commands that open and run rooms. It also speaks in a room's channel when something happens that the players should hear:

@@ -56,7 +56,7 @@ holds the privilege of the action. Acting on yourself is exempt from this rule, 
 themselves. A Moderator grants and removes `Supporter`; an Owner does the rest.
 
 The console is outside this system. It skips every check, because whoever sits at the machine owns it. If the last Owner
-loses `Owner`, the console is the only way to give it back. A chat command is the opposite: BasilBot runs it with the privileges of the person who typed it.
+loses `Owner`, the console is the only way to give it back. BasilBot runs a chat command with the privileges of the person who typed it.
 
 ### Locks
 

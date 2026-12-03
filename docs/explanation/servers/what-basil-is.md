@@ -14,8 +14,7 @@ tools around it. A general private server carries a lot besides that, such as ra
 a public API. Each of those costs upkeep, storage and testing, and none helps a match.
 
 Basil keeps only what multiplayer needs. It is built on [bancho.py](https://github.com/osuAkatsuki/bancho.py) and follows
-the way that project talks to the osu! client, but it is not a port of it. A bancho.py feature is not in Basil because it
-exists upstream; it is in Basil because a match or a tournament needs it.
+the way that project talks to the osu! client, but it is not a port of it. A bancho.py feature belongs in Basil only when a match or a tournament needs it.
 
 ## What Basil does
 

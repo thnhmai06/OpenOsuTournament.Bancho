@@ -13,7 +13,7 @@ developer adds one with [Add a bot command](../../how-to/bot/add-a-bot-command.m
 A tournament needs a referee's tools inside the chat window the referee already has open, and the players in a room need
 to hear that a round ended or a countdown reached zero. Putting those in a separate tool would mean a second sign-in, a
 second set of permissions and one more thing to run. BasilBot makes chat itself the entry point: a command typed in a room
-channel is a request to the server from the person who typed it, no more and no less.
+channel is a request to the server from the person who typed it, with that person's privileges.
 
 ## What it is
 

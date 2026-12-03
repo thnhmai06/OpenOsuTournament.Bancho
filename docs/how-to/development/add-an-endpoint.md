@@ -5,8 +5,8 @@ Audience: Developers
 Use this page when you add or change a route on the `api.` host, a packet of the osu! stable client or an IRC command. All
 three follow one pattern: the host translates the wire into a message, a handler in the owning module answers it, and the
 rule lives in the object. First check that the feature is in scope in
-[What Basil is](../../explanation/servers/what-basil-is.md), because an API surface is one of the things a bancho.py
-feature does not earn just by existing upstream. The reasons for the pattern are in
+[What Basil is](../../explanation/servers/what-basil-is.md), because an API surface is not in scope merely because bancho.py
+has one. The reasons for the pattern are in
 [Hosts](../../explanation/servers/hosts.md) and the envelope is in
 [Response envelope](../../reference/servers/response-envelope.md).
 

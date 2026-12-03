@@ -13,8 +13,8 @@ Basil is a private tournament server run by a few people, often on one machine, 
 monitoring product behind it. When a match stutters or a client is refused, the operator or developer needs to ask the
 process directly: is the CPU busy, are the garbage collector pauses long, is the database slow, is the event queue
 backing up, how many clients are connected. Diagnostics answers those questions from inside, with numbers the server
-already keeps, and works the same with or without any outside tooling. It is not a general metrics platform: it holds no
-history, draws no graphs and alerts nobody.
+already keeps, and works the same with or without any outside tooling. It is not a general metrics platform: it keeps no
+history, draws no graphs and sends no alerts.
 
 ## What it measures
 
