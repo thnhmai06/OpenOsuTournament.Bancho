@@ -11,6 +11,7 @@ public static class BotReference
 		var text = new StringBuilder();
 		text.AppendLine("# BasilBot commands").AppendLine();
 		text.AppendLine(
+			"Commands start with `!`, the default of the `bot.commandPrefix` setting. " +
 			"Type a command in any channel, or send it in a private message to BasilBot (the `!` is then optional). " +
 			"A command runs with your own privileges, as in the osu! (stable) client. `!help` and `!mp help` answer in " +
 			"private messages. An unknown command is answered with a pointer to `!help` in a private message or in a room " +

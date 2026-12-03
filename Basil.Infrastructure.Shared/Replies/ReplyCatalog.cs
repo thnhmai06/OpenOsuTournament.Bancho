@@ -11,7 +11,12 @@ namespace Basil.Infrastructure.Shared.Replies;
 
 /// <summary>Words the replies of one surface from <c>Data/Localizations/&lt;surface&gt;.json</c>, falling back to the default wording a reply declares.</summary>
 /// <typeparam name="TReply">The reply enum of the surface.</typeparam>
-public sealed class ReplyCatalog<TReply>(string surface, DataPaths paths, ILogger<ReplyCatalog<TReply>> logger)
+/// <param name="shared">The arguments every reply of the surface may use besides the ones it declares.</param>
+public sealed class ReplyCatalog<TReply>(
+	string surface,
+	DataPaths paths,
+	ILogger<ReplyCatalog<TReply>> logger,
+	IReadOnlyList<string>? shared = null)
 	: IReplies<TReply> where TReply : struct, Enum
 {
 	// The editor's link to the schema; it is no reply.
@@ -134,8 +139,9 @@ public sealed class ReplyCatalog<TReply>(string surface, DataPaths paths, ILogge
 
 	private bool IsValid(ReplyDefinition reply, string text, out string? problem)
 	{
-		// A text may use only the arguments its reply declares, so it is filled in with exactly those.
-		var sample = reply.Arguments.ToDictionary(name => name, _ => (object?)1, StringComparer.Ordinal);
+		// A text may use only the arguments its reply declares and the shared ones, so it is filled in with exactly those.
+		var sample = reply.Arguments.Concat(shared ?? []).Distinct(StringComparer.Ordinal)
+			.ToDictionary(name => name, _ => (object?)1, StringComparer.Ordinal);
 		try
 		{
 			Format(text, sample);

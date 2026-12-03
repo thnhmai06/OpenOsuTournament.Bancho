@@ -39,8 +39,9 @@ The format is ICU MessageFormat, so a text can also choose a form by a value. Th
 In this format an apostrophe is written twice (`''`) and a literal brace needs quoting. The `!help` lines are replies like
 any other, for example `BotHelpRoll` and `MpHelpMods`.
 
-The default wording of some replies names a command with the default prefix, such as `Usage: !mp private [on|off]`. If you
-change `bot.commandPrefix`, reword those replies too, since the server does not rewrite them.
+Every BasilBot reply may also use `{prefix}`, which BasilBot fills with the `bot.commandPrefix` setting, such as
+`Usage: {prefix}mp private [on|off]`. The default wording uses it wherever it names a command, so changing the prefix
+changes those replies too. The IRC replies have no `{prefix}`.
 
 ## When it takes effect
 
