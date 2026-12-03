@@ -51,7 +51,7 @@ hour.
    docker compose up --build -d
    ```
 
-   If you run a published image, set its tag in `docker-compose.yml` (see
+   If you run the published image, check the tag of the `image:` line in `docker-compose.yml` (see
    [Deploy with Docker](deploy-with-docker.md#using-a-published-image)) and run:
 
    ```bash

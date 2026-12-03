@@ -19,7 +19,8 @@ client --TLS--> nginx (80, 443, 6697) --HTTP :8080 / IRC :6667 + PROXY header-->
                   +-- reads Data/ and Cache/ read-only, serves stored files <----+
 ```
 
-The Compose file builds the `basil` image from the checkout. The image holds the self-contained Basil program on a small
+The `basil` service names the published image `ghcr.io/thnhmai06/osubasil:latest` and can also build it from the
+checkout: `docker compose up --build` builds it, `docker compose pull` fetches the published one. The image holds the self-contained Basil program on a small
 Alpine base, with `libsndfile` for audio previews and the globalization and time zone data the server needs. It holds no
 database and no web front end. The container runs as the non-root user `app` (id `1654`).
 
@@ -105,9 +106,9 @@ server's log is in `docker-data/Logs/`, and the logs of the other two services a
 ## Using a published image
 
 Each release is published to the GitHub Container Registry as `ghcr.io/thnhmai06/osubasil`, for `amd64` and `arm64`,
-under its release tag and, for a release that is not a pre-release, under `latest`. To run it instead of building,
-replace `build: .` in the `basil` service of `docker-compose.yml` with `image: ghcr.io/thnhmai06/osubasil:<tag>`, then
-start the stack with `docker compose up -d`. [Update and back up](update-and-back-up.md) describes the update.
+under its release tag and, for a release that is not a pre-release, under `latest`. The `basil` service already names
+`latest`; to pin a release, change the tag of its `image:` line to the release tag. Fetch the image with
+`docker compose pull basil` and start the stack with `docker compose up -d`, without `--build`. [Update and back up](update-and-back-up.md) describes the update.
 
 ## Running the image without the Compose file
 
