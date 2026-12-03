@@ -27,7 +27,7 @@ internal static class EnvelopeSchemas
 		};
 	}
 
-	/// <summary>The answer to a request that succeeded; <c>meta</c> is there only on a list.</summary>
+	/// <summary>The answer to a request that succeeded; <c>meta</c> holds paging only on a page of a list.</summary>
 	/// <param name="document">The document the schema is for.</param>
 	/// <param name="status">The status of the answer, or <see langword="null"/> for any success.</param>
 	/// <param name="data">The schema of <c>data</c>, or <see langword="null"/> when it varies by route.</param>
@@ -42,12 +42,11 @@ internal static class EnvelopeSchemas
 			["message"] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "A sentence about the result." },
 			["data"] = data ?? new OpenApiSchema { Description = "The result; what it holds depends on the route." }
 		};
-		var required = new HashSet<string> { "success", "code", "message", "data", "timestamp" };
-		if (paged)
-		{
-			properties["meta"] = new OpenApiSchemaReference(Meta, document);
-			required.Add("meta");
-		}
+		properties["meta"] = paged
+			? new OpenApiSchemaReference(Meta, document)
+			: new OpenApiSchema { Type = JsonSchemaType.Null, Description = "Always null; only a page of a list has paging." };
+		properties["errors"] = new OpenApiSchema { Type = JsonSchemaType.Null, Description = "Always null." };
+		var required = new HashSet<string> { "success", "code", "message", "data", "meta", "errors", "timestamp" };
 
 		properties["timestamp"] = Timestamp();
 		return new OpenApiSchema { Type = JsonSchemaType.Object, Required = required, Properties = properties };

@@ -49,7 +49,9 @@ public static class Targets
 			}
 			catch (JsonException error)
 			{
-				return (null, Api.Invalid($"{FieldOf(error)} is not valid."));
+				return (null, FieldOf(error) is { } field
+					? Api.Invalid($"{field} is not valid.")
+					: Api.Error(RestErrors.BodyNotJson));
 			}
 		}
 
@@ -95,10 +97,11 @@ public static class Targets
 		});
 	}
 
-	private static string FieldOf(JsonException error)
+	// The top-level field a JSON error is in, or null when the body itself cannot be read.
+	private static string? FieldOf(JsonException error)
 	{
 		var path = error.Path?.TrimStart('$', '.');
-		return string.IsNullOrEmpty(path) ? "The body" : path.Split('.', '[')[0];
+		return string.IsNullOrEmpty(path) ? null : path.Split('.', '[')[0];
 	}
 
 	public static Country? ParseCountry(string? code)

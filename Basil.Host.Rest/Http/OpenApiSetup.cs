@@ -246,7 +246,7 @@ internal static class OpenApiSetup
 				Required = new HashSet<string>(categories.Keys), Properties = categories
 			}
 			: new OpenApiSchema
-				{ Description = "The settings category the path names.", OneOf = [.. categories.Values] };
+				{ Description = "The settings category the path names.", AnyOf = [.. categories.Values] };
 	}
 
 	// The envelope with `data` described as the declared type (or a list of it).

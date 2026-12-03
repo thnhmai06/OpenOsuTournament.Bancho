@@ -24,8 +24,8 @@ internal static class OpenApiErrors
 			foreach (var error in body.Required
 				         ? new[]
 				         {
-					         RestErrors.Malformed, RestErrors.BodyRequired, RestErrors.BodyNotObject,
-					         RestErrors.BodyFieldRejected
+					         RestErrors.Malformed, RestErrors.BodyRequired, RestErrors.BodyNotJson,
+					         RestErrors.BodyNotObject, RestErrors.BodyFieldRejected
 				         }
 				         : [RestErrors.BodyNotJson])
 				yield return error;

@@ -17,7 +17,7 @@ internal static class ChannelRoutes
 	{
 		var channels = v1.MapGroup("/channels").WithTags("Channels");
 		channels.MapGet("/", List).Admitted(WorkClass.Listing)
-			.ReturnsList<ChannelView>().WithSummary("List general channels.")
+			.Returns<IReadOnlyList<ChannelView>>().WithSummary("List general channels.")
 			.WithDescription(
 				"Channels the caller cannot read are not listed. Hidden channels are listed for those who manage channels.");
 		channels.MapPost("/", CreateAsync).Takes<CreateChannelRequest>().Returns<ChannelView>(201)

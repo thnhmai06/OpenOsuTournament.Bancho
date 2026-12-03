@@ -12,7 +12,7 @@ namespace Basil.Host.Shared.Errors;
 public static class OutcomeTexts
 {
 	private const string RoomRoles =
-		"Only the room's host, a referee or the creator can do this; a user with the Tournament privilege can act in every tournament room.";
+		"Only the managers of the room can do this: its creator and referees in a tournament room, its host in a normal room. A user with the Tournament privilege can act in every tournament room.";
 
 	private const string UserRoles =
 		"This needs the Moderator or Owner privilege, or it must be your own account.";
