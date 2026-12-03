@@ -109,7 +109,8 @@ internal static class UserRoutes
 			                 - Only an Owner can delete a user, and the user must be under the caller.
 
 			                 **Side Effects**
-			                 - Every session of the user ends; the record of the user is kept.
+			                 - Every session of the user ends.
+			                 - The record of the user is kept, with only the Player privilege.
 			                 """);
 		token.MapPut("/{id:int}/avatar", PutAvatarAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.TakesForm(new FormField("file", "The picture: a PNG or JPEG within the size and pixel limits of avatars.",
