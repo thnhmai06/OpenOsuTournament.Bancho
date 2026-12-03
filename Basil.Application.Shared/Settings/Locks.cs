@@ -7,12 +7,16 @@ public enum Locks : byte
 {
 	None = 0,
 
+	/// <summary>New accounts cannot be registered.</summary>
 	Accounts = 1 << 0,
 
+	/// <summary>New rooms cannot be opened.</summary>
 	Rooms = 1 << 1,
 
+	/// <summary>Beatmapsets cannot be uploaded.</summary>
 	Beatmapsets = 1 << 2,
 
+	/// <summary>Players cannot change their profile, avatar or password; staff still can.</summary>
 	Profiles = 1 << 3
 }
 
