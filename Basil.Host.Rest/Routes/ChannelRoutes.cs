@@ -21,11 +21,11 @@ internal static class ChannelRoutes
 			.WithDescription(
 				"Channels the caller cannot read are not listed. Hidden channels are listed for those who manage channels.");
 		channels.MapPost("/", CreateAsync).Takes<CreateChannelRequest>().Returns<ChannelView>(201)
-			.Errors((403, "The caller lacks the Moderator or Owner privilege.")).WithSummary("Create a general channel.")
+			.Refuses(ServerActionResult.Denied).WithSummary("Create a general channel.")
 			.WithDescription(
 				"For those who manage channels. A channel whose name is already in use is refused with 409.");
 		channels.MapPatch("/{name}", PatchAsync).Takes<PatchChannelRequest>().Returns<ChannelView>()
-			.Errors((403, "The caller lacks the Moderator or Owner privilege.")).WithSummary("Update a general channel.")
+			.Refuses(ChannelJoinResult.Denied).WithSummary("Update a general channel.")
 			.WithDescription(
 				"A caller who may not manage channels is refused with 403 whether or not the channel exists; 404 means no channel has the name.");
 		channels.MapDelete("/{name}", DeleteAsync).WithSummary("Delete a general channel.")

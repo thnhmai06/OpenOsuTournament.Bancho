@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -29,6 +31,7 @@ internal static class OpenApiSetup
 		{
 			options.ShouldInclude = description =>
 				description.RelativePath?.StartsWith("v1/", StringComparison.Ordinal) == true;
+			options.AddScalarTransformers();
 			options.AddDocumentTransformer((document, _, _) =>
 			{
 				document.Info = new OpenApiInfo { Title = "Basil API", Version = "v1", Description = Overview };
@@ -41,142 +44,139 @@ internal static class OpenApiSetup
 					Description = "The token `POST /v1/auth/login` returns."
 				};
 				document.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
-				document.Components.Schemas["Envelope"] = new OpenApiSchema
+				document.Components.Schemas[EnvelopeSchemas.Success] = EnvelopeSchemas.OfSuccess(document);
+				document.Components.Schemas[EnvelopeSchemas.Error] = EnvelopeSchemas.OfError();
+				document.Components.Schemas[EnvelopeSchemas.Meta] = EnvelopeSchemas.PageMeta();
+				ApiTags.Apply(document);
+				return Task.CompletedTask;
+			});
+			options.AddSchemaTransformer((schema, context, _) =>
+			{
+				// A property that is a reference type and nullable may be null; the generator marks only the value types.
+				if (context.JsonPropertyInfo is { IsGetNullable: true } && schema.Type is { } declared &&
+				    !declared.HasFlag(JsonSchemaType.Null))
+					schema.Type = declared | JsonSchemaType.Null;
+
+				// The generator keeps the description of a property of a referenced type aside; every schema here is inline.
+				if (string.IsNullOrEmpty(schema.Description) && schema.Metadata is { } metadata &&
+				    metadata.TryGetValue("x-ref-description", out var described) && described is string text)
+					schema.Description = text;
+
+				var type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
+				if (!type.IsEnum) return Task.CompletedTask;
+
+				var nullable = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) is not null;
+				var plain = schema.Type is { } kind ? kind & ~JsonSchemaType.Null : (JsonSchemaType?)null;
+
+				// A flags enum is written as an array of the names of its flags; any other enum as one of its names.
+				if (!type.IsDefined(typeof(FlagsAttribute), false))
 				{
-					Type = JsonSchemaType.Object,
-					Required = new HashSet<string> { "success", "code", "message", "timestamp" },
-					Properties = new Dictionary<string, IOpenApiSchema>
-					{
-						["success"] = new OpenApiSchema { Type = JsonSchemaType.Boolean },
-						["code"] = new OpenApiSchema { Type = JsonSchemaType.Integer },
-						["message"] = new OpenApiSchema { Type = JsonSchemaType.String },
-						["data"] = new OpenApiSchema(),
-						["meta"] = new OpenApiSchema
-						{
-							Type = JsonSchemaType.Object | JsonSchemaType.Null,
-							Properties = new Dictionary<string, IOpenApiSchema>
-							{
-								["offset"] = new OpenApiSchema { Type = JsonSchemaType.Integer },
-								["limit"] = new OpenApiSchema { Type = JsonSchemaType.Integer },
-								["hasNext"] = new OpenApiSchema { Type = JsonSchemaType.Boolean }
-							}
-						},
-						["errors"] = new OpenApiSchema
-						{
-							Type = JsonSchemaType.Object | JsonSchemaType.Null,
-							Properties = new Dictionary<string, IOpenApiSchema>
-							{
-								["code"] = new OpenApiSchema { Type = JsonSchemaType.String }
-							}
-						},
-						["timestamp"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "date-time" }
-					}
+					schema.Type = (plain ?? JsonSchemaType.String) | (nullable ? JsonSchemaType.Null : 0);
+					return Task.CompletedTask;
+				}
+
+				// The generator also visits the item schema set below, with the type of the flags.
+				if (plain is JsonSchemaType.String or JsonSchemaType.Array) return Task.CompletedTask;
+
+				schema.Type = JsonSchemaType.Array | (nullable ? JsonSchemaType.Null : 0);
+				schema.Enum = null;
+				schema.Format = null;
+				schema.UniqueItems = true;
+				schema.Items = new OpenApiSchema
+				{
+					Type = JsonSchemaType.String,
+					Enum = [.. FlagsArrayConverterFactory.NamesOf(type).Select(name => (JsonNode)JsonValue.Create(name)!)]
 				};
 				return Task.CompletedTask;
 			});
 			options.AddOperationTransformer(async (operation, context, ct) =>
 			{
 				var metadata = context.Description.ActionDescriptor.EndpointMetadata;
-				var token = metadata.OfType<TokenRequired>().Any();
-				var stream = metadata.OfType<SseRoute>().Any();
-				var method = context.Description.HttpMethod ?? "GET";
-				operation.Responses ??= new OpenApiResponses();
+				var paged = DescribePaging(operation);
+				operation.Responses = new OpenApiResponses();
 
-				OpenApiResponse Json(string description)
-				{
-					return new OpenApiResponse
-					{
-						Description = description,
-						Content = new Dictionary<string, IOpenApiMediaType>
-						{
-							["application/json"] = new OpenApiMediaType()
-								{ Schema = new OpenApiSchemaReference("Envelope", context.Document) }
-						}
-					};
-				}
-
-				// Handlers return the envelope themselves, so the success answer is described here.
-				foreach (var code in operation.Responses.Keys.Where(code => code.StartsWith('2')).ToList())
-					operation.Responses.Remove(code);
-				if (stream)
+				if (metadata.OfType<SseRoute>().Any())
+					operation.Responses["200"] = await StreamResponse.DescribeAsync(context, metadata, ct);
+				else if (metadata.OfType<ResponseData>().FirstOrDefault() is { } data)
+					operation.Responses[data.Status.ToString(CultureInfo.InvariantCulture)] =
+						await SuccessAsync(context, data, ct);
+				else
 					operation.Responses["200"] = new OpenApiResponse
 					{
-						Description = "A Server-Sent Events stream.",
-						Content = new Dictionary<string, IOpenApiMediaType> { ["text/event-stream"] = new OpenApiMediaType() }
+						Description = "Success.",
+						Content = new Dictionary<string, IOpenApiMediaType>
+						{
+							["application/json"] = new OpenApiMediaType
+							{
+								Schema = new OpenApiSchemaReference(EnvelopeSchemas.Success, context.Document)
+							}
+						}
 					};
-				else if (metadata.OfType<ResponseData>().FirstOrDefault() is { } data)
-					operation.Responses[data.Status.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
-						await WithDataAsync(context, data, ct);
-				else
-					operation.Responses["200"] = Json("Success.");
 
 				if (metadata.OfType<RequestBody>().FirstOrDefault() is { } body)
+				{
+					var schema = await context.GetOrCreateSchemaAsync(body.Type, null, ct);
+					// The body is read as the server reads it: a field with no "no value" form is required.
+					schema.Required = new HashSet<string>(Targets.RequiredOf(body.Type));
 					operation.RequestBody = new OpenApiRequestBody
 					{
 						Required = true,
 						Content = new Dictionary<string, IOpenApiMediaType>
-						{
-							["application/json"] = new OpenApiMediaType()
-								{ Schema = await context.GetOrCreateSchemaAsync(body.Type, null, ct) }
-						}
+							{ ["application/json"] = new OpenApiMediaType { Schema = schema } }
 					};
+				}
 
-				if (token)
+				if (metadata.OfType<TokenRequired>().Any())
 				{
 					operation.Security ??= [];
 					operation.Security.Add(new OpenApiSecurityRequirement
 					{
 						[new OpenApiSecuritySchemeReference(SchemeId, context.Document)] = []
 					});
-					operation.Responses["401"] = Json("The token is missing, expired or revoked.");
-					operation.Responses["403"] = Json("The caller lacks privileges.");
 				}
 
-				if (context.Description.ParameterDescriptions.Any(p => p.Source == BindingSource.Path))
-					operation.Responses["404"] = Json("The thing does not exist or the caller may not see it.");
-				if (method != "GET")
-				{
-					operation.Responses["409"] =
-						Json("The state of the system does not allow it, or an area is locked.");
-					operation.Responses["422"] = Json("The input is not valid.");
-				}
-				else
-				{
-					operation.Responses["422"] = Json("A paging parameter is out of range.");
-				}
-
-				operation.Responses["429"] = Json("Too many requests; `Retry-After` says when to try again.");
-				operation.Responses["503"] = Json("The server is busy; `Retry-After` says when to try again.");
-
-				foreach (var (status, text) in metadata.OfType<RouteErrors>().SelectMany(e => e.Errors))
-					operation.Responses[status.ToString(System.Globalization.CultureInfo.InvariantCulture)] = Json(text);
+				foreach (var (status, response) in OpenApiErrors.Responses(OpenApiErrors.Of(metadata, paged)))
+					operation.Responses[status] = response;
 			});
 		});
 		return services;
 	}
 
+	// Tells a list route's paging parameters what they mean, and says whether the route has them.
+	private static bool DescribePaging(OpenApiOperation operation)
+	{
+		var paged = false;
+		foreach (var parameter in (operation.Parameters ?? []).OfType<OpenApiParameter>())
+		{
+			var description = parameter.Name switch
+			{
+				"offset" => "The number of items to skip. Defaults to 0.",
+				"limit" => $"The most items to return, from 1 to {Api.MaxLimit}. Defaults to 25.",
+				_ => null
+			};
+			if (description is null) continue;
+
+			parameter.Description ??= description;
+			paged = true;
+		}
+
+		return paged;
+	}
+
 	// The envelope with `data` described as the declared type (or a list of it).
-	private static async Task<OpenApiResponse> WithDataAsync(OpenApiOperationTransformerContext context,
+	private static async Task<OpenApiResponse> SuccessAsync(OpenApiOperationTransformerContext context,
 		ResponseData data, CancellationToken ct)
 	{
 		var item = await context.GetOrCreateSchemaAsync(data.Type, null, ct);
-		var envelope = new OpenApiSchemaReference("Envelope", context.Document);
 		var payload = data.IsList ? new OpenApiSchema { Type = JsonSchemaType.Array, Items = item } : item;
 		return new OpenApiResponse
 		{
 			Description = "Success.",
 			Content = new Dictionary<string, IOpenApiMediaType>
 			{
-				["application/json"] = new OpenApiMediaType()
+				["application/json"] = new OpenApiMediaType
 				{
-					Schema = new OpenApiSchema
-					{
-						AllOf = [envelope, new OpenApiSchema
-						{
-							Type = JsonSchemaType.Object,
-							Properties = new Dictionary<string, IOpenApiSchema> { ["data"] = payload }
-						}]
-					}
+					Schema = EnvelopeSchemas.OfSuccess(context.Document!, data.Status, payload, data.IsList)
 				}
 			}
 		};
@@ -189,7 +189,11 @@ internal static class OpenApiSetup
 				options =>
 				{
 					options.WithTitle("Basil API").WithOpenApiRoutePattern("/openapi/{documentName}.json")
-						.AddDocument("v1", "Basil API");
+						.AddDocument("v1", "Basil API")
+						.WithBadgesInSidebar()
+						.AddPreferredSecuritySchemes([SchemeId])
+						.EnablePersistentAuthentication()
+						.PreserveSchemaPropertyOrder();
 				})
 			.ExcludeFromDescription();
 	}

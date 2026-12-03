@@ -6,6 +6,9 @@ using Mediator;
 
 namespace Basil.Host.Shared.Views;
 
+/// <summary>A reference to an account: enough to name it and look it up.</summary>
+/// <param name="Id">The id of the account.</param>
+/// <param name="Name">The name of the account.</param>
 public sealed record UserRef(int Id, string Name)
 {
 	public static UserRef Of(UserRecord user)

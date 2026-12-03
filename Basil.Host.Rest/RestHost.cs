@@ -6,6 +6,7 @@ using Basil.Host.Rest.Routes;
 using Basil.Host.Rest.Sse;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.Configuration;
+using Scalar.AspNetCore;
 
 namespace Basil.Host.Rest;
 
@@ -31,6 +32,7 @@ public static class RestHost
 			services.ConfigureHttpJsonOptions(options =>
 			{
 				options.SerializerOptions.PropertyNamingPolicy = Api.Json.PropertyNamingPolicy;
+				options.SerializerOptions.NumberHandling = Api.Json.NumberHandling;
 				foreach (var converter in Api.Json.Converters) options.SerializerOptions.Converters.Add(converter);
 			});
 			return services;
@@ -59,13 +61,19 @@ public static class RestHost
 			.Any(segment => segment.TrimStart('-') is { Length: > 0 } digits && digits.All(char.IsAsciiDigit) &&
 			                !int.TryParse(segment, out _));
 		return overflow
-			? Api.Invalid("A number in the path is out of range.")
-			: Api.NotFound("No such route.");
+			? Api.Error(RestErrors.PathNumberOutOfRange)
+			: Api.Error(RestErrors.NoSuchRoute);
 	}
 
 	internal static void MapRest(this IEndpointRouteBuilder endpoints)
 	{
 		var app = endpoints.MapGroup("").WithMetadata(new AdmissionPolicyAttribute());
+		// The reference marks a route that needs no token, whatever group it was mapped in.
+		((IEndpointConventionBuilder)app).Finally(endpoint =>
+		{
+			if (!endpoint.Metadata.OfType<TokenRequired>().Any())
+				endpoint.Metadata.Add(new BadgeAttribute(TokenExtensions.PublicBadge, BadgePosition.After));
+		});
 		app.MapGet("/health", (Admission admission) => Api.Ok(admission.Health.ToString().ToLowerInvariant()))
 			.WithTags("Operations")
 			.WithSummary("Get the server health.")

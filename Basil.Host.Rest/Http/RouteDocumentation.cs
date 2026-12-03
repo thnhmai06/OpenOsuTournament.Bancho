@@ -1,0 +1,80 @@
+using Basil.Domain;
+
+namespace Basil.Host.Rest.Http;
+
+/// <summary>Declares what a route answers, reads and refuses with, so the API reference describes it; the declarations are route metadata and change nothing at runtime.</summary>
+public static class ResponseExtensions
+{
+	/// <summary>Declares the type of <c>data</c> in the success answer.</summary>
+	public static RouteHandlerBuilder Returns<TData>(this RouteHandlerBuilder builder, int status = 200)
+	{
+		return builder.WithMetadata(new ResponseData(typeof(TData), false, status));
+	}
+
+	/// <summary>Declares that <c>data</c> in the success answer is a page of a list of the type.</summary>
+	public static RouteHandlerBuilder ReturnsList<TData>(this RouteHandlerBuilder builder)
+	{
+		return builder.WithMetadata(new ResponseData(typeof(TData), true, 200));
+	}
+
+	/// <summary>Declares the JSON body the route reads.</summary>
+	public static RouteHandlerBuilder Takes<TBody>(this RouteHandlerBuilder builder)
+	{
+		return builder.WithMetadata(new RequestBody(typeof(TBody)));
+	}
+
+	/// <summary>Declares the refusals of the object the route asks, value by value; a value that is <c>Denied</c> is the 403 for lack of privileges.</summary>
+	/// <param name="builder">The route.</param>
+	/// <param name="outcomes">The values of the outcome enums the route can answer with; <c>Ok</c> is not listed.</param>
+	public static RouteHandlerBuilder Refuses(this RouteHandlerBuilder builder, params Enum[] outcomes)
+	{
+		return builder.WithMetadata(new RouteRefusals(outcomes));
+	}
+
+	/// <summary>Declares the refusals the host itself makes on the route, from <see cref="RestErrors"/>.</summary>
+	public static RouteHandlerBuilder Fails(this RouteHandlerBuilder builder, params ApiError[] errors)
+	{
+		return builder.WithMetadata(new RouteFailures(errors));
+	}
+
+	/// <summary>Declares a business error the route can answer with because the rules of the system raise it.</summary>
+	/// <typeparam name="TException">The exception the rules raise.</typeparam>
+	public static RouteHandlerBuilder Throws<TException>(this RouteHandlerBuilder builder)
+		where TException : BasilException
+	{
+		return builder.WithMetadata(new RouteThrows(typeof(TException)));
+	}
+
+	/// <summary>Declares business errors the route can answer with because the rules of the system raise them.</summary>
+	public static RouteHandlerBuilder Throws(this RouteHandlerBuilder builder, IEnumerable<Type> exceptions)
+	{
+		foreach (var exception in exceptions) builder.WithMetadata(new RouteThrows(exception));
+
+		return builder;
+	}
+
+	/// <summary>Declares the events a live route sends, besides the ones every stream sends.</summary>
+	public static RouteHandlerBuilder Emits(this RouteHandlerBuilder builder, params StreamEvent[] events)
+	{
+		return builder.WithMetadata(new RouteEvents(events));
+	}
+}
+
+public sealed record ResponseData(Type Type, bool IsList, int Status = 200);
+
+public sealed record RequestBody(Type Type);
+
+public sealed record RouteRefusals(IReadOnlyList<Enum> Outcomes);
+
+public sealed record RouteFailures(IReadOnlyList<ApiError> Errors);
+
+public sealed record RouteThrows(Type Exception);
+
+public sealed record RouteEvents(IReadOnlyList<StreamEvent> Events);
+
+/// <summary>One kind of event a live route sends.</summary>
+/// <param name="Name">The name of the event, as in the <c>event:</c> line.</param>
+/// <param name="Data">The type of what the event carries as its JSON <c>data</c>.</param>
+/// <param name="Description">What the event tells and when it is sent.</param>
+/// <param name="IsList">Whether <c>data</c> is an array of the type, as a bundle of changes is.</param>
+public sealed record StreamEvent(string Name, Type Data, string Description, bool IsList = false);

@@ -38,7 +38,7 @@ internal static class UserRoutes
 		token.MapPost("/", CreateAsync).Takes<CreateUserRequest>().Returns<UserView>(201).WithSummary("Create an account.")
 			.WithDescription("Needs the Owner privilege, and the new account can only be given privileges the caller holds, always including Player. The password has 8 to 128 characters. Accounts do not sign themselves up through this API.");
 		token.MapPatch("/{id:int}", PatchAsync).Takes<PatchUserRequest>().Returns<UserView>()
-			.Errors((403, "The caller may not change this account, or the account may not be changed this way.")).WithSummary("Update an account.")
+			.Refuses(UserActionResult.Denied).WithSummary("Update an account.")
 			.WithDescription(
 				"""
 				Only the fields sent change. `away` and `pmPrivate` can be changed by the account itself only, and an empty `away` clears the away message.

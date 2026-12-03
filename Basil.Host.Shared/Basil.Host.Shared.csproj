@@ -2,6 +2,9 @@
 
 	<PropertyGroup>
 		<RootNamespace>Basil.Host.Shared</RootNamespace>
+		<!-- The API reference reads the XML documentation of the views, requests and handlers; the members nobody documents stay quiet. -->
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<NoWarn>$(NoWarn);CS1591</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>

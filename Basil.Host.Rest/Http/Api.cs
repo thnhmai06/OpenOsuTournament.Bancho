@@ -54,6 +54,11 @@ public static class Api
 			new ErrorBody(code));
 	}
 
+	public static IResult Error(ApiError error)
+	{
+		return Error(error.Status, error.Code, error.Text);
+	}
+
 	public static IResult NotFound(string message = "Not found")
 	{
 		return Error(StatusCodes.Status404NotFound, "notFound", message);
@@ -66,7 +71,7 @@ public static class Api
 
 	public static IResult Unauthorized()
 	{
-		return Error(StatusCodes.Status401Unauthorized, "unauthorized", "A valid Bearer token is required.");
+		return Error(RestErrors.Unauthorized);
 	}
 
 	/// <summary>The clock that stamps every answer; the host sets it to the server's clock at start.</summary>

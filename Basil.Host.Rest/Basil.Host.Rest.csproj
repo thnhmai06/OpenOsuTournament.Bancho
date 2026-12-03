@@ -2,6 +2,9 @@
 
 	<PropertyGroup>
 		<RootNamespace>Basil.Host.Rest</RootNamespace>
+		<!-- The API reference reads the XML documentation of the handlers (internal, with a param tag for each parameter a client sees) and of the views and requests; undocumented members and the parameters a client never sees stay quiet. -->
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -47,6 +50,7 @@
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi"/>
 		<PackageReference Include="Microsoft.OpenApi"/>
 		<PackageReference Include="Scalar.AspNetCore"/>
+		<PackageReference Include="Scalar.AspNetCore.Microsoft"/>
 	</ItemGroup>
 
 </Project>

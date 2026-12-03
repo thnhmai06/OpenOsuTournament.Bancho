@@ -50,6 +50,8 @@ public static class OutcomeTexts
 		["isPlayer"] = "That user is a player in the room.",
 		["tagNotAvailable"] = "The room cannot use tag mode.",
 		["playerReady"] = "A player is ready.",
+		["tooManyReferees"] = "The room already has the most referees it can have.",
+		["notTournament"] = "This only applies to a tournament room.",
 		["notOutranking"] = "That account is not under your authority.",
 		["systemAccount"] = "That is a system account and cannot be changed.",
 		["self"] = "This cannot be done to your own account.",

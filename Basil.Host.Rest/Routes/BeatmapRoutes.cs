@@ -63,7 +63,7 @@ internal static class BeatmapRoutes
 			.WithDescription("Needs the Moderator or Owner privilege; a caller without it is refused with 403 whether or not the set exists. A set that does not exist is answered with 404.");
 		sets.MapPatch("/{id:int}", PatchAsync)
 			.Takes<PatchSetRequest>().Returns<SetView>()
-			.Errors((403, "The caller lacks the Moderator or Owner privilege.")).WithSummary("Update a beatmapset.")
+			.Refuses(BeatmapsetEditResult.Denied).WithSummary("Update a beatmapset.")
 			.WithDescription(
 				"Changes the status, the visibility or the lock of the set; its content never changes. Changing the status can change how clients submit scores and replays; use a status with a leaderboard (ranked, approved, qualified, loved) so those functions keep working.");
 

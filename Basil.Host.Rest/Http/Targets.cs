@@ -15,7 +15,7 @@ public static class Targets
 		var o = offset ?? 0;
 		var l = limit ?? 25;
 		if (o < 0 || l < 1 || l > Api.MaxLimit)
-			return (null, Api.Invalid($"offset must be 0 or more and limit between 1 and {Api.MaxLimit}."));
+			return (null, Api.Error(RestErrors.PagingOutOfRange));
 
 		return (new PageRequest(o, l), null);
 	}
@@ -30,14 +30,14 @@ public static class Targets
 		/// <summary>Reads a required JSON object body; a missing or mistyped field is a 422 that names it.</summary>
 		public async Task<(object? Body, IResult? Refusal)> ReadBodyAsync(Type type)
 		{
-			if (!context.Request.HasJsonContentType()) return (null, Api.Invalid("A JSON body is required."));
+			if (!context.Request.HasJsonContentType()) return (null, Api.Error(RestErrors.BodyRequired));
 
 			try
 			{
 				var node = await JsonNode.ParseAsync(context.Request.Body,
 					new JsonNodeOptions { PropertyNameCaseInsensitive = true },
 					cancellationToken: context.RequestAborted);
-				if (node is not JsonObject body) return (null, Api.Invalid("The body must be a JSON object."));
+				if (node is not JsonObject body) return (null, Api.Error(RestErrors.BodyNotObject));
 
 				if (type == typeof(JsonObject)) return (body, null);
 
@@ -79,7 +79,7 @@ public static class Targets
 	private static readonly ConcurrentDictionary<Type, string[]> RequiredFields = new();
 
 	// The constructor parameters that have no "no value" form: non-nullable values and non-nullable references.
-	private static string[] RequiredOf(Type type)
+	internal static string[] RequiredOf(Type type)
 	{
 		return RequiredFields.GetOrAdd(type, t =>
 		{

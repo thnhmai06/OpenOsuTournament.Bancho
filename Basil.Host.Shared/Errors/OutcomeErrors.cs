@@ -40,30 +40,41 @@ public readonly record struct ErrorInfo(string Code, ErrorKind Kind);
 
 public static class BusinessErrors
 {
+	private static readonly Dictionary<Type, string> Codes = new()
+	{
+		[typeof(InvalidAddressException)] = "invalidAddress",
+		[typeof(InvalidBannerWindowException)] = "invalidBannerWindow",
+		[typeof(InvalidFileNameException)] = "invalidFileName",
+		[typeof(InvalidFaqNameException)] = "invalidFaqName",
+		[typeof(InvalidImageException)] = "invalidImage",
+		[typeof(UploadTooLargeException)] = "tooLarge",
+		[typeof(ImageDimensionsTooLargeException)] = "dimensionsTooLarge",
+		[typeof(InvalidChannelNameException)] = "invalidChannelName",
+		[typeof(InvalidChannelTopicException)] = "invalidChannelTopic",
+		[typeof(InvalidChannelPrivilegesException)] = "invalidChannelPrivileges",
+		[typeof(EmptyMessageException)] = "empty",
+		[typeof(InvalidMessageException)] = "invalidText",
+		[typeof(InvalidUserNameException)] = "invalidName",
+		[typeof(InvalidCountryException)] = "invalidCountry",
+		[typeof(InvalidSilenceException)] = "invalidSilence",
+		[typeof(InvalidModsException)] = "invalidMods",
+		[typeof(InvalidRoomSettingsException)] = "invalidSettings"
+	};
+
 	public static ErrorInfo Describe(BasilException error)
 	{
-		var code = error switch
-		{
-			InvalidAddressException => "invalidAddress",
-			InvalidBannerWindowException => "invalidBannerWindow",
-			InvalidFileNameException => "invalidFileName",
-			InvalidFaqNameException => "invalidFaqName",
-			InvalidImageException => "invalidImage",
-			UploadTooLargeException => "tooLarge",
-			ImageDimensionsTooLargeException => "dimensionsTooLarge",
-			InvalidChannelNameException => "invalidChannelName",
-			InvalidChannelTopicException => "invalidChannelTopic",
-			InvalidChannelPrivilegesException => "invalidChannelPrivileges",
-			EmptyMessageException => "empty",
-			InvalidMessageException => "invalidText",
-			InvalidUserNameException => "invalidName",
-			InvalidCountryException => "invalidCountry",
-			InvalidSilenceException => "invalidSilence",
-			InvalidModsException => "invalidMods",
-			InvalidRoomSettingsException => "invalidSettings",
-			_ => "invalid"
-		};
-		return new ErrorInfo(code, ErrorKind.Invalid);
+		return Describe(error.GetType());
+	}
+
+	/// <summary>Gets the code a business error of the type is answered with; a type with no code of its own is answered with <c>invalid</c>.</summary>
+	/// <param name="error">The type of the exception.</param>
+	public static ErrorInfo Describe(Type error)
+	{
+		for (var type = error; type is not null; type = type.BaseType)
+			if (Codes.TryGetValue(type, out var code))
+				return new ErrorInfo(code, ErrorKind.Invalid);
+
+		return new ErrorInfo("invalid", ErrorKind.Invalid);
 	}
 }
 
