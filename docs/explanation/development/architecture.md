@@ -177,7 +177,8 @@ room lock, and no operation holds two room locks. [Multiplayer](../multiplayer/m
 primitives and they neither validate nor give meaning. The Stable protocol project references Domain because the game
 enums carry the client's numbering; the IRC protocol project references nothing. Only the transports that speak a protocol
 reference it. If a wire format changes, only Protocol and its host change, and a packet layout is a wire contract that
-needs a protocol test.
+needs a protocol test. A Domain enum value is never renumbered for a client: what the wire numbers differently stays a
+Protocol enum that the host maps.
 
 A host translates inbound and outbound and holds no business, permission or state rule, no repository and no storage.
 [Hosts](../servers/hosts.md) describes what each of the four does and how a request becomes a message with an actor.
