@@ -15,7 +15,7 @@ internal static class ScoreRoutes
 	{
 		var scores = v1.MapGroup("/scores").WithTags("Scores");
 		scores.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<ScoreView>()
-			.Fails(RestErrors.NoSuchBeatmap, RestErrors.NoSuchPlayer).WithSummary("List scores.")
+			.Fails(RestErrors.NoSuchBeatmap, RestErrors.NoSuchUser).WithSummary("List scores.")
 			.WithDescription("Newest first. Leave out `beatmap` and `user` to list every score.");
 		scores.MapPost("/performance/recalculate", RecalculateAsync)
 			.Returns<object>(202).Refuses(ScoreRecalculationResult.Denied, ScoreRecalculationResult.Busy)
@@ -44,7 +44,7 @@ internal static class ScoreRoutes
 		return listing.Outcome switch
 		{
 			ScoreListResult.NoBeatmap => Api.Error(RestErrors.NoSuchBeatmap),
-			ScoreListResult.NoUser => Api.Error(RestErrors.NoSuchPlayer),
+			ScoreListResult.NoUser => Api.Error(RestErrors.NoSuchUser),
 			_ => Api.Paged(
 				new Page<ScoreView>([.. listing.Scores!.Items.Select(ScoreView.Of)],
 					listing.Scores.HasNext), page!)

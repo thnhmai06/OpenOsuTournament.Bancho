@@ -21,43 +21,69 @@ internal static class MenuRoutes
 		faqs.MapGet("/",
 				async (ISender sender, CancellationToken ct) => Api.Ok(await sender.Send(new ListFaqs(), ct)))
 			.Admitted(WorkClass.Listing)
+			.Returns<IReadOnlyList<string>>()
 			.WithSummary("List FAQ entries.")
 			.WithDescription("An entry in a folder has the folder in its name, separated by `:`.");
-		faqs.MapGet("/{entry}", GetFaqAsync).Returns<FaqView>().WithSummary("Get a FAQ entry.")
-			.WithDescription("An entry that does not exist is answered with 404.");
-		faqs.MapPut("/{entry}", SaveFaqAsync).Takes<FaqRequest>().WithSummary("Replace a FAQ entry.")
-			.WithDescription("Creates the entry when no entry has the name.");
-		faqs.MapDelete("/{entry}", DeleteFaqAsync).WithSummary("Delete a FAQ entry.")
-			.WithDescription("Needs the Moderator or Owner privilege; a caller without it is refused with 403 whether or not the entry exists. A missing entry is answered with 404.");
+		faqs.MapGet("/{entry}", GetFaqAsync).Returns<FaqView>().Fails(RestErrors.NoSuchFaqEntry)
+			.Throws<InvalidFaqNameException>()
+			.WithSummary("Get a FAQ entry.")
+			.WithDescription("Reads the text of one entry.");
+		faqs.MapPut("/{entry}", SaveFaqAsync).Takes<FaqRequest>().Refuses(ServerActionResult.Denied)
+			.Fails(RestErrors.TextRequired).Throws<InvalidFaqNameException>()
+			.WithSummary("Replace a FAQ entry.")
+			.WithDescription("Needs the Moderator or Owner privilege. Creates the entry when no entry has the name.");
+		faqs.MapDelete("/{entry}", DeleteFaqAsync)
+			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound).Throws<InvalidFaqNameException>()
+			.WithSummary("Delete a FAQ entry.")
+			.WithDescription("Needs the Moderator or Owner privilege; a caller without it is refused with 403 whether or not the entry exists.");
 
 		var menu = v1.MapGroup("/menu").WithTags("Menu");
 		menu.MapGet("/banners", ListBannersAsync).Admitted(WorkClass.Listing)
-			.ReturnsList<BannerView>().WithSummary("List main-menu banners.")
+			.Returns<IReadOnlyList<BannerView>>()
+			.WithSummary("List main-menu banners.")
 			.WithDescription("Each banner says whether it is current.");
 		menu.MapPost("/banners", AddBannerAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
-			.Returns<BannerView>(201).WithSummary("Create a main-menu banner.")
+			.TakesForm(
+				new FormField("image", "The picture of the banner: a PNG, JPEG, GIF or WebP.", true, true),
+				new FormField("url", "The HTTP or HTTPS address the banner opens.", true),
+				new FormField("begins", "An ISO 8601 time; the banner shows from then. Without it the banner has no start."),
+				new FormField("expires", "An ISO 8601 time; the banner stops showing then. Without it the banner has no end."))
+			.Returns<BannerView>(201).Refuses(ServerActionResult.Denied)
+			.Fails(RestErrors.MenuFormRequired, RestErrors.MenuImageTooLarge, RestErrors.ImageFieldMissing,
+				RestErrors.UrlInvalid, RestErrors.BannerTimesInvalid)
+			.Throws<InvalidFileNameException>().Throws<InvalidAddressException>()
+			.Throws<InvalidBannerWindowException>()
+			.WithSummary("Create a main-menu banner.")
 			.WithDescription("""
-			                 The multipart form carries the picture in `image` and the HTTP or HTTPS address it opens in `url`. `begins` and `expires` are optional ISO 8601 times; a banner without them is always current.
+			                 Needs the Moderator or Owner privilege. A banner without `begins` and `expires` is always current.
 
-			                 An image over the size limit for menu images (10 MB by default) is refused with 413 and the error code `tooLarge` when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
+			                 An image over the size limit for menu images (10 MB by default) is refused with 413 when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
 			                 """);
-		menu.MapDelete("/banners/{image}", DeleteBannerAsync).WithSummary("Delete a main-menu banner.")
-			.WithDescription("The banner is named by the file name of its `image`.");
+		menu.MapDelete("/banners/{image}", DeleteBannerAsync)
+			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound)
+			.WithSummary("Delete a main-menu banner.")
+			.WithDescription("Needs the Moderator or Owner privilege. The banner is named by the file name of its `image`.");
 		menu.MapGet("/seasonals", async (ISender sender, CancellationToken ct) =>
 				Api.Ok((await sender.Send(new ListSeasonals(), ct)).Select(r => Path.GetFileName(r.Value)).ToList()))
 			.Admitted(WorkClass.Listing)
-			.ReturnsList<string>().WithSummary("List seasonal backgrounds.")
+			.Returns<IReadOnlyList<string>>()
+			.WithSummary("List seasonal backgrounds.")
 			.WithDescription("Each item is the file name of a background.");
 		menu.MapPost("/seasonals", AddSeasonalAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
-			.Returns<string>(201).WithSummary("Create a seasonal background.")
+			.TakesForm(new FormField("image", "The background: a PNG, JPEG, GIF or WebP.", true, true))
+			.Returns<string>(201).Refuses(ServerActionResult.Denied)
+			.Fails(RestErrors.MenuFormRequired, RestErrors.MenuImageTooLarge, RestErrors.ImageFieldMissing)
+			.Throws<InvalidFileNameException>()
+			.WithSummary("Create a seasonal background.")
 			.WithDescription("""
-			                 The multipart form carries the picture in `image`.
+			                 Needs the Moderator or Owner privilege. The answer is the file name of the new background.
 
-			                 An image over the size limit for menu images (10 MB by default) is refused with 413 and the error code `tooLarge` when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
+			                 An image over the size limit for menu images (10 MB by default) is refused with 413 when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
 			                 """);
 		menu.MapDelete("/seasonals/{image}", DeleteSeasonalAsync)
+			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound)
 			.WithSummary("Delete a seasonal background.")
-			.WithDescription("The background is named by its file name.");
+			.WithDescription("Needs the Moderator or Owner privilege. The background is named by its file name.");
 		menu.MapGet("/icon", async (ISender sender, CancellationToken ct) =>
 		{
 			var icon = (await sender.Send(new ReadSettings(), ct)).MenuIcon;
@@ -66,26 +92,36 @@ internal static class MenuRoutes
 		}).Returns<IconView>().WithSummary("Get the main-menu icon.")
 			.WithDescription("`image` and `url` are `null` when the icon has none.");
 		menu.MapPut("/icon", SetIconAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
+			.TakesForm(
+				new FormField("image", "The picture of the icon: a PNG, JPEG, GIF or WebP. Without it the current picture stays.",
+					false, true),
+				new FormField("url", "The HTTP or HTTPS address the icon opens. Without it the icon has no link."))
+			.Refuses(ServerActionResult.Denied)
+			.Fails(RestErrors.MenuFormRequired, RestErrors.MenuImageTooLarge, RestErrors.UrlInvalid)
+			.Throws<InvalidFileNameException>().Throws<InvalidAddressException>()
 			.WithSummary("Replace the main-menu icon.")
 			.WithDescription("""
-			                 The multipart form carries an optional picture in `image` and an optional HTTP or HTTPS address in `url`. Without `image` the current picture stays; without `url` the icon has no link.
+			                 Needs the Moderator or Owner privilege.
 
-			                 An image over the size limit for menu images (10 MB by default) is refused with 413 and the error code `tooLarge` when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
+			                 An image over the size limit for menu images (10 MB by default) is refused with 413 when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection.
 			                 """);
 		menu.MapDelete("/icon", async (HttpContext context, ISender sender) =>
 				(await sender.Send(new ClearMenuIcon(context.Session()), context.RequestAborted)).Answer())
+			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound)
 			.WithSummary("Delete the main-menu icon.")
-			.WithDescription("Needs the Moderator or Owner privilege; the icon loses its picture and its link.");
+			.WithDescription("Needs the Moderator or Owner privilege; the icon loses its picture and its link. An icon that has neither is answered with 404.");
 	}
 
-	private static async Task<IResult> GetFaqAsync(string entry, ISender sender, CancellationToken ct)
+	/// <param name="entry">The name of the entry; an entry in a folder has the folder in its name, separated by <c>:</c>.</param>
+	internal static async Task<IResult> GetFaqAsync(string entry, ISender sender, CancellationToken ct)
 	{
 		return await sender.Send(new ReadFaq(entry), ct) is { } text
 			? Api.Ok(new FaqView(entry, text))
-			: Api.NotFound("No such entry.");
+			: Api.Error(RestErrors.NoSuchFaqEntry);
 	}
 
-	private static async Task<IResult> SaveFaqAsync(HttpContext context, string entry, ISender sender)
+	/// <param name="entry">The name of the entry; an entry in a folder has the folder in its name, separated by <c>:</c>.</param>
+	internal static async Task<IResult> SaveFaqAsync(HttpContext context, string entry, ISender sender)
 	{
 		if (await sender.Send(new MayChangeFaq(context.Session()), context.RequestAborted) is
 		    var may and not ServerActionResult.Ok)
@@ -94,17 +130,18 @@ internal static class MenuRoutes
 		var (request, refused) = await context.ReadBodyAsync<FaqRequest>();
 		if (refused is not null) return refused;
 
-		if (request!.Text is null) return Api.Invalid("text is required.");
+		if (request!.Text is null) return Api.Error(RestErrors.TextRequired);
 		return (await sender.Send(new SaveFaq(context.Session(), entry, request.Text), context.RequestAborted))
 			.Answer();
 	}
 
-	private static async Task<IResult> DeleteFaqAsync(HttpContext context, string entry, ISender sender)
+	/// <param name="entry">The name of the entry; an entry in a folder has the folder in its name, separated by <c>:</c>.</param>
+	internal static async Task<IResult> DeleteFaqAsync(HttpContext context, string entry, ISender sender)
 	{
 		return (await sender.Send(new DeleteFaq(context.Session(), entry), context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> ListBannersAsync(ISender sender, TimeProvider clock,
+	internal static async Task<IResult> ListBannersAsync(ISender sender, TimeProvider clock,
 		CancellationToken ct)
 	{
 		var now = clock.GetUtcNow();
@@ -117,7 +154,7 @@ internal static class MenuRoutes
 	{
 		var limit = (await sender.Send(new ReadSettings(), context.RequestAborted)).Uploads.MenuImageMaxSize;
 		if (!UploadRequest.Accept(context, limit))
-			return Api.Error(StatusCodes.Status413PayloadTooLarge, "tooLarge", "The image is too large.");
+			return Api.Error(RestErrors.MenuImageTooLarge);
 
 		var early = await sender.Send(new MayChangeMenu(session), context.RequestAborted);
 		return early == ServerActionResult.Ok ? null : early.Refusal();
@@ -130,9 +167,9 @@ internal static class MenuRoutes
 			context.RequestAborted);
 	}
 
-	private static async Task<IResult> AddBannerAsync(HttpContext context, ISender sender, TimeProvider clock)
+	internal static async Task<IResult> AddBannerAsync(HttpContext context, ISender sender, TimeProvider clock)
 	{
-		if (!context.Request.HasFormContentType) return Api.Invalid("A multipart form is required.");
+		if (!context.Request.HasFormContentType) return Api.Error(RestErrors.MenuFormRequired);
 
 		var session = context.Session();
 		if (await EarlyAsync(context, sender, session) is { } refused) return refused;
@@ -141,11 +178,11 @@ internal static class MenuRoutes
 			async () =>
 			{
 				await using var form = await ReadImageAsync(context, sender, "url", "begins", "expires");
-				if (form.File is null) return Api.Invalid("The image field is missing.");
+				if (form.File is null) return Api.Error(RestErrors.ImageFieldMissing);
 				if (!Uri.TryCreate(form.Field("url"), UriKind.Absolute, out var url))
-					return Api.Invalid("url is not valid.");
+					return Api.Error(RestErrors.UrlInvalid);
 				if (!TryTime(form.Field("begins"), out var begins) || !TryTime(form.Field("expires"), out var expires))
-					return Api.Invalid("begins and expires must be ISO 8601 times.");
+					return Api.Error(RestErrors.BannerTimesInvalid);
 
 				var (result, banner) = await sender.Send(
 					new AddMenuBanner(session, form.FileName!, form.File, url, begins, expires),
@@ -166,14 +203,15 @@ internal static class MenuRoutes
 		return ok;
 	}
 
-	private static async Task<IResult> DeleteBannerAsync(HttpContext context, string image, ISender sender)
+	/// <param name="image">The file name of the banner's image.</param>
+	internal static async Task<IResult> DeleteBannerAsync(HttpContext context, string image, ISender sender)
 	{
 		return (await sender.Send(new DeleteMenuBanner(context.Session(), image), context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> AddSeasonalAsync(HttpContext context, ISender sender)
+	internal static async Task<IResult> AddSeasonalAsync(HttpContext context, ISender sender)
 	{
-		if (!context.Request.HasFormContentType) return Api.Invalid("A multipart form is required.");
+		if (!context.Request.HasFormContentType) return Api.Error(RestErrors.MenuFormRequired);
 
 		var session = context.Session();
 		if (await EarlyAsync(context, sender, session) is { } refused) return refused;
@@ -182,7 +220,7 @@ internal static class MenuRoutes
 			async () =>
 			{
 				await using var form = await ReadImageAsync(context, sender);
-				if (form.File is null) return Api.Invalid("The image field is missing.");
+				if (form.File is null) return Api.Error(RestErrors.ImageFieldMissing);
 
 				var (result, image) = await sender.Send(new AddMenuSeasonal(session, form.FileName!, form.File),
 					context.RequestAborted);
@@ -192,14 +230,15 @@ internal static class MenuRoutes
 			});
 	}
 
-	private static async Task<IResult> DeleteSeasonalAsync(HttpContext context, string image, ISender sender)
+	/// <param name="image">The file name of the background.</param>
+	internal static async Task<IResult> DeleteSeasonalAsync(HttpContext context, string image, ISender sender)
 	{
 		return (await sender.Send(new DeleteMenuSeasonal(context.Session(), image), context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> SetIconAsync(HttpContext context, ISender sender)
+	internal static async Task<IResult> SetIconAsync(HttpContext context, ISender sender)
 	{
-		if (!context.Request.HasFormContentType) return Api.Invalid("A multipart form is required.");
+		if (!context.Request.HasFormContentType) return Api.Error(RestErrors.MenuFormRequired);
 
 		var session = context.Session();
 		if (await EarlyAsync(context, sender, session) is { } refused) return refused;
@@ -210,12 +249,14 @@ internal static class MenuRoutes
 				await using var form = await ReadImageAsync(context, sender, "url");
 				Uri? url = null;
 				if (form.Field("url") is { Length: > 0 } text && !Uri.TryCreate(text, UriKind.Absolute, out url))
-					return Api.Invalid("url is not valid.");
+					return Api.Error(RestErrors.UrlInvalid);
 
 				return (await sender.Send(new SetMenuIcon(session, form.FileName, form.File, url),
 					context.RequestAborted)).Answer();
 			});
 	}
 
+	/// <summary>The text of a help entry.</summary>
+	/// <param name="Text">The new text of the entry.</param>
 	public sealed record FaqRequest(string? Text);
 }

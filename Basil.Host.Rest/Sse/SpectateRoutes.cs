@@ -24,7 +24,7 @@ internal static class SpectateRoutes
 	{
 		users.MapGet("/{id:int}/spectate", SpectateAsync).Sse()
 			.Refuses(SessionAuthResult.Denied, SessionAuthResult.TargetOffline, SessionAuthResult.Closed)
-			.Fails(RestErrors.NoSuchPlayer, RestErrors.TooManyStreams)
+			.Fails(RestErrors.NoSuchUser, RestErrors.TooManyStreams)
 			.Emits(
 				new StreamEvent("snapshot", typeof(SpectateSnapshotView),
 					"The player and what they are doing; sent once, when the stream opens."),
@@ -45,7 +45,7 @@ internal static class SpectateRoutes
 	internal static async Task<IResult> SpectateAsync(HttpContext context, int id, ISender sender)
 	{
 		if (await sender.Send(new GetUser(id), context.RequestAborted) is not { } record)
-			return Api.Error(RestErrors.NoSuchPlayer);
+			return Api.Error(RestErrors.NoSuchUser);
 
 		var connection = context.Session();
 		var (spectated, status) = await sender.Send(new SpectateUser(connection, id), context.RequestAborted);

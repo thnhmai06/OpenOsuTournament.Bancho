@@ -52,8 +52,6 @@ public static class RestErrors
 	// Matches, channels, beatmaps, scores and diagnostics.
 	public static readonly ApiError NoSuchMatch = new(StatusCodes.Status404NotFound, "notFound", "No such match.");
 
-	public static readonly ApiError NoSuchPlayer = new(StatusCodes.Status404NotFound, "notFound", "No such user.");
-
 	public static readonly ApiError NoSuchBeatmap = new(StatusCodes.Status404NotFound, "notFound", "No such beatmap.");
 
 	public static readonly ApiError NoSuchBeatmapset = new(StatusCodes.Status404NotFound, "notFound",
@@ -84,6 +82,19 @@ public static class RestErrors
 
 	public static readonly ApiError BeatmapHasNoBackground = new(StatusCodes.Status404NotFound, "notFound",
 		"No such beatmap, or it has no background.");
+	// Users, auth and content.
+
+	public static readonly ApiError NoSuchUser = new(StatusCodes.Status404NotFound, "notFound", "No such user.");
+
+	/// <summary>The answer for a user in an announcement's recipients that does not exist; the answer's own text names the first one.</summary>
+	public static readonly ApiError NoSuchRecipient = new(StatusCodes.Status404NotFound, "notFound",
+		"A user in `to` does not exist; the message names the first one.");
+
+	public static readonly ApiError UsernameAndPasswordRequired = new(StatusCodes.Status422UnprocessableEntity,
+		"invalid", "username and password are required.");
+
+	public static readonly ApiError NewPasswordRequired = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"new is required.");
 
 	public static readonly ApiError NothingToChange = new(StatusCodes.Status422UnprocessableEntity, "invalid",
 		"Send at least one field to change.");
@@ -117,4 +128,50 @@ public static class RestErrors
 
 	public static readonly ApiError GcRateLimited = new(StatusCodes.Status429TooManyRequests,
 		AdmissionRefusals.RateLimitedCode, "Garbage can be collected once every 30 seconds.");
+	public static readonly ApiError CountryInvalid = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"country must be a two-letter code.");
+
+	public static readonly ApiError SessionStateInvalid = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"state must be all, online or offline.");
+
+	public static readonly ApiError BodyNotJson = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"The body is not valid JSON.");
+
+	public static readonly ApiError AvatarTooLarge = new(StatusCodes.Status413PayloadTooLarge, "tooLarge",
+		"The avatar is too large.");
+
+	public static readonly ApiError LoginRejected = new(StatusCodes.Status401Unauthorized, "invalidCredentials",
+		"The username or password is wrong, or the account cannot sign in.");
+
+	public static readonly ApiError AlreadyOnline = new(StatusCodes.Status409Conflict, "alreadyOnline",
+		"This account is already signed in elsewhere.");
+
+	public static readonly ApiError TooManyLoginAttempts = new(StatusCodes.Status429TooManyRequests,
+		AdmissionRefusals.RateLimitedCode, "Too many attempts.");
+
+	public static readonly ApiError NoSuchSettingsCategory = new(StatusCodes.Status404NotFound, "notFound",
+		"No such settings category.");
+
+	public static readonly ApiError SettingsInvalid = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"The settings are not valid.");
+
+	public static readonly ApiError TextRequired = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"text is required.");
+
+	public static readonly ApiError NoSuchFaqEntry = new(StatusCodes.Status404NotFound, "notFound", "No such entry.");
+
+	public static readonly ApiError MenuFormRequired = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"A multipart form is required.");
+
+	public static readonly ApiError MenuImageTooLarge = new(StatusCodes.Status413PayloadTooLarge, "tooLarge",
+		"The image is too large.");
+
+	public static readonly ApiError ImageFieldMissing = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"The image field is missing.");
+
+	public static readonly ApiError UrlInvalid = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"url is not valid.");
+
+	public static readonly ApiError BannerTimesInvalid = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"begins and expires must be ISO 8601 times.");
 }
