@@ -75,8 +75,8 @@ public sealed class BeatmapRecord : IEquatable<BeatmapRecord>
 		return Visible && Beatmapset.Visible;
 	}
 
-	/// <summary>Tells whether a user holding these effective privileges may see the beatmap: it is visible, or the user may see hidden ones.</summary>
-	public bool CanBeViewedBy(UserPrivileges effective)
+	/// <summary>Tells whether the beatmap appears in search, listings and osu!direct for a user holding these effective privileges: it is visible, or the user may see hidden ones. A hidden beatmap is still served to whoever asks for it by id or checksum.</summary>
+	public bool CanBeListedBy(UserPrivileges effective)
 	{
 		return IsVisible() || BeatmapsetRecord.MayViewHidden(effective);
 	}

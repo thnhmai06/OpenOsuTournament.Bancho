@@ -99,6 +99,24 @@ internal sealed class UserPrivilegesDelivery(SessionRegistry registry, Outbox ou
 	}
 }
 
+internal sealed class UserRanksDelivery(SessionRegistry registry, PresenceAudience audience, Outbox outbox, ISender sender, TimeProvider clock)
+	: INotificationHandler<UserRanksChanged>
+{
+	public async ValueTask Handle(UserRanksChanged notification, CancellationToken ct)
+	{
+		var user = registry.Of(notification.User);
+		if (user.Stable is not { IsOpen: true }) return;
+
+		var stats = await sender.Send(new GetUserStats(user.User, user.Stable.Status.Detail?.Mode ?? GameMode.Standard), ct);
+		var now = clock.GetUtcNow();
+		outbox.Send(audience.For(user), writer =>
+		{
+			StableView.WritePresence(writer, user, stats, now);
+			StableView.WriteStats(writer, user, stats);
+		});
+	}
+}
+
 internal sealed class SpectatorJoinedDelivery(Outbox outbox) : INotificationHandler<SpectatorJoined>
 {
 	public ValueTask Handle(SpectatorJoined notification, CancellationToken ct)

@@ -26,7 +26,8 @@ internal sealed record UserItem(
 	bool Silenced,
 	ulong Granted,
 	string Away,
-	bool PmPrivate);
+	bool PmPrivate,
+	UserRanks Ranks);
 
 internal sealed class UsersSource(IServiceProvider services, TimeProvider clock) : IListSource<UserItem>
 {
@@ -82,7 +83,8 @@ internal sealed class UsersSource(IServiceProvider services, TimeProvider clock)
 				? string.Empty
 				: string.Join(' ', user.Connections.Select(c => c.Type.ToString().ToLowerInvariant()).Distinct()),
 			room, managed, user?.Stable?.Status.Activity.ToString() ?? string.Empty, record.Value.IsSilenced(now),
-			(ulong)record.Value.Privileges, user?.User.Profile.AwayMessage ?? string.Empty, user?.User.Profile.PmPrivate ?? false);
+			(ulong)record.Value.Privileges, user?.User.Profile.AwayMessage ?? string.Empty, user?.User.Profile.PmPrivate ?? false,
+			record.Value.Ranks);
 	}
 }
 

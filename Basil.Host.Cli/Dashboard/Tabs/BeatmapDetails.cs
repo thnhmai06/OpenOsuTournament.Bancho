@@ -38,12 +38,12 @@ internal sealed class BeatmapDetails(IServiceProvider services, CommandActions a
 	public async Task<DetailView> OfAsync(int id)
 	{
 		var sender = services.GetRequiredService<ISender>();
-		if (await sender.Send(new GetBeatmap(null, id)) is not { } map)
+		if (await sender.Send(new FindBeatmap(id)) is not { } map)
 			return new DetailView(id.ToString(CultureInfo.InvariantCulture), [("Beatmap", "not found", Ink.Warning)],
 				[]);
 
 		var actor = await services.GetRequiredService<BotSessions>().OperateAsync();
-		var set = await sender.Send(new GetBeatmapset(actor, map.Beatmapset.Id));
+		var set = await sender.Send(new GetBeatmapset(map.Beatmapset.Id));
 		return Of(BeatmapsSource.Item(map, map.Beatmapset, set?.Beatmaps.Count ?? 1));
 	}
 

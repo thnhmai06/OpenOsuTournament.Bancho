@@ -12,15 +12,17 @@ namespace Basil.Host.Shared.Errors;
 public static class OutcomeTexts
 {
 	private const string RoomRoles =
-		"Only the room's host, a referee or the creator can do this; a user with the Tournament privilege can act in every room.";
+		"Only the managers of the room can do this: its creator and referees in a tournament room, its host in a normal room. A user with the Tournament privilege can act in every tournament room.";
 
 	private const string UserRoles =
 		"This needs the Moderator or Owner privilege, or it must be your own account.";
 
-	private const string PlayerOnly = "Only a user with the Player privilege can create or join rooms.";
+	private const string PlayerOnly = "Only a user with the Player privilege can join rooms.";
+
+	private const string TournamentOnly = "Only a user with the Player and Tournament privileges can create a tournament room.";
 
 	private const string ServerRoles =
-		"This needs a staff privilege: Moderator for announcements, channels, the menu, help entries and the people settings, Developer for the technical settings, Tournament for beatmapsets.";
+		"This needs a staff privilege: Moderator for announcements, channels, the menu, help entries, beatmapsets and the people settings, Developer for the technical settings.";
 
 	private static readonly Dictionary<string, string> Texts = new()
 	{
@@ -37,7 +39,7 @@ public static class OutcomeTexts
 		["notReferee"] = "That user is not a referee.",
 		["slotNotOpen"] = "That slot is not open.",
 		["roomLocked"] = "The room is locked.",
-		["ownSlot"] = "A slot cannot be moved onto itself.",
+		["ownSlot"] = "A slot cannot be moved onto itself, and you cannot lock your own slot.",
 		["noTeams"] = "The room is not in a team mode.",
 		["notFreemod"] = "The room does not allow free mods.",
 		["speedModNotAllowed"] = "A speed mod cannot be set on the room.",
@@ -48,6 +50,8 @@ public static class OutcomeTexts
 		["isPlayer"] = "That user is a player in the room.",
 		["tagNotAvailable"] = "The room cannot use tag mode.",
 		["playerReady"] = "A player is ready.",
+		["tooManyReferees"] = "The room already has the most referees it can have.",
+		["notTournament"] = "This only applies to a tournament room.",
 		["notOutranking"] = "That account is not under your authority.",
 		["systemAccount"] = "That is a system account and cannot be changed.",
 		["self"] = "This cannot be done to your own account.",
@@ -57,6 +61,7 @@ public static class OutcomeTexts
 		["locked"] = "That area is locked; only a Moderator or the Owner can change it.",
 		["playerRequired"] = "Every account holds the Player privilege; it cannot be left out.",
 		["passwordTooShort"] = $"The password must be {PasswordRules.MinLength} to {PasswordRules.MaxLength} characters long.",
+		["invalidRank"] = "A rank must be 0 or more.",
 		["notSelf"] = "Only the account itself can do this.",
 		["notMember"] = "The user is not a member of the channel.",
 		["closed"] = "The channel or session is closed.",
@@ -101,7 +106,8 @@ public static class OutcomeTexts
 			return outcome switch
 			{
 				RoomActionResult or RoomTargetResult or RoomInviteResult => RoomRoles,
-				LobbyResult or RoomJoinResult => PlayerOnly,
+				LobbyResult => TournamentOnly,
+				RoomJoinResult => PlayerOnly,
 				UserActionResult => UserRoles,
 				ServerActionResult or ChannelJoinResult or BeatmapsetEditResult or BeatmapReloadResult
 					or ScoreRecalculationResult => ServerRoles,
@@ -120,7 +126,7 @@ public static class OutcomeTexts
 		if (info.Code == "locked" && outcome is BeatmapsetEditResult)
 			return "The beatmapset is locked.";
 		if (info.Code == "locked" && outcome is LobbyResult)
-			return "Room creation is locked; only room managers can create a room.";
+			return "Room creation is locked; only an Owner can create a room.";
 		if (info.Code == "wrongPassword" && outcome is RoomJoinResult)
 			return "The room password is wrong.";
 

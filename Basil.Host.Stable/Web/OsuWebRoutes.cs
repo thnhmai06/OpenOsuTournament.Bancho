@@ -151,8 +151,11 @@ internal static class OsuWebRoutes
 		if (!board.HasLeaderboard)
 			return Text(string.Create(CultureInfo.InvariantCulture, $"{(int)map.Beatmapset.Status}|false"));
 		var rows = board.Entries.Select((entry, index) => ScoreRow(entry.Score, entry.PlayerName, index)).ToList();
+		var personalBest = board.PersonalBest is { } best
+			? ScoreRow(best.Entry.Score, best.Entry.PlayerName, best.Rank - 1)
+			: null;
 		return Text(OsuWebWriter.Leaderboard(new LeaderboardReply((int)map.Beatmapset.Status, map.Id,
-			map.Beatmapset.Id, map.FullName, rows)));
+			map.Beatmapset.Id, map.FullName, rows, personalBest)));
 	}
 
 	private static GameMode ParseMode(string? text)
@@ -185,17 +188,22 @@ internal static class OsuWebRoutes
 		ISender sender, CancellationToken ct)
 	{
 		var query = context.Request.Query;
-		if (await auth.AuthenticateAsync(context, query["u"], query["h"], ct) is null) return Results.Unauthorized();
+		if (await auth.AuthenticateAsync(context, query["u"], query["h"], ct) is not { } player)
+			return Results.Unauthorized();
 		var request =
 			await JsonSerializer.DeserializeAsync<BeatmapInfoBody>(context.Request.Body, cancellationToken: ct)
 			?? new BeatmapInfoBody();
 		var maps = await sender.Send(
 			new FindBeatmapsByFileNames([.. request.Filenames.Take(PacketHandlers.MaxRequestedFilenames)]), ct);
-		var entries = new List<BeatmapInfoResponse>();
+		var best = await sender.Send(
+			new GetBestScores(player, [.. maps.OfType<BeatmapRecord>().Select(map => map.Hash)]), ct);
+		var entries = new List<BeatmapInfoLine>();
 		for (var index = 0; index < maps.Count; index++)
 			if (maps[index] is { } map)
-				entries.Add(new BeatmapInfoResponse((short)index, map.Id, map.Beatmapset.Id, 0,
-					(byte)map.Beatmapset.Status, -1, -1, -1, -1, map.Hash.ToString()));
+				entries.Add(new BeatmapInfoLine((short)index, map.Id, map.Beatmapset.Id, map.Hash.ToString(),
+					map.Beatmapset.Status.ToOsuApi(), [.. Enum.GetValues<GameMode>().Select(mode => best
+						.FirstOrDefault(score => score.Value.BeatmapHash == map.Hash && score.Value.Mode == mode)
+						?.Value.Grade.ToString().ToUpperInvariant() ?? "N")]));
 
 		return Text(OsuWebWriter.BeatmapInfo(entries));
 	}
@@ -378,9 +386,14 @@ internal static class OsuWebRoutes
 		var query = context.Request.Query;
 		if (await auth.AuthenticateAsync(context, query["u"], query["h"], ct) is not { } player)
 			return Results.Unauthorized();
-		if (!int.TryParse(query["s"], out var id)) return Text(string.Empty);
-		var detail = await sender.Send(new GetBeatmapset(player, id), ct);
-		return detail is null ? Text(string.Empty) : Text(OsuWebWriter.DirectLine(DirectSetOf(detail.Set)));
+		int? setId = int.TryParse(query["s"], out var s) ? s : null;
+		if (setId is null && int.TryParse(query["b"], out var beatmapId))
+			setId = (await sender.Send(new FindBeatmap(beatmapId), ct))?.Beatmapset.Id;
+		else if (setId is null && Md5Text.TryParse(query["c"], out var hash))
+			setId = (await sender.Send(new FindBeatmapByHash(hash), ct))?.Beatmapset.Id;
+		if (setId is not { } id) return Text(string.Empty);
+		var details = await sender.Send(new GetBeatmapsets(player, [id]), ct);
+		return details.Count == 0 ? Text(string.Empty) : Text(OsuWebWriter.DirectLine(DirectSetOf(details[0].Set)));
 	}
 
 	private static async Task<IResult> DownloadAsync(HttpContext context, string setId, WebAuthentication auth,
@@ -391,7 +404,7 @@ internal static class OsuWebRoutes
 			return Results.Unauthorized();
 		var withVideo = !setId.EndsWith('n');
 		if (!int.TryParse(setId.TrimEnd('n'), out var id)) return Results.NotFound();
-		var archive = await sender.Send(new OpenBeatmapsetArchive(player, id, withVideo), ct);
+		var archive = await sender.Send(new OpenBeatmapsetArchive(id, withVideo), ct);
 		if (archive is not null)
 			return StoredFile.Send(context, archive, "application/x-osu-beatmap-archive", $"{id}.osz",
 				enableRangeProcessing: true);
@@ -402,7 +415,7 @@ internal static class OsuWebRoutes
 		CancellationToken ct)
 	{
 		if (await sender.Send(new FindBeatmapByFileName(filename), ct) is not { } map ||
-		    await sender.Send(new OpenBeatmapFile(null, map.Id, BeatmapsetFileType.Version), ct) is not { } file)
+		    await sender.Send(new OpenBeatmapFile(map.Id, BeatmapsetFileType.Version), ct) is not { } file)
 			return Results.NotFound();
 		return StoredFile.Send(context, file.Content, "application/x-osu-beatmap");
 	}
@@ -413,7 +426,7 @@ internal static class OsuWebRoutes
 		var query = context.Request.Query;
 		if (!int.TryParse(query["b"], out var id) || !int.TryParse(query["mods"], out var mods))
 			return Results.BadRequest();
-		if (await sender.Send(new GetBeatmap(null, id), ct) is not { } map ||
+		if (await sender.Send(new FindBeatmap(id), ct) is not { } map ||
 		    await sender.Send(new GetBeatmapStars(map.Id, map.Hash, map.Metadata.Mode, (GameMods)mods), ct) is not { } stars)
 			return Results.NotFound();
 		return Results.Text(

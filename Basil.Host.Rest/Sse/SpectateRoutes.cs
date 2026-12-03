@@ -8,6 +8,7 @@ using Basil.Domain.Game;
 using Basil.Domain.Spectating;
 using Basil.Domain.Users;
 using Basil.Host.Rest.Http;
+using Basil.Host.Shared.Views;
 using Mediator;
 
 namespace Basil.Host.Rest.Sse;
@@ -22,33 +23,50 @@ internal static class SpectateRoutes
 	public static void MapSpectate(this RouteGroupBuilder users)
 	{
 		users.MapGet("/{id:int}/spectate", SpectateAsync).Sse()
-			.WithSummary("Stream a player.")
+			.Refuses(SessionAuthResult.Denied, SessionAuthResult.TargetOffline, SessionAuthResult.Closed)
+			.Fails(RestErrors.NoSuchUser, RestErrors.TooManyStreams)
+			.Emits(
+				new StreamEvent("snapshot", typeof(SpectateSnapshotView),
+					"The player and what they are doing; sent once, when the stream opens."),
+				new StreamEvent("replay", typeof(SpectateReplayView),
+					"The replay frames and the latest score update the player's game client sent since the previous event, up to once a second.",
+					true),
+				new StreamEvent("activity", typeof(SpectatedStatusView),
+					"The new status of the player each time it changes, up to once a second.", true))
+			.WithSummary("Spectate Player")
 			.WithDescription("""
-			                 The response is streamed using Server-Sent Events. Opening it spectates the player as an osu! client would: the player sees a spectator, except when they watch themselves, and the spectating privilege applies. A player's block does not prevent it. The stream only watches; it joins no chat channel.
+			                 Watches a player's play live, as an osu! client spectating them would.
 
-			                 The first event is the snapshot with the player's profile and in-game status. After that, up to once a second, a `replay` event carries the frames and score updates since the previous one and an `activity` event carries the changes of the player's in-game status. The stream stays on the player it was opened on, whatever the viewer's game client does, and ends when the player goes offline.
+			                 **Preconditions**
 
-			                 A player who is not in game is answered with 409.
+			                 - The caller has the Player privilege.
+			                 - The player is in game.
+
+			                 **Business Rules**
+
+			                 - The player's game client shows the caller as a spectator, unless the caller is the player.
+			                 - A block by the player does not prevent it.
+
+			                 **Behavior**
+
+			                 - The stream stays on the player it was opened on, whatever the caller's game client does, and ends when the player goes offline.
+			                 - It only watches: it joins no chat channel.
 			                 """);
 	}
 
-	private static async Task<IResult> SpectateAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the player to watch.</param>
+	internal static async Task<IResult> SpectateAsync(HttpContext context, int id, ISender sender)
 	{
 		if (await sender.Send(new GetUser(id), context.RequestAborted) is not { } record)
-			return Api.NotFound("No such user.");
+			return Api.Error(RestErrors.NoSuchUser);
 
 		var connection = context.Session();
 		var (spectated, status) = await sender.Send(new SpectateUser(connection, id), context.RequestAborted);
 		if (spectated != SessionAuthResult.Ok) return spectated.Refusal();
 
-		var result = await context.StreamAsync(KeyOf(id), _ => Task.FromResult<(object, string?)>((new
-		{
-			user = new
-			{
-				id = record.Id, name = record.Value.Name, country = record.Value.Country.ToAcronym().ToLowerInvariant()
-			},
-			status = StatusOf(status!)
-		}, null)), () => _ = StopAsync(sender, connection, id,
+		var result = await context.StreamAsync(KeyOf(id), _ => Task.FromResult<(object, string?)>((new SpectateSnapshotView(
+			new SpectatedUserView(record.Id, record.Value.Name, record.Value.Country.ToAcronym().ToLowerInvariant()),
+			StatusOf(status!)), null)), () => _ = StopAsync(sender, connection, id,
 			context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(SpectateRoutes))));
 		if (result is not SseResult) await sender.Send(new StopSpectating(connection, id));
 		return result;
@@ -66,36 +84,26 @@ internal static class SpectateRoutes
 		}
 	}
 
-	internal static object StatusOf(UserStatus status)
+	internal static SpectatedStatusView StatusOf(UserStatus status)
 	{
-		return new
-		{
-			activity = status.Activity, text = status.Detail?.BeatmapReference.FullName ?? string.Empty,
-			beatmapId = status.Detail?.BeatmapReference.Id,
-			mods = status.Detail?.Mods ?? GameMods.NoMod,
-			mode = status.Detail?.Mode ?? GameMode.Standard
-		};
+		return new SpectatedStatusView(status.Activity, status.Detail?.BeatmapReference.FullName ?? string.Empty,
+			status.Detail?.BeatmapReference.Id, status.Detail?.Mods ?? GameMods.NoMod,
+			status.Detail?.Mode ?? GameMode.Standard);
 	}
 
-	internal static object BundleOf(SpectatorBundle bundle)
+	internal static SpectateReplayView BundleOf(SpectatorBundle bundle)
 	{
 		// Compact on purpose: one array per frame instead of an object per frame.
-		return new
-		{
-			action = bundle.Action, sequence = bundle.Sequence,
-			frames = bundle.ReplayFrames.Select(f => new object[]
-				{ (byte)f.Keys, (byte)f.Drum, f.Position.X, f.Position.Y, (int)f.Time.TotalMilliseconds }),
-			score = new
-			{
-				time = (int)bundle.ScoreFrame.Time.TotalMilliseconds, total = bundle.ScoreFrame.State.TotalScore,
-				combo = bundle.ScoreFrame.State.CurrentCombo,
-				maxCombo = bundle.ScoreFrame.State.MaxCombo, n300 = bundle.ScoreFrame.State.HitCounts.Num300,
-				n100 = bundle.ScoreFrame.State.HitCounts.Num100,
-				n50 = bundle.ScoreFrame.State.HitCounts.Num50, geki = bundle.ScoreFrame.State.HitCounts.NumGeki,
-				katu = bundle.ScoreFrame.State.HitCounts.NumKatu,
-				miss = bundle.ScoreFrame.State.HitCounts.NumMiss, hp = bundle.ScoreFrame.Health
-			}
-		};
+		var state = bundle.ScoreFrame.State;
+		return new SpectateReplayView(bundle.Action, bundle.Sequence,
+			[
+				.. bundle.ReplayFrames.Select(f => new object[]
+					{ (byte)f.Keys, (byte)f.Drum, f.Position.X, f.Position.Y, (int)f.Time.TotalMilliseconds })
+			],
+			new SpectateScoreView((int)bundle.ScoreFrame.Time.TotalMilliseconds, state.TotalScore,
+				state.CurrentCombo, state.MaxCombo, state.HitCounts.Num300, state.HitCounts.Num100,
+				state.HitCounts.Num50, state.HitCounts.NumGeki, state.HitCounts.NumKatu, state.HitCounts.NumMiss,
+				bundle.ScoreFrame.Health));
 	}
 }
 

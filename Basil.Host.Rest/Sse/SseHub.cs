@@ -106,7 +106,7 @@ public sealed class SseHub(TimeProvider clock, SessionRegistry registry, ISender
 		_stopping = true;
 		_timer?.Dispose();
 		Root[] roots = [.. _roots.Values];
-		var final = Frame("server", null, Encoding.UTF8.GetBytes("{\"state\":\"shuttingDown\"}"));
+		var final = Frame("server", null, JsonSerializer.SerializeToUtf8Bytes(new ServerNotice(ServerNotice.ShuttingDown), Api.Json));
 		foreach (var root in roots)
 		foreach (var stream in root.Snapshot())
 		{
@@ -201,7 +201,7 @@ public sealed class SseHub(TimeProvider clock, SessionRegistry registry, ISender
 
 	private static IResult TooManyStreams()
 	{
-		return Api.Error(StatusCodes.Status429TooManyRequests, "rateLimited", "Too many open streams.");
+		return Api.Error(RestErrors.TooManyStreams);
 	}
 
 	public void Touch(SseStream stream)
@@ -223,7 +223,7 @@ public sealed class SseHub(TimeProvider clock, SessionRegistry registry, ISender
 
 	private static IResult ShuttingDown()
 	{
-		return Api.Error(StatusCodes.Status503ServiceUnavailable, "shuttingDown", "The server is shutting down.");
+		return Api.Error(RestErrors.ShuttingDown);
 	}
 
 	internal void Tick()

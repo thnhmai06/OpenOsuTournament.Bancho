@@ -61,23 +61,8 @@ public abstract class Channel
 		return _sync.EnterScope();
 	}
 
-	public async Task<IReadOnlyList<Session>> RecipientsAsync(ChannelMessagePosted posted,
-		CancellationToken ct = default)
-	{
-		var author = posted.Message.Author;
-		var members = Members.ToArray();
-		if (posted.Actor is null || posted.BypassesBlocks || this is PmChannel) return members;
-
-		var blockers = new HashSet<int>();
-		foreach (var user in members.Select(member => member.Record).Where(user => !user.Equals(author)).Distinct())
-			if (await Context.Relationships.HasAsync(user, RelationshipType.Block, author.Id, ct))
-				blockers.Add(user.Id);
-
-		return blockers.Count == 0 ? members : [.. members.Where(member => !blockers.Contains(member.Record.Id))];
-	}
-
 	public void PostMessage(UserRecord author, string text, bool notice, DateTimeOffset now, Session? actor,
-		bool bypassesBlocks = false, bool action = false)
+		bool action = false)
 	{
 		var (content, truncated) = Message.Truncate(text);
 		var message = new Message { Author = author, Content = content, Timestamp = now, IsNotice = notice, IsAction = action };
@@ -89,7 +74,7 @@ public abstract class Channel
 		    && !notice)
 			awayReply = new Message { Author = pmChannel.Owner.Record, Content = away, Timestamp = now };
 
-		Context.Events.Publish(new ChannelMessagePosted(this, message, truncated, awayReply, actor, bypassesBlocks));
+		Context.Events.Publish(new ChannelMessagePosted(this, message, truncated, awayReply, actor));
 	}
 
 	internal ChannelJoinResult Join(Session connection, UserPrivileges privileges)
@@ -147,7 +132,7 @@ public abstract class Channel
 
 		if (IsClosed) return ChannelJoinResult.Closed;
 
-		PostMessage(actor.Record, text, notice, now, actor, mayMessageAnyone, action);
+		PostMessage(actor.Record, text, notice, now, actor, action);
 		return ChannelJoinResult.Ok;
 	}
 

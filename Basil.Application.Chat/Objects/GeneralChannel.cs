@@ -9,6 +9,8 @@ public sealed class GeneralChannel : Channel
 {
 	public const string LobbyName = "#lobby";
 
+	public const string AnnounceName = "#announce";
+
 	internal GeneralChannel(GeneralChannelRecord record, ChannelContext context) : base(context)
 	{
 		Record = record;

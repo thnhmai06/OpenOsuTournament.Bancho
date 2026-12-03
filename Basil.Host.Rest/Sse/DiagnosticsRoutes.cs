@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Basil.Application.Diagnostics.Messages;
 using Basil.Application.Diagnostics.Objects;
 using Basil.Application.Diagnostics.Services;
@@ -19,22 +20,61 @@ internal static class DiagnosticsRoutes
 		var diagnostics = v1.MapGroup("/diagnostics").WithTags("Diagnostics");
 		diagnostics.MapGet("/",
 				(HttpContext c, ISender sender, IDiagnosticsIntake intake) => StreamAsync(c, sender, intake, null))
-			.Sse()
-			.WithSummary("Stream the diagnostics.")
+			.Sse().Refuses(DiagnosticsCommandResult.Denied).Fails(RestErrors.TooManyStreams)
+			.Emits(Sample("The sample of every category; sent once, when the stream opens."), Bundle("each of every category"))
+			.WithSummary("Stream Diagnostics")
 			.WithDescription("""
-			                 The response is streamed using Server-Sent Events. The first event is a full sample; after that a bundle arrives every second with the newest sample.
+			                 Follows what the server measures about itself, every category at once.
+
+			                 **Preconditions**
+
+			                 - The caller has the Developer privilege.
 			                 """);
 		diagnostics.MapGet("/{category}",
-				(HttpContext c, string category, ISender sender, IDiagnosticsIntake intake) =>
+				(HttpContext c, [Description(CategoryText)] string category, ISender sender, IDiagnosticsIntake intake) =>
 					StreamAsync(c, sender, intake, category)).Sse()
-			.WithSummary("Stream a diagnostics category.")
+			.Refuses(DiagnosticsCommandResult.Denied).Fails(RestErrors.NoSuchDiagnosticsCategory, RestErrors.TooManyStreams)
+			.Emits(Sample("The sample of the category; sent once, when the stream opens."), Bundle("of the category"))
+			.WithSummary("Stream Diagnostics Category")
 			.WithDescription("""
-			                 The categories are process, gc, threadpool, runtime, exceptions, http, application, database, stable, irc, events, sessions and connections. Streamed like the full diagnostics.
+			                 Follows what the server measures about itself for one category.
+
+			                 **Preconditions**
+
+			                 - The caller has the Developer privilege.
 			                 """);
 		diagnostics.MapPost("/{category}/{**action}", ActionAsync)
-			.WithSummary("Create a maintenance run.")
-			.WithDescription(
-				"The actions are `gc/collect`, `caches/clear` and `exceptions/reset`; any other is answered with 404. `gc/collect` can run once every 30 seconds, and a request sooner is answered with 429.");
+			.Returns<ClearedCachesView>(description: "What `caches/clear` deleted; null for the other actions.",
+				nullable: true)
+			.Refuses(DiagnosticsCommandResult.Denied).Fails(RestErrors.NoSuchDiagnosticsAction, RestErrors.GcRateLimited)
+			.WithSummary("Run Maintenance Action")
+			.WithDescription("""
+			                 Runs a maintenance action on the server.
+
+			                 **Preconditions**
+
+			                 - The caller has the Developer privilege.
+
+			                 **Special Cases**
+
+			                 - `gc/collect` collects garbage and can run once every 30 seconds.
+			                 - `caches/clear` deletes cached files, which are rebuilt on demand, and answers with the number of files deleted.
+			                 - `exceptions/reset` clears the tally of exceptions the server counted.
+			                 """);
+	}
+
+	private const string CategoryText =
+		"The category: process, gc, threadpool, runtime, exceptions, http, application, database, stable, irc, events, sessions or connections.";
+
+	private static StreamEvent Sample(string description)
+	{
+		return new StreamEvent("snapshot", typeof(Dictionary<string, object>), description);
+	}
+
+	private static StreamEvent Bundle(string scope)
+	{
+		return new StreamEvent("bundle", typeof(Dictionary<string, object>),
+			$"The newest sample {scope}, sent each second; the data is a list with one sample.", true);
 	}
 
 	private static async Task<object> SampleAsync(IDiagnosticsIntake intake, string? category,
@@ -50,7 +90,7 @@ internal static class DiagnosticsRoutes
 		var access = await sender.Send(new CheckDiagnosticsAccess(context.Session()), context.RequestAborted);
 		if (access != DiagnosticsCommandResult.Ok) return access.Refusal();
 		if (category is not null && !Categories.Contains(category, StringComparer.OrdinalIgnoreCase))
-			return Api.NotFound("No such diagnostics category.");
+			return Api.Error(RestErrors.NoSuchDiagnosticsCategory);
 
 		category = category?.ToLowerInvariant();
 		return await context.StreamAsync($"diagnostics:{category ?? "all"}",
@@ -58,7 +98,9 @@ internal static class DiagnosticsRoutes
 			async ct => new SsePoll([new SseEvent(await SampleAsync(intake, category, ct))]));
 	}
 
-	private static async Task<IResult> ActionAsync(HttpContext context, string category, string action, ISender sender,
+	/// <param name="category">The first part of the run: <c>gc</c>, <c>caches</c> or <c>exceptions</c>.</param>
+	/// <param name="action">The rest of the run: <c>collect</c>, <c>clear</c> or <c>reset</c>.</param>
+	internal static async Task<IResult> ActionAsync(HttpContext context, string category, string action, ISender sender,
 		Admission admission)
 	{
 		var access = await sender.Send(new CheckDiagnosticsAccess(context.Session()), context.RequestAborted);
@@ -71,20 +113,23 @@ internal static class DiagnosticsRoutes
 				if (admission.Admit(RateRule.GcCollect) is { Allowed: false } refused)
 				{
 					context.Response.Headers.RetryAfter = AdmissionRefusals.RetryAfterOf(refused);
-					return Api.Error(StatusCodes.Status429TooManyRequests, "rateLimited",
-						"Garbage can be collected once every 30 seconds.");
+					return Api.Error(RestErrors.GcRateLimited);
 				}
 
 				var collected = await sender.Send(new CollectGarbage(actor), context.RequestAborted);
 				return collected == DiagnosticsCommandResult.Ok ? Api.Done("Garbage collected") : collected.Refusal();
 			case "caches/clear":
 				var (cleared, deleted) = await sender.Send(new ClearCaches(actor), context.RequestAborted);
-				return cleared == DiagnosticsCommandResult.Ok ? Api.Ok(new { deleted }, "Cache cleared") : cleared.Refusal();
+				return cleared == DiagnosticsCommandResult.Ok ? Api.Ok(new ClearedCachesView(deleted), "Cache cleared") : cleared.Refusal();
 			case "exceptions/reset":
 				var reset = await sender.Send(new ResetExceptions(actor), context.RequestAborted);
 				return reset == DiagnosticsCommandResult.Ok ? Api.Done("Exceptions reset") : reset.Refusal();
 			default:
-				return Api.NotFound("No such action.");
+				return Api.Error(RestErrors.NoSuchDiagnosticsAction);
 		}
 	}
 }
+
+/// <summary>What clearing the caches removed.</summary>
+/// <param name="Deleted">The number of cached files deleted.</param>
+public sealed record ClearedCachesView(int Deleted);

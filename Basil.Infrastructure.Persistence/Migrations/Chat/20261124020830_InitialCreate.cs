@@ -36,6 +36,7 @@ namespace Basil.Infrastructure.Persistence.Migrations.Chat
                 columns: new[] { "name", "auto_join", "read_privileges", "topic", "visible", "write_privileges" },
                 values: new object[,]
                 {
+                    { "#announce", true, 0, "Server announcements.", true, 2 },
                     { "#lobby", false, 0, "Multiplayer lobby discussion.", true, 0 },
                     { "#osu", true, 0, "General discussion.", true, 0 }
                 });

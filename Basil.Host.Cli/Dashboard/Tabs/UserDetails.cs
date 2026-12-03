@@ -6,6 +6,7 @@ using Basil.Application.Sessions.Persistence;
 using Basil.Application.Multiplayer.Registry;
 using Basil.Application.Shared.Paging;
 using Basil.Application.Users.Messages;
+using Basil.Domain.Game;
 using Basil.Domain.Sessions;
 using Basil.Domain.Users;
 using Basil.Host.Cli.Commands;
@@ -57,7 +58,8 @@ internal sealed class UserDetails(
 			("ID", user.Id.ToString(CultureInfo.InvariantCulture), Ink.Text), ("FullName", user.Name, ink),
 			("Country", user.Country, Ink.Text), ("Privileges", $"{user.Privileges} ({user.Mask})", ink),
 			("Connections", online ? user.Connections : "offline", Ink.Info), ("Room", room + managed, Ink.Text),
-			("Activity", user.Activity.Length == 0 ? "-" : user.Activity, Ink.Text)
+			("Activity", user.Activity.Length == 0 ? "-" : user.Activity, Ink.Text),
+			("Ranks", string.Join(", ", Enum.GetValues<GameMode>().Select(mode => $"{mode} {user.Ranks[mode]}")), Ink.Text)
 		};
 		if (user.Silenced) fields.Add(("Silenced", "yes", Ink.Warning));
 		var reload = () => OfAsync(user.Id);

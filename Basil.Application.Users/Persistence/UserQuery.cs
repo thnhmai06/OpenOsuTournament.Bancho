@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Basil.Application.Shared.Paging;
+using Basil.Domain.Game;
 using Basil.Domain.Users;
 
 namespace Basil.Application.Users.Persistence;
@@ -9,7 +10,9 @@ public sealed record UserQuery(
 	string? Text = null,
 	IReadOnlyList<Country>? Countries = null,
 	UserPrivileges? Privileges = null,
-	bool? Deleted = null) : IParsable<UserQuery>
+	bool? Deleted = null,
+	Interval<int>? Rank = null,
+	GameMode Mode = GameMode.Standard) : IParsable<UserQuery>
 {
 	public static UserQuery Parse(string s, IFormatProvider? provider = null)
 	{
@@ -18,12 +21,25 @@ public sealed record UserQuery(
 		IReadOnlyList<Country>? countries = null;
 		UserPrivileges? privileges = null;
 		bool? deleted = null;
+		Interval<int>? rank = null;
+		var mode = GameMode.Standard;
 
 		var keywords = SearchSyntax.Parse(s, (key, op, rawValue) =>
 		{
+			if (key == "rank")
+			{
+				if (!int.TryParse(rawValue, NumberStyles.None, CultureInfo.InvariantCulture, out var value)) return false;
+
+				rank = SearchSyntax.Narrow(rank, op, value);
+				return true;
+			}
+
 			if (op is not (":" or "=")) return false;
 			switch (key)
 			{
+				case "mode" when SearchSyntax.TryParseName<GameMode>(rawValue, out var named):
+					mode = named;
+					return true;
 				case "country" when TryParseCountries(rawValue, out var parsedCountries):
 					countries = parsedCountries;
 					return true;
@@ -38,7 +54,7 @@ public sealed record UserQuery(
 			}
 		});
 
-		return new UserQuery(keywords, countries, privileges, deleted);
+		return new UserQuery(keywords, countries, privileges, deleted, rank, mode);
 	}
 
 	public static bool TryParse([NotNullWhen(true)] string? s, IFormatProvider? provider,

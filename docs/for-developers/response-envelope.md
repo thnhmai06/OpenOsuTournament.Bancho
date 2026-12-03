@@ -8,7 +8,8 @@ as the rules below are kept.
 
 This page describes the implementation and the rules developers must preserve when adding or modifying API routes.
 
-For the client-visible wire format, see [`response-envelope.md`](../for-client/api/response-envelope.md).
+Clients read the wire format in the generated API reference (Scalar, `/docs/api`), whose introduction is
+[`ApiOverview.md`](../../Basil.Host.Rest/Http/ApiOverview.md).
 
 ## Why
 
@@ -69,27 +70,48 @@ The pipeline of the `api.` host keeps the envelope contract for requests that no
 
 Only the `api.` host has an envelope contract; the other hosts keep their own response forms.
 
-## OpenAPI
+## API reference (Scalar)
 
-The OpenAPI document is generated from the endpoint metadata and shaped by `OpenApiSetup`:
+Clients read the HTTP API only in the reference Basil serves with Scalar at `/docs/api`. Scalar renders the OpenAPI
+document that `Microsoft.AspNetCore.OpenApi` generates from the route metadata; `OpenApiSetup` shapes it and adds the
+Scalar transformers and options. Nothing is written by hand outside the code, so the reference changes with the code.
 
-* the schema `Envelope` is declared once, with the members above;
-* an operation transformer removes the handler's own `2xx` response and describes the success answer as an `Envelope`
-  (or as an event stream for a stream route), adds the `Bearer` security requirement and the `401` and `403` answers of a
-  token route, and adds the shared `404`, `409`, `422` and `429` answers;
-* `.WithSummary` and `.WithDescription` document the public contract (see `AGENTS.md`, Rule 5), not the implementation.
+* **Introduction.** [`ApiOverview.md`](../../Basil.Host.Rest/Http/ApiOverview.md) is embedded in the assembly and becomes
+  the document's description: sign-in, envelope, statuses, values, paging and streams.
+* **Groups and badges.** `ApiTags` gives each tag its description and parent group (OpenAPI 3.2 nested tags). Stream
+  routes get the Scalar badge `Stream`, routes without a token `Public`.
+* **Success answer.** `Returns<T>` / `ReturnsList<T>` describe `data` (a list adds `meta`), `ReturnsFile` a download with
+  its media types, `Redirects` a 307 with `Location`, `.Sse()` with `Emits` a stream and its events. A route with none of
+  them returns `data: null`; a `202` answer always does.
+* **Body.** `Takes<T>` (required JSON body, required fields as the server reads them), `TakesOptional<T>`,
+  `TakesForm(...)` for a multipart form.
+* **Errors.** Every error answer comes from the same table the runtime uses:
+  * `Refuses(outcome, ...)` lists the outcome values the route can answer with; `OutcomeErrors` and `OutcomeTexts`
+    give each one its status, code and text, and `Denied` is the 403 `privilegeDenied`.
+  * `Fails(RestErrors.X, ...)` lists the refusals the host makes itself; the handler answers them with
+    `Api.Error(RestErrors.X)`, never with a literal text.
+  * `Throws<TException>()` lists the business errors the rules raise, mapped by `BusinessErrors`.
+  * 401 (token routes), the paging 422 (routes with `offset`/`limit`), the body 400/422, 429, 500 and 503 are added
+    from the route's shape.
 
-### Runtime/schema invariant
+  Each status becomes one response that lists its codes with their texts, narrows `errors.code` to them and carries a
+  full example envelope per code.
+* **Descriptions.** XML documentation on views and requests (in `Basil.Host.Shared`, the settings in
+  `Basil.Application.Shared`) and `<param>` on handlers (which must be `internal`, not `private`) or `[Description]` on
+  lambda parameters reach the reference. `.WithSummary` and `.WithDescription` document the public contract (see
+  `AGENTS.md`, Rule 5) and do not repeat what the structure already shows.
+
+### Runtime/reference invariant
 
 The following must remain true:
 
 ```text
-Runtime response:  Envelope<T>
-OpenAPI response:  Envelope
+Runtime answer:  Envelope<T> built by Api, refusals from OutcomeErrors / RestErrors / BusinessErrors
+Reference:       SuccessEnvelope / ErrorEnvelope from EnvelopeSchemas, errors from the same tables
 ```
 
-If the shape of the envelope changes, `Api` and the `Envelope` schema in `OpenApiSetup` change in the same commit, and
-the Postman contract (in `tests/Hosts/Rest/postman`, which does not exist yet) is regenerated from the new document.
+If the envelope changes, `Api` and `EnvelopeSchemas` change in the same commit. A new refusal a route can answer is
+declared on the route in the same commit as the code that answers it.
 
 ## Embedded references
 
@@ -133,8 +155,10 @@ When adding a normal JSON endpoint:
    holds no privilege rule of its own.
 4. Return an `Api` result: `Ok`, `Created`, `Done` or `Paged` for success, and `result.Refusal()` / `result.Answer()` for
    an outcome.
-5. Write `.WithSummary` and `.WithDescription` as public contract only.
-6. Add explicit handling only if the endpoint intentionally produces a file or an SSE stream.
+5. Declare what the route answers: `Returns`/`ReturnsList`/`ReturnsFile`/`Redirects`, `Takes`, and every refusal with
+   `Refuses`, `Fails` and `Throws` (see [API reference](#api-reference-scalar)).
+6. Document parameters and view properties, and write `.WithSummary` and `.WithDescription` as public contract only.
+7. Add explicit handling only if the endpoint intentionally produces a file or an SSE stream.
 
 Do not wrap a result in an `Envelope<T>` by hand and do not add endpoint-specific envelope middleware.
 
@@ -164,13 +188,15 @@ enum, which is rarely the status the member means. Add the mapping and a test fo
 
 * [`Api.cs`](../../Basil.Host.Rest/Http/Api.cs): the envelope and the helpers that build every result
 * [`RestPipeline.cs`](../../Basil.Host.Rest/Http/RestPipeline.cs): exceptions, shutdown and rate limits as envelopes
-* [`OpenApiSetup.cs`](../../Basil.Host.Rest/Http/OpenApiSetup.cs): the `Envelope` schema and the operation transformer
+* [`OpenApiSetup.cs`](../../Basil.Host.Rest/Http/OpenApiSetup.cs): the reference: transformers and Scalar options
+* [`RouteDocumentation.cs`](../../Basil.Host.Rest/Http/RouteDocumentation.cs), [`RestErrors.cs`](../../Basil.Host.Rest/Http/RestErrors.cs), [`OpenApiErrors.cs`](../../Basil.Host.Rest/Http/OpenApiErrors.cs), [`EnvelopeSchemas.cs`](../../Basil.Host.Rest/Http/EnvelopeSchemas.cs): route declarations, host refusals, error responses, envelope schemas
+* [`ApiOverview.md`](../../Basil.Host.Rest/Http/ApiOverview.md): the introduction of the reference
 * [`OutcomeErrors.cs`](../../Basil.Host.Shared/Errors/OutcomeErrors.cs): outcome to error kind and status
 * [`UserViews.cs`](../../Basil.Host.Shared/Views/UserViews.cs), [`BeatmapViews.cs`](../../Basil.Host.Shared/Views/BeatmapViews.cs): the embedded references
 
 ## See also
 
-* [`response-envelope.md`](../for-client/api/response-envelope.md): client-visible response format
+* [`overview.md`](../for-client/api/overview.md): where clients find the reference
 * [`sse.md`](sse.md): live stream behavior
 * [`database.md`](database.md): persistent data and repository structure
 * [`beatmap-ingestion.md`](beatmap-ingestion.md): beatmap identity and ingestion

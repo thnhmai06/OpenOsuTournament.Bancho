@@ -40,7 +40,7 @@ Each story has an id, the actor, what they do, the rule that must hold, and the 
 | --- | --- |
 | Normal room | A room opened from the osu! client's multiplayer screen, to play together. It exists only while it runs. |
 | Tournament room | A room opened with `!mp make`, `!mp makeprivate` or the API, to host a match that is managed and recorded. |
-| RoomId | The number of a room on the osu! wire (`MatchJoin`, `osump://<RoomId>/<password>`). Reused after the room closes. Only the protocol layer knows it; no user ever sees it. |
+| RoomId | The number of a room on the osu! wire (`MatchJoin`, `osump://<RoomId>/<password>`). Reused after the room closes. A user sees it only for a normal room, which has no MatchId: in its invite link and in the name of its channel (`#mp_r<RoomId>`); every other surface names a room by its MatchId. |
 | MatchId | The number of a tournament room's match. Never reused. It names the tournament room on every surface a user sees: `/v1/rooms/{MatchId}`, `/v1/matches/{MatchId}`, `#mp_<MatchId>`, `!mp`, BasilBot's replies. A normal room has none. |
 | Match report | The record of a tournament match (osu!'s "match history"): results, gameplay and the people in it. Survives the room. |
 | Room record | The live state of an open tournament room: everything needed to watch and manage it, as an observing client sees it. |
@@ -444,7 +444,7 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
 8. Registration gives `Player` and `Supporter`; passwords of at least 8 characters.
 9. No restriction; `Player` is never removed; Moderators silence.
 10. Moderator, Developer and Tournament are three branches under Owner (= console); Moderators manage users under them
-    (name, country, avatar, password, silence, sign-out, `Supporter`); only Owner grants `Tournament`.
+    (password, silence, sign-out, `Supporter`; name, country, avatar and rank on any account, item 23); only Owner grants `Tournament`.
 11. osu!direct browsing and map download are separate, as bancho.py: download is open to every Player.
 12. BasilBot gains `!silence` and `!unsilence`.
 13. No remote room control: `!mp in` and `!mp out` go; room commands only in the room's channel; `!mp help` anywhere,
@@ -466,6 +466,11 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
     `Beatmapsets` and the others); no other privilege does (`Tournament` included). `owner`, 2026-12-02
 22. The console and an Owner hold the host's full management power in a normal room. Moderators and Owners read every
     private tournament room and match (record, report, stream, `#mp`) without gaining write or management. `owner`, 2026-12-02
+23. Rank is a stored value, one integer from 0 per game mode (0 shows no rank, duplicates allowed), set by hand by
+    `Moderator`, `Owner` or the console on any account but BasilBot's, themselves included, and searchable (`rank:`,
+    `mode:`). Name, country and avatar are changed by the account itself or by `Moderator` or `Owner` on any account, except that BasilBot's and an Owner's are changed only
+    by an Owner (an Owner's also by itself) or the console;
+    password, silence, sign-out and privileges keep the "under" rule. `owner`, 2026-12-03
 
 ## Documents to update
 

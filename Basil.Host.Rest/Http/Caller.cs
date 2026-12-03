@@ -6,6 +6,7 @@ using Basil.Application.Sessions.Objects;
 using Basil.Gateway.Admission;
 using Basil.Gateway.Limits;
 using Basil.Host.Shared.Http;
+using Scalar.AspNetCore;
 
 namespace Basil.Host.Rest.Http;
 
@@ -59,6 +60,12 @@ public sealed class TokenFilter : IEndpointFilter
 
 public static class TokenExtensions
 {
+	/// <summary>The badge Scalar shows on a route that answers with a live stream.</summary>
+	public const string StreamBadge = "Stream";
+
+	/// <summary>The badge Scalar shows on a route that needs no token.</summary>
+	public const string PublicBadge = "Public";
+
 	public static TBuilder RequireToken<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder
 	{
 		builder.Add(endpoint => endpoint.Metadata.Add(TokenRequired.Instance));
@@ -68,7 +75,7 @@ public static class TokenExtensions
 	public static TBuilder Sse<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder
 	{
 		builder.Add(endpoint => endpoint.Metadata.Add(SseRoute.Instance));
-		return builder.Admitted(WorkClass.Live);
+		return builder.WithBadge(StreamBadge, BadgePosition.After).Admitted(WorkClass.Live);
 	}
 
 	public static TBuilder Admitted<TBuilder>(this TBuilder builder, WorkClass workClass)
@@ -77,39 +84,6 @@ public static class TokenExtensions
 		return builder.WithMetadata(new AdmissionPolicyAttribute { Class = workClass });
 	}
 }
-
-public static class ResponseExtensions
-{
-	/// <summary>Declares the type of <c>data</c> in the success answer, for the OpenAPI document.</summary>
-	public static RouteHandlerBuilder Returns<TData>(this RouteHandlerBuilder builder, int status = 200)
-	{
-		return builder.WithMetadata(new ResponseData(typeof(TData), false, status));
-	}
-
-	/// <summary>Declares that <c>data</c> in the success answer is a list of the type.</summary>
-	public static RouteHandlerBuilder ReturnsList<TData>(this RouteHandlerBuilder builder)
-	{
-		return builder.WithMetadata(new ResponseData(typeof(TData), true, 200));
-	}
-
-	/// <summary>Declares the errors the route can answer with, by status, replacing the generic description of that status in the OpenAPI document.</summary>
-	public static RouteHandlerBuilder Errors(this RouteHandlerBuilder builder, params (int Status, string Text)[] errors)
-	{
-		return builder.WithMetadata(new RouteErrors(errors));
-	}
-
-	/// <summary>Declares the JSON body the route reads.</summary>
-	public static RouteHandlerBuilder Takes<TBody>(this RouteHandlerBuilder builder)
-	{
-		return builder.WithMetadata(new RequestBody(typeof(TBody)));
-	}
-}
-
-public sealed record ResponseData(Type Type, bool IsList, int Status = 200);
-
-public sealed record RequestBody(Type Type);
-
-public sealed record RouteErrors((int Status, string Text)[] Errors);
 
 public sealed class TokenRequired
 {

@@ -44,7 +44,7 @@ public sealed class UserRecord : IEquatable<UserRecord>
 	}
 }
 
-/// <summary>The data of an account: name, country, privileges, silence and deletion.</summary>
+/// <summary>The data of an account: name, country, privileges, ranks, silence and deletion.</summary>
 public sealed partial class UserData
 {
 	/// <summary>The name in the form used to compare names: lower case, with spaces read as underscores.</summary>
@@ -107,6 +107,9 @@ public sealed partial class UserData
 			field = value.ThrowIfInvalid();
 		}
 	} = UserPrivilegesExtensions.Default;
+
+	/// <summary>The rank the account holds in each game mode; it starts at 0 in every mode.</summary>
+	public UserRanks Ranks { get; set; }
 
 	/// <summary>The moment the account's silence ends, or <see langword="null" /> when it was never silenced.</summary>
 	public DateTimeOffset? SilencedEnd { get; set; }

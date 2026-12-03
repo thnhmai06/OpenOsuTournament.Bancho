@@ -63,14 +63,7 @@ internal sealed class EfScoreRepository(DatabaseSession database) : IScoreReposi
 		var fetched = await database.ReadAsync(async (ScoresDbContext context) =>
 		{
 			var matching = BuildFilter(context.Scores, scoreQuery);
-			// A player's best play is the highest score; the earlier play and then the lower id win a tie.
-			var q = scoreQuery.BestPerPlayer
-				? matching.Where(s => !matching.Any(other => other.UserId == s.UserId &&
-				                                             (other.TotalScore > s.TotalScore ||
-				                                              (other.TotalScore == s.TotalScore &&
-				                                               (other.Timestamp < s.Timestamp ||
-				                                                (other.Timestamp == s.Timestamp && other.Id < s.Id))))))
-				: matching;
+			var q = scoreQuery.BestPerPlayer ? BestPerPlayer(matching) : matching;
 			q = scoreQuery.BestPerPlayer || scoreQuery.BeatmapHash is not null
 				? q.OrderByDescending(s => s.TotalScore).ThenBy(s => s.Timestamp).ThenBy(s => s.Id)
 				: q.OrderByDescending(s => s.Timestamp).ThenByDescending(s => s.Id);
@@ -83,6 +76,37 @@ internal sealed class EfScoreRepository(DatabaseSession database) : IScoreReposi
 
 		var (rows, hasNext) = page.Slice(fetched);
 		return new Page<ScoreRecord>(rows.Select(ToScore).ToList(), hasNext);
+	}
+
+	public async Task<int> CountBetterAsync(ScoreQuery scoreQuery, ScoreRecord than, CancellationToken ct = default)
+	{
+		var score = than.Value.LastState.TotalScore;
+		var timestamp = than.Value.Timestamp.ToUniversalTime();
+		var id = than.Id;
+		return await database.ReadAsync((ScoresDbContext context) => BestPerPlayer(BuildFilter(context.Scores, scoreQuery))
+			.CountAsync(s => s.TotalScore > score ||
+			                 (s.TotalScore == score &&
+			                  (s.Timestamp < timestamp || (s.Timestamp == timestamp && s.Id < id))), ct), ct);
+	}
+
+	public async Task<IReadOnlyList<ScoreRecord>> ListBestAsync(int userId,
+		IReadOnlyCollection<Md5Hash> beatmapHashes, CancellationToken ct = default)
+	{
+		var values = beatmapHashes.Select(hash => hash.HashValue).ToList();
+		var rows = await database.ReadAsync(async (ScoresDbContext context) =>
+		{
+			var mine = context.Scores.Where(s => s.UserId == userId && s.IsPassed && s.BeatmapHash != null &&
+			                                     values.Contains(s.BeatmapHash));
+			// The best play of a beatmap in a ruleset is the highest score; the earlier play and then the lower id win a tie.
+			return await mine.Where(s => !mine.Any(other => other.BeatmapHash == s.BeatmapHash && other.Mode == s.Mode &&
+			                                                (other.TotalScore > s.TotalScore ||
+			                                                 (other.TotalScore == s.TotalScore &&
+			                                                  (other.Timestamp < s.Timestamp ||
+			                                                   (other.Timestamp == s.Timestamp && other.Id < s.Id))))))
+				.Take(ListLimits.Ceiling)
+				.ToListAsync(ct);
+		}, ct);
+		return [.. rows.Select(ToScore)];
 	}
 
 	public Task SetPpAsync(int id, double pp)
@@ -114,6 +138,16 @@ internal sealed class EfScoreRepository(DatabaseSession database) : IScoreReposi
 				data.LastState.TotalScore, rankedScore);
 		});
 		return (new ScoreRecord { Id = row.Id, Value = data }, stats);
+	}
+
+	// A player's best play is the highest score; the earlier play and then the lower id win a tie.
+	private static IQueryable<ScoreRow> BestPerPlayer(IQueryable<ScoreRow> matching)
+	{
+		return matching.Where(s => !matching.Any(other => other.UserId == s.UserId &&
+		                                                  (other.TotalScore > s.TotalScore ||
+		                                                   (other.TotalScore == s.TotalScore &&
+		                                                    (other.Timestamp < s.Timestamp ||
+		                                                     (other.Timestamp == s.Timestamp && other.Id < s.Id))))));
 	}
 
 	private static IQueryable<ScoreRow> BuildFilter(IQueryable<ScoreRow> q, ScoreQuery scoreQuery)

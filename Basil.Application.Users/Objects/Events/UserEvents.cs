@@ -12,4 +12,6 @@ public sealed record UserUnsilenced(UserRecord User) : UserEvent;
 
 public sealed record UserPrivilegesChanged(UserRecord User, UserPrivileges Privileges) : UserEvent;
 
+public sealed record UserRanksChanged(UserRecord User, UserRanks Ranks) : UserEvent;
+
 public sealed record UserDeleted(UserRecord User) : UserEvent;

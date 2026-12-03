@@ -13,12 +13,12 @@ internal sealed class GetBeatmapsetsHandler(IBeatmapsetRepository sets, IBeatmap
 		var scope = beatmapsets.ScopeTo(request.Actor);
 		var found = (await sets.ListAsync(request.SetIds, ct)).ToDictionary(set => set.Id);
 		var visible = request.SetIds.Distinct().Where(id => found.TryGetValue(id, out var set) &&
-		                                                    scope.CanView(set))
+		                                                    scope.CanList(set))
 			.Select(id => found[id]).ToList();
 		if (visible.Count == 0) return [];
 
 		var byId = (await beatmaps.ListAsync(visible, ct)).ToLookup(map => map.Beatmapset.Id);
 		return [.. visible.Select(set => new BeatmapsetDetail(set,
-			[.. byId[set.Id].Where(map => scope.CanView(map)).OrderBy(map => map.Id)]))];
+			[.. byId[set.Id].Where(map => scope.CanList(map)).OrderBy(map => map.Id)]))];
 	}
 }

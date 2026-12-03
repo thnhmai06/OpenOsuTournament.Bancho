@@ -65,10 +65,7 @@ internal sealed class MatchScoreFeed(SseHub hub) : MatchLiveFeed<RoomRoundScoreS
 {
 	protected override object Of(RoomRoundScoreSubmitted notification)
 	{
-		return new
-		{
-			type = "score", round = notification.Round.Index, score = MatchRoutes.ScoreOf(notification.Score)
-		};
+		return new ScoreEntryView(notification.Round.Index, MatchRoutes.ScoreOf(notification.Score));
 	}
 }
 
@@ -134,7 +131,7 @@ internal sealed class MatchSettingsFeed(SseHub hub) : MatchLiveFeed<RoomSettings
 {
 	protected override object Of(RoomSettingsChanged notification)
 	{
-		return new { type = "settings", room = RoomView.Of(notification.Room) };
+		return new SettingsEntryView(RoomView.Of(notification.Room));
 	}
 }
 
@@ -143,7 +140,7 @@ internal sealed class MatchClosedFeed(SseHub hub) : INotificationHandler<LobbyRo
 {
 	public ValueTask Handle(LobbyRoomClosed notification, CancellationToken ct)
 	{
-		if (notification.Room.MatchId is { } matchId) hub.Finish(MatchRoutes.KeyOf(matchId), new { type = "closed" });
+		if (notification.Room.MatchId is { } matchId) hub.Finish(MatchRoutes.KeyOf(matchId), new ClosedEntryView());
 		return ValueTask.CompletedTask;
 	}
 }

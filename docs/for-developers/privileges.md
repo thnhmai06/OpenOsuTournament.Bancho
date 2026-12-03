@@ -87,7 +87,7 @@ with the typist's privileges, never with the bot's.
 * A server action is allowed by privileges and nothing else.
 * A check requires every requested privilege.
 * A silence stops chat only and ends by itself at its end time.
-* Actions against another account require the target to be under the actor (`UserAuthority.Covers`).
+* Actions against another account require the target to be under the actor (`UserAuthority.Covers`). Changing a name, country, avatar or rank is the exception: the account itself, or a Moderator or Owner on any account except BasilBot (rank). BasilBot's and an Owner's name, country and avatar are changed only by an Owner (an Owner's also by itself) or the console.
 * A moderation log is history, not an authorization source.
 * Names are unique among live accounts after normalization; deletion is permanent.
 

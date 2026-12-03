@@ -7,7 +7,7 @@ namespace Basil.Host.Shared.Views;
 
 public static class SettingsCategories
 {
-	private static readonly Dictionary<string, (Func<ServerSettings, object> Get,
+	private static readonly Dictionary<string, (Type Type, Func<ServerSettings, object> Get,
 			Func<ServerSettings, JsonNode, ServerSettings> Apply)>
 		Categories = new(StringComparer.OrdinalIgnoreCase)
 		{
@@ -24,6 +24,10 @@ public static class SettingsCategories
 		};
 
 	public static IEnumerable<string> Names => Categories.Keys;
+
+	/// <summary>The type each category is read and written as, by category name.</summary>
+	public static IEnumerable<KeyValuePair<string, Type>> Types =>
+		Categories.Select(category => KeyValuePair.Create(category.Key, category.Value.Type));
 
 	public static bool Exists(string category)
 	{
@@ -59,9 +63,9 @@ public static class SettingsCategories
 				targetObject[key] = value?.DeepClone();
 	}
 
-	private static (Func<ServerSettings, object>, Func<ServerSettings, JsonNode, ServerSettings>) Category<T>(
+	private static (Type, Func<ServerSettings, object>, Func<ServerSettings, JsonNode, ServerSettings>) Category<T>(
 		Func<ServerSettings, T> get, Func<ServerSettings, T, ServerSettings> set)
 	{
-		return (s => get(s)!, (s, node) => set(s, node.Deserialize<T>(ApiJson.Options)!));
+		return (typeof(T), s => get(s)!, (s, node) => set(s, node.Deserialize<T>(ApiJson.Options)!));
 	}
 }

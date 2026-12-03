@@ -39,7 +39,11 @@ namespace Basil.Infrastructure.Persistence.Migrations.Users
                     country = table.Column<int>(type: "integer", nullable: false),
                     privileges = table.Column<int>(type: "integer", nullable: false),
                     silenced_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                    deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    rank_standard = table.Column<int>(type: "integer", nullable: false),
+                    rank_taiko = table.Column<int>(type: "integer", nullable: false),
+                    rank_catch = table.Column<int>(type: "integer", nullable: false),
+                    rank_mania = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
                 {

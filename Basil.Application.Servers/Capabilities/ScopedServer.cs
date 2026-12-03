@@ -71,9 +71,9 @@ public readonly struct ScopedServer
 		return (ServerActionResult.Ok, sent, missing);
 	}
 
-	public (ServerActionResult Result, int Sent) NotifyAll(string text)
+	public async Task<(ServerActionResult Result, int Sent)> NotifyAllAsync(string text, CancellationToken ct = default)
 	{
-		return Denied() is { } denied ? (denied, 0) : (ServerActionResult.Ok, Server.NotifyAll(text));
+		return Denied() is { } denied ? (denied, 0) : (ServerActionResult.Ok, await Server.NotifyAllAsync(text, ct));
 	}
 
 	private ServerActionResult? Denied()

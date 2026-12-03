@@ -34,6 +34,12 @@ touching users, connections, privileges, silences or the bot.
   Tournament and Owner; every other holder covers nobody. Acting on oneself is exempt, except that nobody silences or
   unsilences themselves. A Moderator grants or removes only `Supporter`; every other bit is the Owner's, who may grant
   every privilege except that `Player` is never removed. Account creation keeps "only privileges the actor holds".
+* **Profile changes and ranks are not under the hierarchy** (owner decision 2026-12-03). Changing a name, country or
+  avatar needs only the account itself, or `Moderator` or `Owner` on any account, those of other staff and one's own
+  included; BasilBot's profile and an Owner's are the exceptions, changed only by an Owner (an Owner's also by itself) or
+  the console, a Moderator without `Owner` gets `NotOutranking`. Ranks (one integer from 0 per game mode, stored with the account; 0 shows no rank, duplicates allowed) are
+  set by hand by the same actors on any account but BasilBot's (`SystemAccount`). Password, silence, sign-out and
+  privileges keep the "under" rule above.
 * **Changing an account closes its sessions.** Deleting a user publishes `UserDeleted`; changing a user's privileges
   publishes `UserPrivilegesChanged`. The Sessions module reacts by closing all of that user's sessions, or only those the
   new privileges no longer allow. The effective privileges change at once, because a session reads the live `User`; the

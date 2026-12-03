@@ -40,8 +40,7 @@ public sealed record ChannelMessagePosted(
 	Message Message,
 	bool Truncated,
 	Message? AwayReply,
-	Session? Actor = null,
-	bool BypassesBlocks = false)
+	Session? Actor = null)
 	: ChannelMessageEvent(Channel);
 
 public sealed record ChannelConfigured(

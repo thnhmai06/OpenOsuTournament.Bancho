@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Basil.Application.Sessions.Messages;
 using Basil.Application.Users.Registry;
 using Basil.Application.Users;
@@ -7,6 +8,8 @@ using Basil.Application.Shared.Paging;
 using Basil.Application.Shared.Settings;
 using Basil.Application.Users.Messages;
 using Basil.Application.Users.Persistence;
+using Basil.Domain.Content;
+using Basil.Domain.Game;
 using Basil.Domain.Sessions;
 using Basil.Domain.Users;
 using Basil.Gateway.Limits;
@@ -27,92 +30,248 @@ internal static class UserRoutes
 		var users = v1.MapGroup("/users").WithTags("Users");
 		var token = users.MapGroup("");
 
-		users.MapGet("/{id:int}", GetAsync).Returns<UserView>().WithSummary("Get an account.")
-			.WithDescription(
-				"Includes the granted and the effective privileges and the end of the silence in force.");
+		users.MapGet("/{id:int}", GetAsync).Returns<UserView>().Fails(RestErrors.NoSuchUser)
+			.WithSummary("Get User")
+			.WithDescription("""
+			                 Shows a user with their standing: privileges, silence and rank in each game mode.
+
+			                 **Special Cases**
+			                 - A deleted user does not exist for this route.
+			                 """);
 
 		token.MapSpectate();
-		token.MapGet("/", SearchAsync).Admitted(WorkClass.Listing).ReturnsList<UserView>().WithSummary("Search accounts.")
-			.WithDescription("`query` uses the user search syntax.");
-		token.MapPost("/", CreateAsync).Takes<CreateUserRequest>().Returns<UserView>(201).WithSummary("Create an account.")
-			.WithDescription("Needs the Owner privilege, and the new account can only be given privileges the caller holds, always including Player. The password has 8 to 128 characters. Accounts do not sign themselves up through this API.");
-		token.MapPatch("/{id:int}", PatchAsync).Takes<PatchUserRequest>().Returns<UserView>()
-			.Errors((403, "The caller may not change this account, or the account may not be changed this way.")).WithSummary("Update an account.")
-			.WithDescription(
-				"Only the fields sent change. `away` and `pmPrivate` can be changed by the account itself only, and an empty `away` clears the away message.");
-		token.MapPut("/{id:int}/password", PasswordAsync).Takes<PasswordRequest>().WithSummary("Update the password of an account.")
+		token.MapGet("/", SearchAsync).Admitted(WorkClass.Listing).ReturnsList<UserView>()
+			.WithSummary("Search Users")
 			.WithDescription("""
-			                 For one's own account the current password is required and every other session is closed; with `includeCurrent` the calling session is closed too. A Moderator or Owner changes the password of an account under them without the current one, and every session of that account is closed. The new password has 8 to 128 characters.
+			                 Finds users by name, country, privilege, rank and deletion state.
 
-			                 Signing an osu! client out only disconnects it, and it can sign in again with its password; changing the password is what keeps the client out. While the profiles area is locked, only staff can change a password.
+			                 **Business Rules**
+			                 - Deleted users are listed only for a caller with the Owner privilege.
+			                 """);
+		token.MapPost("/", CreateAsync).Takes<CreateUserRequest>().Returns<UserView>(201)
+			.Refuses(UserActionResult.Denied, UserActionResult.PlayerRequired, UserActionResult.PasswordTooShort,
+				UserActionResult.NameTaken)
+			.Fails(RestErrors.UsernameAndPasswordRequired).Throws<InvalidUserNameException>()
+			.WithSummary("Create User")
+			.WithDescription("""
+			                 Creates a user from the API; users do not sign themselves up here.
+
+			                 **Business Rules**
+			                 - Only an Owner can create a user.
+			                 - `privileges` must include Player and only privileges the caller holds; left out, the user is a plain player.
+
+			                 **Special Cases**
+			                 - A `country` that is not a two-letter code is ignored.
+			                 """);
+		token.MapPatch("/{id:int}", PatchAsync).Takes<PatchUserRequest>().Returns<UserView>()
+			.Refuses(UserActionResult.Denied, UserActionResult.NotOutranking, UserActionResult.SystemAccount,
+				UserActionResult.NotFound, UserActionResult.Locked, UserActionResult.NotSelf,
+				UserActionResult.PlayerRequired, UserActionResult.InvalidRank, UserActionResult.NameTaken)
+			.Fails(RestErrors.NothingToChange, RestErrors.CountryInvalid, RestErrors.NoSuchUser)
+			.Throws<InvalidUserNameException>()
+			.WithSummary("Update User")
+			.WithDescription("""
+			                 Changes the profile, privileges or ranks of a user; only the fields sent change.
+
+			                 **Business Rules**
+			                 - A user can change their own name and country, and a Moderator or Owner can change those of any user under them; the profile of BasilBot and of an Owner is changed only by an Owner.
+			                 - Name and country cannot be changed while the profiles are locked, except by a Moderator or Owner.
+			                 - `away` and `pmPrivate` can be changed by the user alone, and an empty `away` clears the away message.
+			                 - A Moderator can only grant or remove Supporter; every other privilege change needs the Owner privilege. The user must be under the caller, and Player cannot be removed.
+			                 - Changing `ranks` needs the Moderator or Owner privilege and works on any user except BasilBot. A mode left out keeps its rank, 0 makes the game show no rank, and two users may hold the same rank.
+			                 """);
+		token.MapPut("/{id:int}/password", PasswordAsync).Takes<PasswordRequest>()
+			.Refuses(UserActionResult.Locked, UserActionResult.Denied, UserActionResult.NotFound,
+				UserActionResult.SystemAccount, UserActionResult.NotOutranking, UserActionResult.PasswordTooShort,
+				UserActionResult.WrongPassword)
+			.Fails(RestErrors.NewPasswordRequired)
+			.WithSummary("Update User Password")
+			.WithDescription("""
+			                 Replaces the password of a user.
+
+			                 **Business Rules**
+			                 - A user changes their own password with the current one; a Moderator or Owner changes the password of a user under them without it.
+			                 - While the profiles are locked, only a Moderator or Owner can change a password.
+
+			                 **Side Effects**
+			                 - Changing one's own password closes every other session of the user; with `includeCurrent` the calling session is closed too.
+			                 - Changing another user's password closes every session of that user.
+			                 - Changing the password is what keeps an osu! client out: closing its session only disconnects it, and it can sign in again.
 			                 """);
 		token.MapDelete("/{id:int}", DeleteAsync)
-			.WithSummary("Delete an account.")
-			.WithDescription("The record of the account is kept and every session of it ends.");
-		token.MapPut("/{id:int}/avatar", PutAvatarAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
-			.WithSummary("Upload the avatar of an account.")
+			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.SystemAccount,
+				UserActionResult.NotOutranking)
+			.WithSummary("Delete User")
 			.WithDescription("""
-			                 The multipart form carries the picture in `file`: a PNG or JPEG within the configured size and pixel limits. A file over the size limit is refused with 413 and the error code `tooLarge` when its size is declared, and by closing the connection otherwise; content that is not a PNG, JPEG, GIF or WebP picture closes the connection, and a picture that is unreadable or exceeds a pixel limit is refused with 422.
+			                 Deletes a user.
 
-			                 While the profiles area is locked only staff can change an avatar.
+			                 **Business Rules**
+			                 - Only an Owner can delete a user, and the user must be under the caller.
+
+			                 **Side Effects**
+			                 - Every session of the user ends.
+			                 - The record of the user is kept, with only the Player privilege.
 			                 """);
-		token.MapDelete("/{id:int}/avatar", DeleteAvatarAsync).WithSummary("Delete the avatar of an account.")
-			.WithDescription("The account falls back to the default picture. Only the account itself, or a caller with the Moderator or Owner privilege for an account under them, can do this; while the profiles area is locked only a caller with the Moderator or Owner privilege can.");
+		token.MapPut("/{id:int}/avatar", PutAvatarAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
+			.TakesForm(new FormField("file", "The picture: a PNG or JPEG within the size and pixel limits of avatars.",
+				true, true))
+			.Refuses(UserActionResult.Locked, UserActionResult.Denied, UserActionResult.NotFound,
+				UserActionResult.NotOutranking)
+			.Fails(RestErrors.FormRequired, RestErrors.AvatarTooLarge, RestErrors.FileFieldMissing)
+			.Throws<UploadTooLargeException>().Throws<InvalidImageException>()
+			.Throws<ImageDimensionsTooLargeException>()
+			.WithSummary("Upload User Avatar")
+			.WithDescription("""
+			                 Sets the picture of a user.
+
+			                 **Business Rules**
+			                 - A user can change their own avatar, and a Moderator or Owner can change that of any user under them; the avatar of BasilBot and of an Owner is changed only by an Owner.
+			                 - While the profiles are locked, only a Moderator or Owner can change an avatar.
+
+			                 **Constraints**
+			                 - The picture is a PNG, JPEG, GIF or WebP within the size and pixel limits of avatars. A file over the size limit is cut off while it is sent, and content that is not a picture closes the connection.
+			                 """);
+		token.MapDelete("/{id:int}/avatar", DeleteAvatarAsync)
+			.Refuses(UserActionResult.Locked, UserActionResult.Denied, UserActionResult.NotFound,
+				UserActionResult.NotOutranking)
+			.WithSummary("Delete User Avatar")
+			.WithDescription("""
+			                 Removes the picture of a user, who falls back to the default picture.
+
+			                 **Business Rules**
+			                 - The same rules as uploading an avatar apply, including the profile lock.
+
+			                 **Special Cases**
+			                 - A user without a picture of their own has nothing to delete.
+			                 """);
 
 		token.MapGet("/{id:int}/sessions", ListSessionsAsync).Admitted(WorkClass.Listing)
-			.ReturnsList<SessionView>().WithSummary("List sessions of an account.")
-			.WithDescription(
-				"Filter by `state` (`all`, `online` or `offline`) and by `types`, the sum of the session types wanted: 1 for the osu! client, 2 for the tourney client, 4 for IRC and 8 for the API.");
+			.ReturnsList<SessionView>()
+			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
+				UserActionResult.SystemAccount)
+			.Fails(RestErrors.SessionStateInvalid)
+			.WithSummary("List User Sessions")
+			.WithDescription("""
+			                 Lists the sessions of a user, filtered by state and type.
+
+			                 **Business Rules**
+			                 - A user reads their own sessions; a Moderator or Owner reads those of a user under them.
+			                 """);
 		token.MapGet("/{id:int}/sessions/{sid:long}", GetSessionAsync)
-			.Returns<SessionView>().WithSummary("Get a session of an account.")
-			.WithDescription("Only the account itself, or a caller with the Moderator or Owner privilege, can read it. A session that does not exist for the account is answered with 404.");
+			.Returns<SessionView>()
+			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
+				UserActionResult.SystemAccount)
+			.WithSummary("Get User Session")
+			.WithDescription("""
+			                 Shows one session of a user.
+
+			                 **Business Rules**
+			                 - A user reads their own sessions; a Moderator or Owner reads those of a user under them.
+			                 """);
 		token.MapDelete("/{id:int}/sessions/{sid:long}", CloseSessionAsync)
-			.WithSummary("Delete a session of an account.")
-			.WithDescription(
-				"Closing an osu! session only disconnects the client, which can sign in again with its password; change the password to keep the client out.");
-		token.MapDelete("/{id:int}/sessions", CloseSessionsAsync).Takes<CloseSessionsRequest>().WithSummary("Delete every session of an account.")
-			.WithDescription("The optional body `keepCurrent` (default `true`) keeps the calling session.");
+			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
+				UserActionResult.SystemAccount)
+			.WithSummary("Delete User Session")
+			.WithDescription("""
+			                 Closes one session of a user.
+
+			                 **Business Rules**
+			                 - A user closes their own sessions; a Moderator or Owner closes those of a user under them.
+
+			                 **Side Effects**
+			                 - Closing an osu! session only disconnects the client, which can sign in again with the password; change the password to keep it out.
+			                 """);
+		token.MapDelete("/{id:int}/sessions", CloseSessionsAsync).TakesOptional<CloseSessionsRequest>()
+			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
+				UserActionResult.SystemAccount)
+			.WithSummary("Delete User Sessions")
+			.WithDescription("""
+			                 Closes every session of a user.
+
+			                 **Business Rules**
+			                 - A user closes their own sessions; a Moderator or Owner closes those of a user under them.
+
+			                 **Special Cases**
+			                 - Without a body, the calling session stays open.
+			                 """);
 
 		token.MapGet("/{id:int}/friends", FriendsAsync).Admitted(WorkClass.Listing)
-			.ReturnsList<UserRef>().WithSummary("List friends of an account.")
-			.WithDescription("Only the account itself can read the list; any other caller is answered with 403.");
-		token.MapPut("/{id:int}/friends/{otherId:int}", (HttpContext c, int id, int otherId) =>
+			.Returns<IReadOnlyList<UserRef>>().Refuses(UserActionResult.NotSelf, UserActionResult.NotFound)
+			.WithSummary("List User Friends")
+			.WithDescription("Lists the friends of a user; only that user can read the list.");
+		token.MapPut("/{id:int}/friends/{otherId:int}", (HttpContext c,
+				[Description("The id of the account.")] int id,
+				[Description("The id of the account to add as a friend.")] int otherId) =>
 				RelationAsync(c, new AddFriend(c.Session(), id, otherId)))
-			.WithSummary("Create a friend.")
-			.WithDescription("Only the account itself can do this; any other caller is answered with 403.");
-		token.MapDelete("/{id:int}/friends/{otherId:int}", (HttpContext c, int id, int otherId) =>
+			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self)
+			.WithSummary("Add User Friend")
+			.WithDescription("Adds a user to one's own friends; only the user can do this, and not for themselves.");
+		token.MapDelete("/{id:int}/friends/{otherId:int}", (HttpContext c,
+				[Description("The id of the account.")] int id,
+				[Description("The id of the friend to remove.")] int otherId) =>
 				RelationAsync(c, new RemoveFriend(c.Session(), id, otherId)))
-			.WithSummary("Delete a friend.")
-			.WithDescription("Only the account itself can do this; any other caller is answered with 403.");
+			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self,
+				UserActionResult.SystemAccount)
+			.WithSummary("Remove User Friend")
+			.WithDescription("Removes a user from one's own friends; only the user can do this.");
 		token.MapGet("/{id:int}/blocks", BlocksAsync).Admitted(WorkClass.Listing)
-			.ReturnsList<UserRef>().WithSummary("List blocks of an account.")
-			.WithDescription("Only the account itself can read the list; any other caller is answered with 403.");
-		token.MapPut("/{id:int}/blocks/{otherId:int}", (HttpContext c, int id, int otherId) =>
+			.Returns<IReadOnlyList<UserRef>>().Refuses(UserActionResult.NotSelf, UserActionResult.NotFound)
+			.WithSummary("List User Blocks")
+			.WithDescription("Lists the users a user has blocked; only that user can read the list.");
+		token.MapPut("/{id:int}/blocks/{otherId:int}", (HttpContext c,
+				[Description("The id of the account.")] int id,
+				[Description("The id of the account to block.")] int otherId) =>
 				RelationAsync(c, new BlockUser(c.Session(), id, otherId)))
-			.WithSummary("Create a block.")
-			.WithDescription("Only the account itself can do this; any other caller is answered with 403.");
-		token.MapDelete("/{id:int}/blocks/{otherId:int}", (HttpContext c, int id, int otherId) =>
+			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self,
+				UserActionResult.SystemAccount)
+			.WithSummary("Add User Block")
+			.WithDescription("Blocks a user for one's own account; only the user can do this, and not for themselves.");
+		token.MapDelete("/{id:int}/blocks/{otherId:int}", (HttpContext c,
+				[Description("The id of the account.")] int id,
+				[Description("The id of the blocked account to unblock.")] int otherId) =>
 				RelationAsync(c, new UnblockUser(c.Session(), id, otherId)))
-			.WithSummary("Delete a block.")
-			.WithDescription("Only the account itself can do this; any other caller is answered with 403.");
+			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self)
+			.WithSummary("Remove User Block")
+			.WithDescription("Unblocks a user for one's own account; only the user can do this.");
 
 		token.MapPut("/{id:int}/silence", SilenceAsync)
-			.Takes<SilenceRequest>().WithSummary("Create a silence on an account.")
-			.WithDescription(
-				"The silence lasts until `endsAt`, which must be in the future. A silenced account cannot post chat messages and receives no private messages.");
-		token.MapDelete("/{id:int}/silence", UnsilenceAsync).WithSummary("Delete the silence of an account.")
-			.WithDescription("The silence ends at once. An account that is not silenced is answered with 404.");
+			.Takes<SilenceRequest>()
+			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.SystemAccount,
+				UserActionResult.NotOutranking)
+			.Throws<InvalidSilenceException>()
+			.WithSummary("Silence User")
+			.WithDescription("""
+			                 Silences a user until a given time.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can do this, for a user under them. `endsAt` must be in the future.
+
+			                 **Side Effects**
+			                 - A silenced user cannot post chat messages and receives no private messages until the silence ends.
+			                 """);
+		token.MapDelete("/{id:int}/silence", UnsilenceAsync)
+			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.SystemAccount,
+				UserActionResult.NotOutranking)
+			.WithSummary("Unsilence User")
+			.WithDescription("""
+			                 Ends the silence of a user at once.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can do this, for a user under them.
+			                 """);
 	}
 
-	private static async Task<IResult> GetAsync(int id, ISender sender, CancellationToken ct)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> GetAsync(int id, ISender sender, CancellationToken ct)
 	{
 		var record = await sender.Send(new GetUser(id), ct);
 		return record is null
-			? Api.NotFound("No such user.")
+			? Api.Error(RestErrors.NoSuchUser)
 			: Api.Ok((await UserView.OfAsync(sender, [record], ct))[0]);
 	}
 
-	private static async Task<IResult> SearchAsync(HttpContext context, string? query, int? offset, int? limit,
+	/// <param name="query">Free text matched against the account name, plus <c>mode:</c> with <c>standard</c>, <c>taiko</c>, <c>catch</c> or <c>mania</c> for the mode whose rank <c>rank</c> compares, <c>country:</c> with two-letter codes, <c>privilege:</c> with privilege names, <c>deleted:</c> with <c>yes</c> or <c>no</c>, and <c>rank</c> compared with <c>:</c>, <c>&lt;</c>, <c>&lt;=</c>, <c>&gt;</c> or <c>&gt;=</c> and a number.</param>
+	internal static async Task<IResult> SearchAsync(HttpContext context, string? query, int? offset, int? limit,
 		ISender sender, CancellationToken ct)
 	{
 		var (page, error) = Targets.Paging(offset, limit);
@@ -125,7 +284,7 @@ internal static class UserRoutes
 			page!);
 	}
 
-	private static async Task<IResult> CreateAsync(HttpContext context, ISender sender)
+	internal static async Task<IResult> CreateAsync(HttpContext context, ISender sender)
 	{
 		if (await context.Sender().Send(new MayCreateAccount(context.Session()), context.RequestAborted) is
 		    var may and not UserActionResult.Ok)
@@ -135,7 +294,7 @@ internal static class UserRoutes
 		if (refused is not null) return refused;
 
 		if (string.IsNullOrWhiteSpace(request!.Username) || string.IsNullOrEmpty(request.Password))
-			return Api.Invalid("username and password are required.");
+			return Api.Error(RestErrors.UsernameAndPasswordRequired);
 
 		var data = new UserData { Name = request.Username };
 		if (Targets.ParseCountry(request.Country) is { } country) data.Country = country;
@@ -147,7 +306,8 @@ internal static class UserRoutes
 			: result.Refusal();
 	}
 
-	private static async Task<IResult> PatchAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> PatchAsync(HttpContext context, int id, ISender sender)
 	{
 		if (await sender.Send(new MayUpdateUser(context.Session(), id), context.RequestAborted) is
 		    var may and not UserActionResult.Ok)
@@ -156,26 +316,25 @@ internal static class UserRoutes
 		var (request, refused) = await context.ReadBodyAsync<PatchUserRequest>();
 		if (refused is not null) return refused;
 
-		if (request is { Name: null, Country: null, Away: null, PmPrivate: null, Privileges: null })
-			return Api.Invalid("Send at least one field to change.");
+		if (request is { Name: null, Country: null, Away: null, PmPrivate: null, Privileges: null, Ranks: null })
+			return Api.Error(RestErrors.NothingToChange);
 
 		var country = Targets.ParseCountry(request!.Country);
-		if (request.Country is not null && country is null) return Api.Invalid("country must be a two-letter code.");
+		if (request.Country is not null && country is null) return Api.Error(RestErrors.CountryInvalid);
 
 		var ct = context.RequestAborted;
 		var result = await sender.Send(new UpdateUser(context.Session(), id,
-			new UserChange(request.Name, country, request.Away, request.PmPrivate, request.Privileges)), ct);
-		if (result == UserActionResult.NotSelf)
-			return Api.Error(StatusCodes.Status403Forbidden, "notSelf", "Only the account itself can do this.");
+			new UserChange(request.Name, country, request.Away, request.PmPrivate, request.Privileges, request.Ranks)), ct);
 		if (result != UserActionResult.Ok) return result.Refusal();
 
 		var record = await sender.Send(new GetUser(id), ct);
 		return record is null
-			? Api.NotFound("No such user.")
+			? Api.Error(RestErrors.NoSuchUser)
 			: Api.Ok((await UserView.OfAsync(sender, [record], ct))[0], "Updated successfully");
 	}
 
-	private static async Task<IResult> PasswordAsync(HttpContext context, int id)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> PasswordAsync(HttpContext context, int id)
 	{
 		if (await context.Sender().Send(new MayChangeUserPassword(context.Session(), id), context.RequestAborted) is
 		    var may and not UserActionResult.Ok)
@@ -184,7 +343,7 @@ internal static class UserRoutes
 		var (request, refused) = await context.ReadBodyAsync<PasswordRequest>();
 		if (refused is not null) return refused;
 
-		if (string.IsNullOrEmpty(request!.New)) return Api.Invalid("new is required.");
+		if (string.IsNullOrEmpty(request!.New)) return Api.Error(RestErrors.NewPasswordRequired);
 		var target = id;
 
 		var current = request.Current is null ? (Md5Hash?)null : new Md5Hash(Encoding.UTF8.GetBytes(request.Current));
@@ -193,21 +352,23 @@ internal static class UserRoutes
 			context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> DeleteAsync(HttpContext context, int id)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> DeleteAsync(HttpContext context, int id)
 	{
 		return (await context.Sender().Send(new DeleteUser(context.Session(), id),
 			context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> PutAvatarAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> PutAvatarAsync(HttpContext context, int id, ISender sender)
 	{
-		if (!context.Request.HasFormContentType) return Api.Invalid("A multipart form with a file field is required.");
+		if (!context.Request.HasFormContentType) return Api.Error(RestErrors.FormRequired);
 
 		var ct = context.RequestAborted;
 		var session = context.Session();
 		var limit = (await sender.Send(new ReadSettings(), ct)).Uploads.AvatarMaxSize;
 		if (!UploadRequest.Accept(context, limit))
-			return Api.Error(StatusCodes.Status413PayloadTooLarge, "tooLarge", "The avatar is too large.");
+			return Api.Error(RestErrors.AvatarTooLarge);
 
 		var early = await sender.Send(new MaySetUserAvatar(session, id), ct);
 		if (early != UserActionResult.Ok) return early.Refusal();
@@ -217,19 +378,23 @@ internal static class UserRoutes
 			{
 				await using var form = await UploadForm.ReadAsync(context, "file", UploadSignature.Image, limit, [],
 					false, ct);
-				if (form.File is null) return Api.Invalid("The file field is missing.");
+				if (form.File is null) return Api.Error(RestErrors.FileFieldMissing);
 
 				return (await sender.Send(new SetUserAvatar(session, id, form.File), ct)).Answer();
 			});
 	}
 
-	private static async Task<IResult> DeleteAvatarAsync(HttpContext context, int id)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> DeleteAvatarAsync(HttpContext context, int id)
 	{
 		return (await context.Sender().Send(new RemoveUserAvatar(context.Session(), id),
 			context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> ListSessionsAsync(HttpContext context, int id, string? state, int? types,
+	/// <param name="id">The id of the account.</param>
+	/// <param name="state">Which sessions to list: <c>all</c> (the default), <c>online</c> or <c>offline</c>.</param>
+	/// <param name="types">The sum of the session types wanted: 1 for the osu! client, 2 for the tourney client, 4 for IRC and 8 for the API; every type when absent.</param>
+	internal static async Task<IResult> ListSessionsAsync(HttpContext context, int id, string? state, int? types,
 		int? offset, int? limit)
 	{
 		var (page, error) = Targets.Paging(offset, limit);
@@ -242,7 +407,7 @@ internal static class UserRoutes
 			"offline" => SessionFilter.Ended,
 			_ => null
 		};
-		if (sessionState is null) return Api.Invalid("state must be all, online or offline.");
+		if (sessionState is null) return Api.Error(RestErrors.SessionStateInvalid);
 
 		var kinds = types is null
 			? null
@@ -258,7 +423,9 @@ internal static class UserRoutes
 		return Api.Paged(new Page<SessionView>([.. sessions!.Items.Select(SessionView.Of)], sessions.HasNext), page!);
 	}
 
-	private static async Task<IResult> GetSessionAsync(HttpContext context, int id, long sid)
+	/// <param name="id">The id of the account.</param>
+	/// <param name="sid">The id of the session.</param>
+	internal static async Task<IResult> GetSessionAsync(HttpContext context, int id, long sid)
 	{
 		var target = id;
 
@@ -267,13 +434,16 @@ internal static class UserRoutes
 		return result == UserActionResult.Ok ? Api.Ok(SessionView.Of(session!)) : result.Refusal();
 	}
 
-	private static async Task<IResult> CloseSessionAsync(HttpContext context, int id, long sid)
+	/// <param name="id">The id of the account.</param>
+	/// <param name="sid">The id of the session.</param>
+	internal static async Task<IResult> CloseSessionAsync(HttpContext context, int id, long sid)
 	{
 		return (await context.Sender().Send(new CloseUserSession(context.Session(), id, sid),
 			context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> CloseSessionsAsync(HttpContext context, int id)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> CloseSessionsAsync(HttpContext context, int id)
 	{
 		var (request, refusal) = await context.OptionalBodyAsync<CloseSessionsRequest>();
 		if (refusal is not null) return refusal;
@@ -283,7 +453,8 @@ internal static class UserRoutes
 			context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> FriendsAsync(HttpContext context, int id)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> FriendsAsync(HttpContext context, int id)
 	{
 		var target = id;
 
@@ -292,7 +463,8 @@ internal static class UserRoutes
 		return result == UserActionResult.Ok ? Api.Ok(list.Select(UserRef.Of).ToList()) : result.Refusal();
 	}
 
-	private static async Task<IResult> BlocksAsync(HttpContext context, int id)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> BlocksAsync(HttpContext context, int id)
 	{
 		var target = id;
 
@@ -301,12 +473,13 @@ internal static class UserRoutes
 		return result == UserActionResult.Ok ? Api.Ok(list.Select(UserRef.Of).ToList()) : result.Refusal();
 	}
 
-	private static async Task<IResult> RelationAsync(HttpContext context, IRequest<UserActionResult> ask)
+	internal static async Task<IResult> RelationAsync(HttpContext context, IRequest<UserActionResult> ask)
 	{
 		return (await context.Sender().Send(ask, context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> SilenceAsync(HttpContext context, int id)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> SilenceAsync(HttpContext context, int id)
 	{
 		var target = id;
 		if (await context.Sender().Send(new MaySilenceUser(context.Session(), target), context.RequestAborted) is
@@ -320,7 +493,8 @@ internal static class UserRoutes
 			request.Reason), context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> UnsilenceAsync(HttpContext context, int id)
+	/// <param name="id">The id of the account.</param>
+	internal static async Task<IResult> UnsilenceAsync(HttpContext context, int id)
 	{
 		var target = id;
 
@@ -328,22 +502,44 @@ internal static class UserRoutes
 			context.RequestAborted)).Answer();
 	}
 
+	/// <summary>The changes to make to an account; a field left out stays as it is.</summary>
+	/// <param name="Name">The new name of the account.</param>
+	/// <param name="Country">The new country, as a two-letter code.</param>
+	/// <param name="Away">The away message; an empty text clears it. Only the account itself can change it.</param>
+	/// <param name="PmPrivate">Whether the account accepts private messages from friends only. Only the account itself can change it.</param>
+	/// <param name="Privileges">The privileges the account holds from now on; they must include Player.</param>
+	/// <param name="Ranks">The new rank in each game mode named; 0 shows no rank.</param>
 	public sealed record PatchUserRequest(
 		string? Name,
 		string? Country,
 		string? Away,
 		bool? PmPrivate,
-		UserPrivileges? Privileges);
+		UserPrivileges? Privileges,
+		Dictionary<GameMode, int>? Ranks);
 
+	/// <summary>A new password for an account.</summary>
+	/// <param name="Current">The current password; needed when the caller changes their own password.</param>
+	/// <param name="New">The new password, 8 to 128 characters.</param>
+	/// <param name="IncludeCurrent">Whether the calling session is closed too when the caller changes their own password; defaults to false.</param>
 	public sealed record PasswordRequest(string? Current, string? New, bool? IncludeCurrent);
 
+	/// <summary>A new account.</summary>
+	/// <param name="Username">The name of the account.</param>
+	/// <param name="Password">The password of the account, 8 to 128 characters.</param>
+	/// <param name="Country">The country, as a two-letter code.</param>
+	/// <param name="Privileges">The privileges of the account; they must include Player and only ones the caller holds. A plain player when absent.</param>
 	public sealed record CreateUserRequest(
 		string? Username,
 		string? Password,
 		string? Country,
 		UserPrivileges? Privileges);
 
+	/// <summary>Which sessions of an account to keep.</summary>
+	/// <param name="KeepCurrent">Whether the calling session stays open; defaults to true.</param>
 	public sealed record CloseSessionsRequest(bool? KeepCurrent);
 
+	/// <summary>A silence to put on an account.</summary>
+	/// <param name="EndsAt">When the silence ends; it must be in the future.</param>
+	/// <param name="Reason">Why the account is silenced; recorded for the moderation log.</param>
 	public sealed record SilenceRequest(DateTimeOffset EndsAt, string? Reason);
 }

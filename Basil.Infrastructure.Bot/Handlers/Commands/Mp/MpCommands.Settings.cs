@@ -172,15 +172,20 @@ internal sealed partial class MpCommands
 				_ => context.Reply(BotReply.MpMatchIsPrivateNow,
 					new { privacy = room.Settings.IsPrivate ? "private" : "public" }, ct));
 
-		if (args[0] is not ("0" or "1"))
+		var isPrivate = args[0].ToLowerInvariant() switch
+		{
+			"on" => true,
+			"off" => false,
+			_ => (bool?)null
+		};
+		if (isPrivate is null)
 		{
 			await context.Reply(BotReply.MpPrivateUsage, ct);
 			return null;
 		}
 
-		var isPrivate = args[0] == "1";
 		return new SettingsStep(new RoomSettingsChange(IsPrivate: isPrivate), null,
-			_ => context.Reply(isPrivate ? BotReply.MpMatchNowPrivate : BotReply.MpMatchNowPublic, ct));
+			_ => context.Reply(isPrivate is true ? BotReply.MpMatchNowPrivate : BotReply.MpMatchNowPublic, ct));
 	}
 
 	private static async Task<SettingsStep?> PrepareSizeAsync(CommandContext context, IReadOnlyList<string> args,

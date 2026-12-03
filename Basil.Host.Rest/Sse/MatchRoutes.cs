@@ -18,19 +18,41 @@ internal static class MatchRoutes
 	public static void MapMatches(this RouteGroupBuilder v1)
 	{
 		var matches = v1.MapGroup("/matches").WithTags("Matches");
-		matches.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<MatchView>().WithSummary("List matches.")
-			.WithDescription("Lists the matches the caller may view: public ones, and private ones the caller took part in or manages; a caller who may manage every room sees all. `query` filters with `ended:` and `private:`.");
-		matches.MapGet("/{id:int}", ReportAsync).Sse().WithSummary("Stream a match report.")
+		matches.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<MatchView>().WithSummary("List Matches")
 			.WithDescription("""
-			                 The response is streamed using Server-Sent Events; a private match is visible only to those who may view it, and everyone else gets 404.
+			                 Browses the matches that rooms have played, running and ended.
 
-			                 The first event is the full report with its entries, in time order. A match that has ended ends the stream after that event; reconnecting with the `Last-Event-ID` of its last entry answers 204, which stops a browser from reconnecting.
+			                 **Business Rules**
 
-			                 A match in progress then sends a bundle of what happened since the previous one, up to once a second: rounds started, aborted and decided, scores, people joining, leaving and being removed, referee and host changes, and changes of the room's settings. A round is sent whole each time it changes, so a client replaces the round with the same `index`. The stream ends with a `closed` event when the match ends.
+			                 - A private match is listed only to those who took part in it or manage it, and to users with the Tournament, Moderator or Owner privilege.
+			                 """);
+		matches.MapGet("/{id:int}", ReportAsync).Sse().Fails(RestErrors.NoSuchMatch, RestErrors.TooManyStreams)
+			.Emits(
+				new StreamEvent("snapshot", typeof(ReportView),
+					"The match with its report: every round and event so far, in time order, each with the `id` of the last entry in its `id:` line. Sent once, when the stream opens."),
+				new StreamEvent("bundle", typeof(MatchEntryView),
+					"What happened since the previous bundle, oldest first, sent up to once a second: rounds started, aborted and decided, scores, people joining, leaving and being removed, referee and host changes, and changes of the room's settings. A round is sent whole each time it changes, so a client replaces the round with the same `index`. A `closed` entry ends the stream.",
+					true))
+			.AnswersEmpty(StatusCodes.Status204NoContent,
+				"The match has ended and the client already has its last entry (`Last-Event-ID`); a browser stops reconnecting.")
+			.WithSummary("Stream Match Report")
+			.WithDescription("""
+			                 Follows the report of one match: its rounds, scores and events.
+
+			                 **Behavior**
+
+			                 - A running match keeps the stream open until it ends.
+			                 - An ended match sends its report once and closes the stream.
+			                 - A client that reconnects to an ended match it has fully read gets no content, so it stops reconnecting.
+
+			                 **Business Rules**
+
+			                 - A private match can be followed only by those who may view it; for everyone else it does not exist.
 			                 """);
 	}
 
-	private static async Task<IResult> ListAsync(HttpContext context, string? query, int? offset, int? limit,
+	/// <param name="query">Filters: <c>ended:</c> and <c>private:</c>, each with <c>yes</c> or <c>no</c>.</param>
+	internal static async Task<IResult> ListAsync(HttpContext context, string? query, int? offset, int? limit,
 		ISender sender)
 	{
 		var (page, error) = Targets.Paging(offset, limit);
@@ -44,28 +66,19 @@ internal static class MatchRoutes
 			: result.Refusal();
 	}
 
-	private static object VerdictOf(RoundResult result)
+	private static RoundVerdictView VerdictOf(RoundResult result)
 	{
 		var winnerId = (result as HeadToHeadResult)?.WinnerId;
 		var team = result as TeamVersusResult;
-		return new
-		{
-			WinnerId = winnerId,
-			team?.Winner,
-			Margin = result.WinMargin, result.IsDraw, RedScore = team?.TeamScores[GameTeam.Red].TotalScore,
-			BlueScore = team?.TeamScores[GameTeam.Blue].TotalScore
-		};
+		return new RoundVerdictView(winnerId, team?.Winner, result.WinMargin, result.IsDraw,
+			team?.TeamScores[GameTeam.Red].TotalScore, team?.TeamScores[GameTeam.Blue].TotalScore);
 	}
 
-	internal static object ScoreOf(RoundScore s)
+	internal static RoundScoreView ScoreOf(RoundScore s)
 	{
-		return new
-		{
-			userId = s.Score.Value.UserId, team = s.Team, totalScore = s.Score.Value.LastState.TotalScore,
-			maxCombo = s.Score.Value.LastState.MaxCombo, accuracy = s.Score.Value.Accuracy,
-			grade = s.Score.Value.Grade,
-			passed = s.Score.Value.IsPassed, scoreId = s.Score.Id
-		};
+		return new RoundScoreView(s.Score.Value.UserId, s.Team, s.Score.Value.LastState.TotalScore,
+			s.Score.Value.LastState.MaxCombo, s.Score.Value.Accuracy, s.Score.Value.Grade, s.Score.Value.IsPassed,
+			s.Score.Id);
 	}
 
 	internal static string KeyOf(int matchId)
@@ -73,39 +86,30 @@ internal static class MatchRoutes
 		return $"match:{matchId}";
 	}
 
-	internal static object EntryOf(MatchReportEntry reported)
+	internal static MatchEntryView EntryOf(MatchReportEntry reported)
 	{
 		switch (reported.Entry)
 		{
 			case Round round:
-				return new
-				{
-					type = "round", index = round.Index, timestamp = reported.Entry.Timestamp,
-					beatmapHash = round.BeatmapHash.HashValue,
-					mode = round.Settings.Mode, mods = round.Settings.Mods,
-					teamType = round.Settings.TeamType,
-					aborted = round.Aborted, startedAt = round.StartedAt, endedAt = round.EndedAt,
-					verdict = round.Result is { } r ? VerdictOf(r) : null,
-					scores = (round.Result?.Scores ?? reported.Scores).Select(ScoreOf)
-				};
+				return new RoundEntryView(round.Index, reported.Entry.Timestamp, round.BeatmapHash.HashValue,
+					round.Settings.Mode, round.Settings.Mods, round.Settings.TeamType, round.Aborted,
+					round.StartedAt, round.EndedAt, round.Result is { } r ? VerdictOf(r) : null,
+					[.. (round.Result?.Scores ?? reported.Scores).Select(ScoreOf)]);
 			case MatchEvent e:
-				return new
-				{
-					type = "event", eventType = e.Type, timestamp = e.Timestamp,
-					actor = e.Actor is null ? null : UserRef.Of(e.Actor),
-					target = e.Target is null ? null : UserRef.Of(e.Target), detail = e.Detail
-				};
+				return new EventEntryView(e.Type, e.Timestamp, e.Actor is null ? null : UserRef.Of(e.Actor),
+					e.Target is null ? null : UserRef.Of(e.Target), e.Detail);
 			default:
 				throw new InvalidOperationException("Unknown match entry.");
 		}
 	}
 
-	private static async Task<IResult> ReportAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the match, which is the id of its room.</param>
+	internal static async Task<IResult> ReportAsync(HttpContext context, int id, ISender sender)
 	{
 		var ct = context.RequestAborted;
 		var connection = context.Session();
 		if (await sender.Send(new GetMatchReport(connection, id), ct) is not { } report)
-			return Api.NotFound("No such match.");
+			return Api.Error(RestErrors.NoSuchMatch);
 
 		var lastId = report.Total == 0 ? null : (report.Total - 1).ToString();
 		if (report.Match.Value.EndedAt is not null) return Ended(context, report, lastId);
@@ -133,6 +137,4 @@ internal static class MatchRoutes
 		return new SnapshotOnlyResult(SseHub.Frame("snapshot", lastId,
 			JsonSerializer.SerializeToUtf8Bytes(SnapshotOf(report), Api.Json)));
 	}
-
-	public sealed record ReportView(MatchView Match, IReadOnlyList<object> Entries);
 }

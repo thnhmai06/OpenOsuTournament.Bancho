@@ -1,6 +1,7 @@
 using Basil.Application.Shared.Paging;
 using Basil.Domain.Scores;
 using Basil.Domain.Users;
+using Basil.Shared.Structures.Cryptography;
 
 namespace Basil.Application.Scores.Persistence;
 
@@ -21,5 +22,11 @@ public interface IScoreRepository
 		CancellationToken ct = default);
 
 	Task<Page<ScoreRecord>> ListAsync(ScoreQuery query, PageRequest page,
+		CancellationToken ct = default);
+
+	/// <summary>Counts the players' best scores matching the query that rank above the given score: higher score, then earlier, then lower id.</summary>
+	Task<int> CountBetterAsync(ScoreQuery query, ScoreRecord than, CancellationToken ct = default);
+
+	Task<IReadOnlyList<ScoreRecord>> ListBestAsync(int userId, IReadOnlyCollection<Md5Hash> beatmapHashes,
 		CancellationToken ct = default);
 }

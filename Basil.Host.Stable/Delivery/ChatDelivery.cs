@@ -46,12 +46,12 @@ internal sealed class ChannelClosedDelivery(Outbox outbox) : INotificationHandle
 
 internal sealed class MessageDelivery(Outbox outbox) : INotificationHandler<ChannelMessagePosted>
 {
-	public async ValueTask Handle(ChannelMessagePosted notification, CancellationToken ct)
+	public ValueTask Handle(ChannelMessagePosted notification, CancellationToken ct)
 	{
 		var (channel, message) = (notification.Channel, notification.Message);
 		var author = message.Author;
 		var target = channel is PmChannel pm ? pm.Owner.Record.Value.Name : StableView.ChannelName(channel);
-		var recipients = (await channel.RecipientsAsync(notification, ct))
+		var recipients = channel.Members
 			.Where(recipient => !(recipient.Type is SessionType.Stable or SessionType.StableTourney && recipient.Record.Equals(author)));
 		outbox.Send(recipients, writer =>
 			writer.SendMessage(author.Value.Name, message.IsAction ? ChatAction.Write(message.Content) : message.Content,
@@ -59,5 +59,6 @@ internal sealed class MessageDelivery(Outbox outbox) : INotificationHandler<Chan
 		if (notification is { AwayReply: { } away, Actor: { } actor })
 			outbox.Send(actor, writer => writer.SendMessage(away.Author.Value.Name, away.Content,
 				author.Value.Name, away.Author.Id));
+		return ValueTask.CompletedTask;
 	}
 }

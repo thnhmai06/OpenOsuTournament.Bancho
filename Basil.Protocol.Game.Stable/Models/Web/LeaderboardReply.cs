@@ -6,12 +6,14 @@ namespace Basil.Protocol.Game.Stable.Models.Web;
 /// <param name="BeatmapsetId">The beatmapset id.</param>
 /// <param name="BeatmapName">The full name of the beatmap shown above the list.</param>
 /// <param name="Rows">The scores, best first.</param>
+/// <param name="PersonalBest">The asking player's own best score, or <see langword="null"/> when there is none.</param>
 public sealed record LeaderboardReply(
 	int RankedStatus,
 	int BeatmapId,
 	int BeatmapsetId,
 	string BeatmapName,
-	IReadOnlyList<LeaderboardRow> Rows);
+	IReadOnlyList<LeaderboardRow> Rows,
+	LeaderboardRow? PersonalBest = null);
 
 /// <summary>One score of a leaderboard.</summary>
 public sealed record LeaderboardRow(

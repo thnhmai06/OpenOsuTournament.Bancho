@@ -107,24 +107,63 @@ If yes, it is implementation detail and does not belong in the API documentation
 
 #### Summary
 
-Use one sentence describing what the endpoint does.
+The summary is the operation's title in the API reference: `{Verb} {Resource}`, in Title Case, with no final period.
 
 ```csharp
-.WithSummary("Get a match report.")
+.WithSummary("Stream Match Report")
 ```
 
-Do not describe storage, frameworks, services, or internal mechanisms.
+* Start with a verb, then the resource, from the outside in (`List User Sessions`, `Kick Room Player`).
+* No HTTP method, no module or route-file name, no filler words (`API`, `Endpoint`, `Data`), no articles.
+* The same action uses the same verb everywhere:
+
+| Action | Verb | Example |
+| --- | --- | --- |
+| Read a collection | `List` | `List Rooms` |
+| Read a collection by a query | `Search` | `Search Beatmapsets` |
+| Read one resource | `Get` | `Get User` |
+| Make a resource | `Create` | `Create Channel` |
+| Change part of a resource (`PATCH`, `POST` command) | `Update` | `Update Room Name` |
+| Replace a whole resource (`PUT`) | `Replace` | `Replace FAQ Entry` |
+| Remove a resource | `Delete` | `Delete Screenshot` |
+| Put an item in or take it out of a relation | `Add` / `Remove` | `Add User Friend` |
+| Send or receive a file | `Upload` / `Download` | `Download Score Replay` |
+| Follow a live resource (Server-Sent Events) | `Stream` | `Stream Room` |
+| Begin or end a process | `Start` / `Abort` / `Close` | `Start Room Round` |
+
+A domain action with its own word keeps it (`Sign In`, `Kick Room Player`, `Ban Room Player`, `Silence User`,
+`Recalculate Score Performance`). `Get Users` is never a title: a collection is `List` or `Search`.
+
+What the endpoint does in a sentence belongs to the description. Do not describe storage, frameworks, services, or
+internal mechanisms.
 
 #### Description
 
-Use Markdown paragraphs in this order:
+The description adds the business context the rest of the operation cannot show. English Markdown, short.
 
-1. what the endpoint provides
-2. important special cases
-3. related or live endpoints
-4. important errors
+* Say what the operation is for and how it behaves in business terms.
+* Write only what the summary, parameters, schemas, responses (every error code is listed there) and security do not
+  already show; never repeat them.
+* Prefer, when they apply: **Preconditions**, **Business Rules**, **Behavior**, **Side Effects**, **Constraints**,
+  **Special Cases**. Use them as bold labels over bullet lists when there is more than one point; there is no fixed
+  template, so leave out what does not apply.
+* Write only what the implementation guarantees; nothing guessed.
+* Use the same terms as the rest of the API (user, room, creator, referee, host, beatmapset, ...).
+* With nothing useful to add, keep it to one sentence or leave it out.
 
-Do not restate information already represented by the OpenAPI schema, such as the HTTP method, path, ordinary parameter definitions, or declared response type.
+```csharp
+.WithSummary("Kick Room Player")
+.WithDescription("""
+                 Removes a player from a tournament room.
+
+                 **Business Rules**
+                 - Only the creator and the referees can kick; a user with the Tournament privilege can in every tournament room.
+                 - The creator and the referees cannot be kicked.
+
+                 **Side Effects**
+                 - The player leaves the room and their slot opens.
+                 """)
+```
 
 Prefer raw strings for multi-paragraph descriptions.
 
@@ -665,7 +704,9 @@ The generated OpenAPI schema must describe the same contract that the runtime re
 
 Do not manually work around the envelope in individual routes without first checking the API middleware and schema transformation rules.
 
-See [`docs/for-client/api/response-envelope.md`](docs/for-client/api/response-envelope.md).
+Clients read the HTTP API only through the generated reference served with Scalar (`/docs/api`); its introduction is
+`Basil.Host.Rest/Http/ApiOverview.md` and every route declares its answers and errors in code. There is no hand-written
+client reference. See [`docs/for-developers/response-envelope.md`](docs/for-developers/response-envelope.md).
 
 #### User-visible enums
 

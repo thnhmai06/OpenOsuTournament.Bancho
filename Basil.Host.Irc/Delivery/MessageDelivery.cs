@@ -28,7 +28,7 @@ internal sealed class MessageDelivery(IrcClients clients, IOptions<IrcOptions> o
 		CancellationToken ct)
 	{
 		var (channel, message) = (notification.Channel, notification.Message);
-		foreach (var connection in await channel.RecipientsAsync(notification, ct))
+		foreach (var connection in channel.Members)
 		{
 			if (clients.Find(connection) is not { } session) continue;
 			if (ReferenceEquals(connection, notification.Actor) && !session.Has("echo-message")) continue;

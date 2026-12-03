@@ -18,8 +18,7 @@ internal sealed class RestPipeline(RequestDelegate next)
 		if (hub.Stopping)
 		{
 			context.Response.Headers.RetryAfter = RetryAfterWhileStopping;
-			await Api.Error(StatusCodes.Status503ServiceUnavailable, "shuttingDown", "The server is shutting down.")
-				.ExecuteAsync(context);
+			await Api.Error(RestErrors.ShuttingDown).ExecuteAsync(context);
 			return;
 		}
 
@@ -48,17 +47,15 @@ internal sealed class RestPipeline(RequestDelegate next)
 	{
 		context.Response.Clear();
 		var status = ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status400BadRequest;
-		return Api.Error(status, status == StatusCodes.Status413PayloadTooLarge ? "tooLarge" : "invalid",
-				"The request could not be read: a parameter or the body is malformed or out of range.")
-			.ExecuteAsync(context);
+		var error = status == StatusCodes.Status413PayloadTooLarge ? RestErrors.TooLarge : RestErrors.Malformed with { Status = status };
+		return Api.Error(error).ExecuteAsync(context);
 	}
 
 	private static async Task FailAsync(HttpContext context, ILogger<RestPipeline> logger, Exception ex)
 	{
 		logger.LogError(ex, "✗ fail route {Route}", context.GetEndpoint()?.DisplayName ?? "an unknown route");
 		context.Response.Clear();
-		await Api.Error(StatusCodes.Status500InternalServerError, "internalError", "Internal server error.")
-			.ExecuteAsync(context);
+		await Api.Error(RestErrors.Internal).ExecuteAsync(context);
 	}
 }
 

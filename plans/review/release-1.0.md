@@ -829,8 +829,10 @@ For the owner (2026-12-02, from the W17 triage). None blocks W18 to W22.
   Server-wide: concurrency caps per class unchanged, shed at 0.9, registration 100 per hour, login 5 failures per
   15 minutes then 15 minutes locked. nginx: no per-address request rate on the bancho host, 200 HTTP and 100 IRC
   connections per address, the menu body limit raised to 10 MB.
-* **Q19 (Pass 3 ambiguities).** Open: search-set status numbering, `{cs:` casing, RoomId in invite links and normal
-  room channel names (it must appear there; the glossary changes), presence Supporter bit (answered by Q17).
+* **Q19 (Pass 3 ambiguities).** Answered 2026-12-03: search-set writes the status as bancho.py (osu!api numbering, as
+  develop already does); the direct difficulty is written as `main` did (`{CS: 4 / OD: 8 / AR: 9 / HP: 5}`); RoomId
+  appears in the invite link and channel name of a normal room, and the glossary says so; search-set hides hidden sets
+  like the other osu!direct lines; presence Supporter bit answered by Q17.
 
 ## Roadmap
 
@@ -849,7 +851,7 @@ deferred by the owner; no `v1.0.0` tag is made by an agent.
 | W22 | `!silence` and `!unsilence` for Moderators on users under them, no remote control (`!mp in` and the seated-room fallback gone; a room command works only in its room's channel), `make`/`makeprivate`/`join` refused in a room channel, `listbans`, chains with `&&`, `;`, parentheses and tiers (settings merged into one change, people changes all or none), authorization before lookup, one-message help, strict `!mp mods`, invites to a player without an osu! client refused, replies name a tournament room by its match id. Command chains removed afterwards (owner 2026-12-02, Q9). | F-009, F-026 (bot) |
 | W23 (A, B, C, D) | One load threshold 0.9, a `getscores` class (300/min, 32 at once), `Tournament` ×4 only on tournament multiplayer routes, authorization before the body on five routes, per-route errors in OpenAPI, multi-line IRC actions, `RestOptions` bound, `ContentReference.TryParse` without exceptions, `Api` clock, session `types` named, IRC reference example, F-032 checked, F-037 closed; console check failures shown, unused dashboard output removed, release notes from GitHub, docs brought to the stories (W24: SPEC-3, a tourney client watching several players) | F-026 (routes), F-032, F-037, F-067 (part), F-083, F-084 (part), F-085, F-120, F-126, E8 (part) |
 | W23 | Capacity and Gateway (stories decision 15) and every leftover: a) Core: F-083, F-084, F-085; b) hosts: F-026 (routes), F-067, the IRC multi-line action; c) operation: F-036, F-037, F-102, F-120 (after Q1 to Q4); d) documentation: E8.11 and the "Documents to update" rows of the stories no other phase took | F-026, F-036, F-037, F-067, F-083 to F-085, F-102, F-120, F-126, E8.11 |
-| W24 | Spec audit Pass 2 and Pass 3 (`spec-audit.md`) on the new code, then one batch of fixes | F-161 on |
+| W24 | Spec audit Pass 2 and Pass 3 (`spec-audit.md`) on the new code (F-161 to F-189), then the fixes: no command chains; Owner passes every lock and manages a normal room as host; staff read private matches; six per-user allowances, `Tournament` ×4, a token on every API route; tourney clients chat; staff-only invite and password in tournament rooms; wire fixes as bancho.py (invite link, MatchComplete, packet 94, beatmap info, leaderboard, search-set `b`/`c`, menu icon, autojoin channels); rooms hidden over IRC from those who may not view them; `#announce`; blocks on private messages only; hidden sets served by id; `!mp private on\|off`; refusal texts. Open: F-175/F-180 against a real client. Container check run 2026-12-03 (1458 registrations resolve, no cycle); six events have no handler since before W17: `BeatmapsetImported`, `BeatmapsetDeleted`, `LobbyWatcherLeft`, `RoomRoundPlayerLoaded`, `RoomRoundPlayerCompleted`, `ChannelOpened` | F-161 to F-189 except F-172, F-174 (kept, Q15) |
 | W25 | Deferred. The seven test projects (below), the OpenAPI check (F-021), the load test to the ceiling and P1's remaining tuning, F-125 and F-129, real clients behind nginx on a LAN and behind Cloudflare, the dashboard in a real terminal (F-038, F-046, F-047, F-049, F-071 to F-074, F-076), F-054 and F-058, F-128, F-131, the release criteria | |
 
 ### W25 detail: the core tests (plan P6, D42)

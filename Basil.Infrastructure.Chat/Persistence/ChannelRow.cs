@@ -1,3 +1,4 @@
+using Basil.Domain.Users;
 using Basil.Application.Chat.Objects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -27,6 +28,11 @@ internal sealed class ChannelRowConfiguration : IEntityTypeConfiguration<Channel
 		builder.HasKey(row => row.Name);
 		builder.Property(row => row.Name).HasColumnType("citext");
 		builder.HasData(
+			new ChannelRow
+			{
+				Name = GeneralChannel.AnnounceName, Topic = "Server announcements.", WritePrivileges = (int)UserPrivileges.Moderator,
+				AutoJoin = true, Visible = true
+			},
 			new ChannelRow { Name = "#osu", Topic = "General discussion.", AutoJoin = true, Visible = true },
 			new ChannelRow
 				{ Name = GeneralChannel.LobbyName, Topic = "Multiplayer lobby discussion.", Visible = true });

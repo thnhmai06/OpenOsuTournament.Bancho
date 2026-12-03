@@ -161,5 +161,5 @@ The client repeats the polling cycle for as long as the session remains active.
 * [`authentication.md`](authentication.md): obtaining and using a session token
 * [`getting-started.md`](getting-started.md): connecting osu! stable to Basil
 * [`overview.md`](../api/overview.md): Basil's HTTP API
-* [`sse.md`](../api/sse.md): receiving match updates through Server-Sent Events
+* [`overview.md`](../api/overview.md): the HTTP API, live match updates included
 * [`osu-stable.md`](../../for-developers/osu-stable.md): server-side osu! (stable) packet handling

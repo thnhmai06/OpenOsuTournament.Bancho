@@ -10,8 +10,8 @@ internal static class VersionRoutes
 	public static void MapVersion(this RouteGroupBuilder v1)
 	{
 		v1.MapGet("/version", VersionAsync).WithTags("Version")
-			.Returns<VersionBody>().WithSummary("Get the application and ruleset versions.")
-			.WithDescription("Names the version of the server and the version of the osu! rulesets it uses.");
+			.Returns<VersionBody>().WithSummary("Get Version")
+			.WithDescription("Shows the server version and the version of the osu! rulesets it uses.");
 	}
 
 	private static async Task<IResult> VersionAsync(ISender sender, CancellationToken ct)
@@ -19,5 +19,8 @@ internal static class VersionRoutes
 		return Api.Ok(new VersionBody(AppVersion.Current, await sender.Send(new GetRulesetVersion(), ct)));
 	}
 
+	/// <summary>The versions the server runs.</summary>
+	/// <param name="App">The version of the server.</param>
+	/// <param name="Ruleset">The version of the osu! rulesets the server uses.</param>
 	internal sealed record VersionBody(string App, string Ruleset);
 }

@@ -153,6 +153,22 @@ namespace Basil.Infrastructure.Persistence.Migrations.Users
                         .HasColumnType("integer")
                         .HasColumnName("privileges");
 
+                    b.Property<int>("RankCatch")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank_catch");
+
+                    b.Property<int>("RankMania")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank_mania");
+
+                    b.Property<int>("RankStandard")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank_standard");
+
+                    b.Property<int>("RankTaiko")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank_taiko");
+
                     b.Property<DateTimeOffset?>("SilencedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("silenced_until");

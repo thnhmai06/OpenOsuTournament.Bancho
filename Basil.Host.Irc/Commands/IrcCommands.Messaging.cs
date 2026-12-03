@@ -116,9 +116,9 @@ internal sealed partial class IrcCommands
 		}
 	}
 
-	private Channel? Resolve(string name)
+	private Channel? Resolve(string name, Session viewer)
 	{
-		return name.StartsWith("#spec_", StringComparison.OrdinalIgnoreCase) ? null : server.FindChannel(name);
+		return name.StartsWith("#spec_", StringComparison.OrdinalIgnoreCase) ? null : server.FindChannel(name, viewer);
 	}
 
 	private async Task<User?> FindUserAsync(string nick, CancellationToken ct)
@@ -196,7 +196,7 @@ internal sealed partial class IrcCommands
 			other.Deliver(line);
 	}
 
-	private void Management(IrcSocket session, IrcMessage message)
+	private void Management(IrcSocket session, Session actor, IrcMessage message)
 	{
 		if (message.Parameters.Count < 2)
 		{
@@ -205,7 +205,7 @@ internal sealed partial class IrcCommands
 		}
 
 		var channel = message.Command == IrcVerb.Kick ? message.Parameters[0] : message.Parameters[1];
-		if (!channel.StartsWith('#') || Resolve(channel) is null)
+		if (!channel.StartsWith('#') || Resolve(channel, actor) is null)
 			session.Numeric(IrcNumericReply.ErrNoSuchChannel, channel, replies.Text(IrcReply.NoSuchChannel));
 		else
 			session.Numeric(IrcNumericReply.ErrChanOPrivsNeeded, channel, replies.Text(IrcReply.NoManagement));
@@ -220,7 +220,7 @@ internal sealed partial class IrcCommands
 		}
 
 		var name = message.Parameters[0];
-		if (Resolve(name) is not { } channel)
+		if (Resolve(name, actor) is not { } channel)
 		{
 			session.Numeric(IrcNumericReply.ErrNoSuchChannel, name, replies.Text(IrcReply.NoSuchChannel));
 			return;
@@ -245,7 +245,7 @@ internal sealed partial class IrcCommands
 		var target = message.Parameters[0];
 		if (target.StartsWith('#'))
 		{
-			if (Resolve(target) is not { } channel)
+			if (Resolve(target, actor) is not { } channel)
 				session.Numeric(IrcNumericReply.ErrNoSuchChannel, target, replies.Text(IrcReply.NoSuchChannel));
 			else if (message.Parameters.Count == 1)
 				session.NumericPlain(IrcNumericReply.RplChannelModeIs, channel.Name, "+");
