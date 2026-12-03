@@ -21,7 +21,7 @@ internal interface IRoomLobbyPort
 
 	void Emptied(Room room);
 
-	void Close(Room room, UserRecord? actor);
+	void Close(Room room, UserRecord? actor, bool serverStopped);
 
 	bool TryClaim(StableSession player, Room room);
 

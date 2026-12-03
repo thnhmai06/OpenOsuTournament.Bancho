@@ -18,7 +18,8 @@ public sealed record LobbyRoomClosed(
 	Room Room,
 	UserRecord? Actor,
 	IReadOnlyList<StableSession> Evicted,
-	Round? AbortedRound)
+	Round? AbortedRound,
+	bool ServerStopped = false)
 	: LobbyEvent;
 
 public sealed record LobbyConnectionReleased(Session Session) : LobbyEvent;

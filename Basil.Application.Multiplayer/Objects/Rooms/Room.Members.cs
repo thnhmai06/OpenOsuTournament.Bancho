@@ -141,11 +141,11 @@ public sealed partial class Room
 		}
 	}
 
-	internal RoomActionResult Close(UserRecord? actor)
+	internal RoomActionResult Close(UserRecord? actor, bool serverStopped = false)
 	{
 		using (Enter())
 		{
-			if (!IsClosed) Context.Lobby.Close(this, actor);
+			if (!IsClosed) Context.Lobby.Close(this, actor, serverStopped);
 			return RoomActionResult.Ok;
 		}
 	}
