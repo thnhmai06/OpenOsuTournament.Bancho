@@ -60,7 +60,8 @@ A post is a message to one channel. The rules apply in this order, and the first
 6. For a private message, the recipient's settings and silence apply, below.
 
 The text must not be empty, and may hold no control character other than tab and line breaks; either breaks a rule of the
-domain and is an error, not an outcome. A text longer than 2000 characters is cut and the message is marked as cut. A
+domain and is an error, not an outcome. A text longer than 2000 characters is cut and the message is marked as cut. The osu! host cuts a message from the game
+client to 450 characters before it gets here, and an IRC line is bounded by its own length. A
 message can be a notice or an action (what `/me` sends). Chat keeps no history: a message is delivered to who is in the
 channel when it is posted and then forgotten.
 

@@ -73,7 +73,8 @@ name prefixed with `-` turns one off. A request with any unknown capability is r
 ## Lines and messages
 
 A line may carry up to 8191 bytes of tags and 512 bytes of body. A longer line, or a body over 512 bytes, is answered
-`417` and dropped. A chat message longer than 450 characters is cut to 450, as it is for the osu! client. A message may
+`417` and dropped, so a chat message from IRC is bounded by the line; the osu! client's own limit of 450 characters does
+not apply here. A message may
 hold line breaks that a line cannot, so every message the server delivers (chat, BasilBot replies, away replies) is split
 at line breaks into one `PRIVMSG` or `NOTICE` per non-empty line, and a line longer than 400 bytes is split further
 without cutting a character. A client that does not read what it is sent is disconnected once more than 4096 lines or about a million
