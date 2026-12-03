@@ -33,6 +33,8 @@ internal static class MatchRoutes
 				new StreamEvent("bundle", typeof(MatchEntryView),
 					"What happened since the previous bundle, oldest first, sent up to once a second: rounds started, aborted and decided, scores, people joining, leaving and being removed, referee and host changes, and changes of the room's settings. A round is sent whole each time it changes, so a client replaces the round with the same `index`. A `closed` entry ends the stream.",
 					true))
+			.AnswersEmpty(StatusCodes.Status204NoContent,
+				"The match has ended and the client already has its last entry (`Last-Event-ID`); a browser stops reconnecting.")
 			.WithSummary("Stream Match Report")
 			.WithDescription("""
 			                 Follows the report of one match: its rounds, scores and events.
@@ -41,7 +43,7 @@ internal static class MatchRoutes
 
 			                 - A running match keeps the stream open until it ends.
 			                 - An ended match sends its report once and closes the stream.
-			                 - Reconnecting to an ended match with the `Last-Event-ID` of its last entry is answered with 204, which stops a browser from reconnecting.
+			                 - A client that reconnects to an ended match it has fully read gets no content, so it stops reconnecting.
 
 			                 **Business Rules**
 

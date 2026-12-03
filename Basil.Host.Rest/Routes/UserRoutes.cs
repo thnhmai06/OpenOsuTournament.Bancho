@@ -142,7 +142,7 @@ internal static class UserRoutes
 			                 - The same rules as uploading an avatar apply, including the profile lock.
 
 			                 **Special Cases**
-			                 - A user with no picture of their own is answered with 404.
+			                 - A user without a picture of their own has nothing to delete.
 			                 """);
 
 		token.MapGet("/{id:int}/sessions", ListSessionsAsync).Admitted(WorkClass.Listing)

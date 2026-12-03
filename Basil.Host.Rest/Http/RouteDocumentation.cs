@@ -55,6 +55,15 @@ public static class ResponseExtensions
 		return builder.WithMetadata(new SettingsShape(all));
 	}
 
+	/// <summary>Declares an answer with no body besides the success answer, such as a <c>204</c>.</summary>
+	/// <param name="builder">The route.</param>
+	/// <param name="status">The status of the answer.</param>
+	/// <param name="description">When the route gives it.</param>
+	public static RouteHandlerBuilder AnswersEmpty(this RouteHandlerBuilder builder, int status, string description)
+	{
+		return builder.WithMetadata(new ResponseEmpty(status, description));
+	}
+
 	/// <summary>Declares the multipart form the route reads.</summary>
 	public static RouteHandlerBuilder TakesForm(this RouteHandlerBuilder builder, params FormField[] fields)
 	{
@@ -107,6 +116,8 @@ public sealed record ResponseFile(string Description, IReadOnlyList<string> Cont
 public sealed record ResponseRedirect(string Description);
 
 public sealed record SettingsShape(bool All);
+
+public sealed record ResponseEmpty(int Status, string Description);
 
 public sealed record RequestForm(IReadOnlyList<FormField> Fields);
 

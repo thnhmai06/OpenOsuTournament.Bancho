@@ -153,7 +153,7 @@ internal static class MenuRoutes
 			                 - Only a Moderator or Owner can clear the icon.
 
 			                 **Special Cases**
-			                 - An icon that has neither picture nor link is answered with 404.
+			                 - An icon with neither picture nor link has nothing to clear.
 			                 """);
 	}
 

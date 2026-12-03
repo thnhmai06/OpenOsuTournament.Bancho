@@ -135,6 +135,10 @@ internal static class OpenApiSetup
 						}
 					};
 
+				foreach (var empty in metadata.OfType<ResponseEmpty>())
+					operation.Responses[empty.Status.ToString(CultureInfo.InvariantCulture)] =
+						new OpenApiResponse { Description = empty.Description };
+
 				var settings = metadata.OfType<SettingsShape>().FirstOrDefault() is { } shape
 					? await SettingsSchemaAsync(context, shape.All, false, ct)
 					: null;
