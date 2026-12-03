@@ -665,7 +665,9 @@ The generated OpenAPI schema must describe the same contract that the runtime re
 
 Do not manually work around the envelope in individual routes without first checking the API middleware and schema transformation rules.
 
-See [`docs/for-client/api/response-envelope.md`](docs/for-client/api/response-envelope.md).
+Clients read the HTTP API only through the generated reference served with Scalar (`/docs/api`); its introduction is
+`Basil.Host.Rest/Http/ApiOverview.md` and every route declares its answers and errors in code. There is no hand-written
+client reference. See [`docs/for-developers/response-envelope.md`](docs/for-developers/response-envelope.md).
 
 #### User-visible enums
 

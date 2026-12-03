@@ -114,6 +114,6 @@ The hub then ends the streams. The final event is not delayed to the next tick.
 
 ## See also
 
-* [`../for-client/api/sse.md`](../for-client/api/sse.md) — client-facing SSE usage
+* [`ApiOverview.md`](../../Basil.Host.Rest/Http/ApiOverview.md) — the client-facing stream rules, shown in the API reference
 * [`multiplayer.md`](multiplayer.md) — match report and room state
 * [`architecture.md`](architecture.md) — transports and the dependency rule

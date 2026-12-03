@@ -128,9 +128,8 @@ When two documents disagree, the authoritative document wins.
 | Beatmap ingestion                                      | [`for-developers/beatmap-ingestion.md`](for-developers/beatmap-ingestion.md) |
 | Multiplayer behavior                                   | [`for-developers/multiplayer.md`](for-developers/multiplayer.md)       |
 | Database and persistence                               | [`for-developers/database.md`](for-developers/database.md)             |
-| API response envelope (client wire format)             | [`for-client/api/response-envelope.md`](for-client/api/response-envelope.md) |
+| HTTP API reference for clients (served with Scalar)    | [`for-client/api/overview.md`](for-client/api/overview.md)             |
 | API response envelope (server implementation)          | [`for-developers/response-envelope.md`](for-developers/response-envelope.md) |
-| Live HTTP streams (SSE) for clients                    | [`for-client/api/sse.md`](for-client/api/sse.md)                       |
 | Live HTTP streams (SSE) server design                  | [`for-developers/sse.md`](for-developers/sse.md)                       |
 | Testing policy                                         | [`for-developers/testing.md`](for-developers/testing.md)               |
 | Logging                                                | [`for-developers/logging.md`](for-developers/logging.md)               |
