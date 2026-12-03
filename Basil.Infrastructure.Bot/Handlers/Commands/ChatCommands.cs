@@ -75,7 +75,7 @@ internal sealed class ChatCommands(
 		return false;
 	}
 
-	private static async Task<bool> HandleHelpAsync(CommandContext context, IReadOnlyList<string> args,
+	private async Task<bool> HandleHelpAsync(CommandContext context, IReadOnlyList<string> args,
 		CancellationToken ct)
 	{
 		if (args.Count == 0)
@@ -89,16 +89,16 @@ internal sealed class ChatCommands(
 			return true;
 		}
 
-		var topic = args[0].TrimStart('!').ToLowerInvariant();
+		var topic = StripPrefix(args[0]).ToLowerInvariant();
 		if (topic == "mp")
 		{
 			await context.SayPrivately(MpCommands.HelpList(context.Replies), ct);
 			return true;
 		}
 
-		if (CommandCatalog.Line(context.Replies, topic) is not { } line)
+		if (CommandCatalog.Line(context.Replies, topic, Prefix) is not { } line)
 		{
-			await context.ReplyPrivately(BotReply.BotUnknownCommand, new { command = args[0].TrimStart('!') }, ct);
+			await context.ReplyPrivately(BotReply.BotUnknownCommand, new { command = StripPrefix(args[0]) }, ct);
 			return false;
 		}
 

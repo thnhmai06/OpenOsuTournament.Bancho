@@ -7,6 +7,7 @@ using Basil.Application.Multiplayer.Messages;
 using Room = Basil.Application.Multiplayer.Objects.Rooms.Room;
 using Basil.Application.Multiplayer.Registry;
 using Basil.Application.Users.Persistence;
+using Basil.Application.Shared.Settings;
 using Basil.Domain.Chat;
 using Basil.Domain.Game;
 using Basil.Domain.Multiplayer.Room;
@@ -19,7 +20,8 @@ internal sealed partial class MpCommands(
 	Lobby lobby,
 	IUserRepository users,
 	IBeatmapRepository beatmaps,
-	ISender sender)
+	ISender sender,
+	ISettingsRepository settings)
 {
 	public async Task<bool> ExecuteAsync(CommandContext context, IReadOnlyList<string> args,
 		CancellationToken ct)
@@ -82,12 +84,12 @@ internal sealed partial class MpCommands(
 		}
 	}
 
-	private static string Help(IReplies<BotReply> replies, IReadOnlyList<string> args)
+	private string Help(IReplies<BotReply> replies, IReadOnlyList<string> args)
 	{
 		if (args.Count == 0) return HelpList(replies);
 
 		var subcommand = args[0].ToLowerInvariant();
-		return CommandCatalog.Line(replies, "mp " + subcommand) ??
+		return CommandCatalog.Line(replies, "mp " + subcommand, settings.Current.Bot.CommandPrefix) ??
 		       replies.Text(BotReply.MpUnknownMpSubcommand, new { subcommand = args[0] });
 	}
 
