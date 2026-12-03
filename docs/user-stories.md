@@ -476,8 +476,10 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
     private tournament room and match. `owner`, 2026-12-03
 23. Rank is a stored value, one integer from 0 per game mode (0 shows no rank, duplicates allowed), set by hand by
     `Moderator` or the console on any account but BasilBot's, and searchable (`rank:`, `mode:`). Name, country and
-    avatar are changed by the account itself, by `Moderator` or by the console; on a staff account (BasilBot included,
-    which holds `Moderator`) the actor also needs `Owner` (item 10). `owner`, 2026-12-03
+    avatar are changed by the account itself, by `Moderator` or by the console; on a staff account (BasilBot included)
+    the actor also needs `Owner` (item 10). `owner`, 2026-12-03
+25. BasilBot holds every privilege. It is the server's representative account, never an actor, so its privileges only
+    decide how clients show it; a command typed to it runs with the typist's privileges. `owner`, 2026-12-03
 24. Per-user allowances are set per privilege: each category (actions, reads, chat, uploads, streams) has one window,
     each privilege a count; an empty count takes the Player's, a count of 0 or less is unlimited, and an account gets
     the highest count among its privileges (unlimited wins). Player has every count. Defaults: Tournament four times
