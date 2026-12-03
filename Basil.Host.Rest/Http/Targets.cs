@@ -71,7 +71,7 @@ public static class Targets
 			}
 			catch (JsonException)
 			{
-				return (null, Api.Invalid("The body is not valid JSON."));
+				return (null, Api.Error(RestErrors.BodyNotJson));
 			}
 		}
 	}

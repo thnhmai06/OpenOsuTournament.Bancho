@@ -17,29 +17,52 @@ internal static class ContentRoutes
 	public static void MapContent(this RouteGroupBuilder v1)
 	{
 		var settings = v1.MapGroup("/settings").WithTags("Settings");
-		settings.MapGet("/", GetAllAsync).Returns<object>().WithSummary("Get the server settings.")
-			.WithDescription("Needs the Developer privilege. Groups every setting by category; the same groups are available one at a time through `GET /v1/settings/{category}`.");
-		settings.MapGet("/{category}", GetCategoryAsync).Returns<object>().WithSummary("Get a settings category.")
-			.WithDescription("Needs the Developer privilege. A category that does not exist is answered with 404.");
+		settings.MapGet("/", GetAllAsync).Returns<object>().Refuses(ServerActionResult.Denied)
+			.WithSummary("Get the server settings.")
+			.WithDescription("""
+			                 Needs the Moderator, Developer or Owner privilege. Groups every setting by category; the same groups are available one at a time through `GET /v1/settings/{category}`.
+			                 """);
+		settings.MapGet("/{category}", GetCategoryAsync).Returns<object>().Refuses(ServerActionResult.Denied)
+			.Fails(RestErrors.NoSuchSettingsCategory)
+			.WithSummary("Get a settings category.")
+			.WithDescription("""
+			                 Needs the Moderator, Developer or Owner privilege.
+			                 """);
 		settings.MapPatch("/{category}", PatchCategoryAsync)
-			.Takes<object>().Returns<object>().WithSummary("Update a settings category.")
-			.WithDescription(
-				"The body holds only the fields to change; nested objects are merged. The change applies at once, except that rate limits already counting a caller keep their old limit until they expire.");
+			.Takes<object>().Returns<object>().Refuses(ServerActionResult.Denied)
+			.Fails(RestErrors.NoSuchSettingsCategory, RestErrors.SettingsInvalid)
+			.WithSummary("Update a settings category.")
+			.WithDescription("""
+			                 The body holds only the fields to change; nested objects are merged. The change applies at once, except that rate limits already counting a caller keep their old limit until they expire.
+
+			                 A Moderator can change the sections about people (account, profile and room locks, sign-in, registration, request and stream limits), a Developer the technical sections, and an Owner both. A change that touches a section the caller may not change is refused with 403.
+			                 """);
 
 		v1.MapPost("/announce", AnnounceAsync).WithTags("Announcements")
-			.Takes<AnnounceRequest>().Returns<AnnounceResponse>().WithSummary("Create an announcement.")
-			.WithDescription(
-				"The text in `text` goes to the users listed in `to`, or to everyone online when `to` is empty or absent. The answer counts the users it reached. A user in `to` that does not exist is answered with 404.");
+			.Takes<AnnounceRequest>().Returns<AnnounceResponse>().Refuses(ServerActionResult.Denied)
+			.Fails(RestErrors.TextRequired, RestErrors.NoSuchRecipient)
+			.WithSummary("Create an announcement.")
+			.WithDescription("""
+			                 Needs the Moderator privilege. The text in `text` goes to the users listed in `to`, or to everyone online when `to` is empty or absent. The answer counts the users it reached.
+
+			                 When a user in `to` does not exist, the answer is 404 and names the first such user.
+			                 """);
 
 		var screenshots = v1.MapGroup("/screenshots").WithTags("Screenshots");
 		screenshots.MapGet("/", ListScreenshotsAsync).Admitted(WorkClass.Listing)
-			.ReturnsList<ScreenshotView>().WithSummary("List screenshots.")
-			.WithDescription("Needs the Moderator privilege. Each item names a screenshot, which `DELETE /v1/screenshots/{id}` removes.");
-		screenshots.MapDelete("/{id}", DeleteScreenshotAsync).WithSummary("Delete a screenshot.")
-			.WithDescription("Needs the Moderator privilege. A screenshot that does not exist is answered with 404.");
+			.Returns<IReadOnlyList<ScreenshotView>>().Refuses(ServerActionResult.Denied)
+			.WithSummary("List screenshots.")
+			.WithDescription("""
+			                 Needs the Moderator privilege. Each item names a screenshot, which `DELETE /v1/screenshots/{id}` removes.
+			                 """);
+		screenshots.MapDelete("/{id}", DeleteScreenshotAsync)
+			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound).WithSummary("Delete a screenshot.")
+			.WithDescription("""
+			                 Needs the Moderator privilege.
+			                 """);
 	}
 
-	private static async Task<IResult> GetAllAsync(HttpContext context, ISender sender)
+	internal static async Task<IResult> GetAllAsync(HttpContext context, ISender sender)
 	{
 		var (result, settings) = await sender.Send(new GetSettings(context.Session()), context.RequestAborted);
 		return result == ServerActionResult.Ok
@@ -47,22 +70,24 @@ internal static class ContentRoutes
 			: result.Refusal();
 	}
 
-	private static async Task<IResult> GetCategoryAsync(HttpContext context, string category, ISender sender)
+	/// <param name="category">The name of a settings category: <c>general</c>, <c>locks</c>, <c>sessions</c>, <c>rateLimits</c>, <c>uploads</c>, <c>beatmaps</c>, <c>multiplayer</c>, <c>rooms</c>, <c>bot</c> or <c>cors</c>.</param>
+	internal static async Task<IResult> GetCategoryAsync(HttpContext context, string category, ISender sender)
 	{
 		var (result, settings) = await sender.Send(new GetSettings(context.Session()), context.RequestAborted);
 		if (result != ServerActionResult.Ok) return result.Refusal();
 
 		return SettingsCategories.Exists(category)
 			? Api.Ok(SettingsCategories.Get(category, settings!))
-			: Api.NotFound("No such settings category.");
+			: Api.Error(RestErrors.NoSuchSettingsCategory);
 	}
 
-	private static async Task<IResult> PatchCategoryAsync(HttpContext context, string category, ISender sender)
+	/// <param name="category">The name of a settings category: <c>general</c>, <c>locks</c>, <c>sessions</c>, <c>rateLimits</c>, <c>uploads</c>, <c>beatmaps</c>, <c>multiplayer</c>, <c>rooms</c>, <c>bot</c> or <c>cors</c>.</param>
+	internal static async Task<IResult> PatchCategoryAsync(HttpContext context, string category, ISender sender)
 	{
 		var actor = context.Session();
 		var (read, _) = await sender.Send(new GetSettings(actor), context.RequestAborted);
 		if (read != ServerActionResult.Ok) return read.Refusal();
-		if (!SettingsCategories.Exists(category)) return Api.NotFound("No such settings category.");
+		if (!SettingsCategories.Exists(category)) return Api.Error(RestErrors.NoSuchSettingsCategory);
 
 		var (patch, refused) = await context.ReadBodyAsync<JsonObject>();
 		if (refused is not null) return refused;
@@ -79,11 +104,11 @@ internal static class ContentRoutes
 		catch (Exception ex) when (ex is ArgumentException or JsonException or InvalidOperationException
 			                           or FormatException)
 		{
-			return Api.Invalid("The settings are not valid.");
+			return Api.Error(RestErrors.SettingsInvalid);
 		}
 	}
 
-	private static async Task<IResult> AnnounceAsync(HttpContext context, ISender sender)
+	internal static async Task<IResult> AnnounceAsync(HttpContext context, ISender sender)
 	{
 		var actor = context.Session();
 		if (await sender.Send(new MayAnnounce(actor), context.RequestAborted) is
@@ -93,7 +118,7 @@ internal static class ContentRoutes
 		var (request, refused) = await context.ReadBodyAsync<AnnounceRequest>();
 		if (refused is not null) return refused;
 
-		if (string.IsNullOrWhiteSpace(request!.Text)) return Api.Invalid("text is required.");
+		if (string.IsNullOrWhiteSpace(request!.Text)) return Api.Error(RestErrors.TextRequired);
 
 		if (request.To is not { Length: > 0 } ids)
 		{
@@ -104,10 +129,10 @@ internal static class ContentRoutes
 		var (some, count, missing) = await sender.Send(new NotifyUsers(actor, request.Text, ids), context.RequestAborted);
 		if (some != ServerActionResult.Ok) return some.Refusal();
 
-		return missing.Count > 0 ? Api.NotFound($"No such user: {missing[0]}.") : Api.Ok(new AnnounceResponse(count));
+		return missing.Count > 0 ? Api.Error(RestErrors.NoSuchRecipient with { Text = $"No such user: {missing[0]}." }) : Api.Ok(new AnnounceResponse(count));
 	}
 
-	private static async Task<IResult> ListScreenshotsAsync(HttpContext context, ISender sender)
+	internal static async Task<IResult> ListScreenshotsAsync(HttpContext context, ISender sender)
 	{
 		var (result, list) = await sender.Send(new ListScreenshots(context.Session()), context.RequestAborted);
 		return result == ServerActionResult.Ok
@@ -115,12 +140,18 @@ internal static class ContentRoutes
 			: result.Refusal();
 	}
 
-	private static async Task<IResult> DeleteScreenshotAsync(HttpContext context, string id, ISender sender)
+	/// <param name="id">The id of the screenshot, as the list gives it.</param>
+	internal static async Task<IResult> DeleteScreenshotAsync(HttpContext context, string id, ISender sender)
 	{
 		return (await sender.Send(new DeleteScreenshot(context.Session(), id), context.RequestAborted)).Answer();
 	}
 
+	/// <summary>An announcement to send.</summary>
+	/// <param name="Text">What the announcement says.</param>
+	/// <param name="To">The ids of the users to send it to; everyone online when empty or absent.</param>
 	public sealed record AnnounceRequest(string? Text, int[]? To);
 
+	/// <summary>Who an announcement reached.</summary>
+	/// <param name="Sent">The number of users it reached.</param>
 	public sealed record AnnounceResponse(int Sent);
 }

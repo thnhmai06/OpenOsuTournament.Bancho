@@ -17,13 +17,16 @@ internal static class AuthRoutes
 	public static void MapAuth(this RouteGroupBuilder v1)
 	{
 		var auth = v1.MapGroup("/auth").WithTags("Auth");
-		auth.MapPost("/login", LoginAsync).Takes<LoginRequest>().Returns<LoginResponse>(201).WithSummary("Create a session.")
+		auth.MapPost("/login", LoginAsync).Takes<LoginRequest>().Returns<LoginResponse>(201)
+			.Fails(RestErrors.UsernameAndPasswordRequired, RestErrors.LoginRejected, RestErrors.AlreadyOnline,
+				RestErrors.TooManyLoginAttempts)
+			.WithSummary("Create a session.")
 			.WithDescription("""
 			                 Signs in with `username` and `password` and returns a Bearer token, which is shown only in this response. To learn the id of the signed-in user later, call `GET /v1/auth/session`.
 
 			                 Every sign-in creates a new session; it never replaces another API session of the account, and it expires after 8 hours without a request.
 
-			                 A wrong username or password, or an account that cannot sign in, is answered with 401. Repeated wrong passwords for the same address and account, or from one address, are answered with 429.
+			                 Repeated wrong passwords for the same address and account, or from one address, are answered with 429 and a `Retry-After` header.
 			                 """);
 		auth.MapPost("/logout", LogoutAsync).RequireToken()
 			.WithSummary("Delete the current session.")
@@ -35,7 +38,7 @@ internal static class AuthRoutes
 				return Api.Ok(new SessionView(session.Record.Id, session.Record.Value.User.Id, session.Record.Value.StartedAt, connection.ExpiresAt));
 			}).RequireToken()
 			.Returns<SessionView>().WithSummary("Get the current session.")
-			.WithDescription("Names the signed-in user.");
+			.WithDescription("Names the signed-in user and says when the session expires.");
 	}
 
 	private static async Task<IResult> LoginAsync(HttpContext context, SessionRegistry registry,
@@ -45,7 +48,7 @@ internal static class AuthRoutes
 		if (refused is not null) return refused;
 
 		if (string.IsNullOrEmpty(request!.Username) || string.IsNullOrEmpty(request.Password))
-			return Api.Invalid("username and password are required.");
+			return Api.Error(RestErrors.UsernameAndPasswordRequired);
 
 		context.Response.Headers.CacheControl = "no-store";
 
@@ -55,7 +58,7 @@ internal static class AuthRoutes
 		if (reservation is null)
 		{
 			context.Response.Headers.RetryAfter = ((int)admitted.RetryAfter.TotalSeconds).ToString();
-			return Api.Error(StatusCodes.Status429TooManyRequests, "rateLimited", "Too many attempts.");
+			return Api.Error(RestErrors.TooManyLoginAttempts);
 		}
 
 		var attempt = new LoginAttempt(request.Username, new Md5Hash(Encoding.UTF8.GetBytes(request.Password)));
@@ -64,11 +67,9 @@ internal static class AuthRoutes
 		{
 			reservation.End(result);
 			if (result.Failure is LoginFailure.AlreadyOnline)
-				return Api.Error(StatusCodes.Status409Conflict, "alreadyOnline",
-					"This account is already signed in elsewhere.");
+				return Api.Error(RestErrors.AlreadyOnline);
 
-			return Api.Error(StatusCodes.Status401Unauthorized, "invalidCredentials",
-				"The username or password is wrong, or the account cannot sign in.");
+			return Api.Error(RestErrors.LoginRejected);
 		}
 
 		var session = connection.State;
@@ -84,9 +85,22 @@ internal static class AuthRoutes
 		return result.Answer();
 	}
 
+	/// <summary>The credentials to sign in with.</summary>
+	/// <param name="Username">The name of the account.</param>
+	/// <param name="Password">The password of the account.</param>
 	public sealed record LoginRequest(string? Username, string? Password);
 
+	/// <summary>The session a sign-in created.</summary>
+	/// <param name="Token">The Bearer token of the session; it is shown only in this answer.</param>
+	/// <param name="UserId">The id of the signed-in account.</param>
+	/// <param name="SessionId">The id of the session.</param>
+	/// <param name="ExpiresAt">When the session expires if it makes no request; each request moves it later.</param>
 	public sealed record LoginResponse(string Token, int UserId, long SessionId, DateTimeOffset? ExpiresAt);
 
+	/// <summary>The session of the token that made the call.</summary>
+	/// <param name="SessionId">The id of the session.</param>
+	/// <param name="UserId">The id of the signed-in account.</param>
+	/// <param name="StartedAt">When the session began.</param>
+	/// <param name="ExpiresAt">When the session expires if it makes no request; each request moves it later.</param>
 	public sealed record SessionView(long SessionId, int UserId, DateTimeOffset StartedAt, DateTimeOffset? ExpiresAt);
 }

@@ -23,6 +23,12 @@ public static class ResponseExtensions
 		return builder.WithMetadata(new RequestBody(typeof(TBody)));
 	}
 
+	/// <summary>Declares the multipart form the route reads.</summary>
+	public static RouteHandlerBuilder TakesForm(this RouteHandlerBuilder builder, params FormField[] fields)
+	{
+		return builder.WithMetadata(new RequestForm(fields));
+	}
+
 	/// <summary>Declares the refusals of the object the route asks, value by value; a value that is <c>Denied</c> is the 403 for lack of privileges.</summary>
 	/// <param name="builder">The route.</param>
 	/// <param name="outcomes">The values of the outcome enums the route can answer with; <c>Ok</c> is not listed.</param>
@@ -63,6 +69,15 @@ public static class ResponseExtensions
 public sealed record ResponseData(Type Type, bool IsList, int Status = 200);
 
 public sealed record RequestBody(Type Type);
+
+public sealed record RequestForm(IReadOnlyList<FormField> Fields);
+
+/// <summary>One field of a multipart form.</summary>
+/// <param name="Name">The name of the field.</param>
+/// <param name="Description">What the field holds.</param>
+/// <param name="Required">Whether the route refuses a form without it.</param>
+/// <param name="IsFile">Whether the field is the uploaded file rather than text.</param>
+public sealed record FormField(string Name, string Description, bool Required = false, bool IsFile = false);
 
 public sealed record RouteRefusals(IReadOnlyList<Enum> Outcomes);
 

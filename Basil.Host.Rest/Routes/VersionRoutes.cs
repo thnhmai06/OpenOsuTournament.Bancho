@@ -19,5 +19,8 @@ internal static class VersionRoutes
 		return Api.Ok(new VersionBody(AppVersion.Current, await sender.Send(new GetRulesetVersion(), ct)));
 	}
 
+	/// <summary>The versions the server runs.</summary>
+	/// <param name="App">The version of the server.</param>
+	/// <param name="Ruleset">The version of the osu! rulesets the server uses.</param>
 	internal sealed record VersionBody(string App, string Ruleset);
 }

@@ -126,6 +126,31 @@ internal static class OpenApiSetup
 					};
 				}
 
+				if (metadata.OfType<RequestForm>().FirstOrDefault() is { } form)
+					operation.RequestBody = new OpenApiRequestBody
+					{
+						Required = true,
+						Content = new Dictionary<string, IOpenApiMediaType>
+						{
+							["multipart/form-data"] = new OpenApiMediaType
+							{
+								Schema = new OpenApiSchema
+								{
+									Type = JsonSchemaType.Object,
+									Required = new HashSet<string>(form.Fields.Where(field => field.Required)
+										.Select(field => field.Name)),
+									Properties = form.Fields.ToDictionary(field => field.Name,
+										field => (IOpenApiSchema)new OpenApiSchema
+										{
+											Type = JsonSchemaType.String,
+											Format = field.IsFile ? "binary" : null,
+											Description = field.Description
+										})
+								}
+							}
+						}
+					};
+
 				if (metadata.OfType<TokenRequired>().Any())
 				{
 					operation.Security ??= [];
