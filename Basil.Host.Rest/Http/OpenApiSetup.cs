@@ -202,6 +202,8 @@ internal static class OpenApiSetup
 					});
 				}
 
+				ApiExamples.Apply(operation, context.Description, metadata);
+
 				foreach (var (status, response) in OpenApiErrors.Responses(OpenApiErrors.Of(metadata, paged)))
 					operation.Responses[status] = response;
 			});
