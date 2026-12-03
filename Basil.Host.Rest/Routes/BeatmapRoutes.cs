@@ -48,7 +48,7 @@ internal static class BeatmapRoutes
 
 			                 **Business Rules**
 
-			                 - A hidden beatmapset is listed only to users with the Tournament, Moderator or Owner privilege.
+			                 - A hidden beatmapset is listed only to users with the Tournament or Moderator privilege.
 			                 - A hidden beatmapset can still be fetched by its id.
 			                 """);
 		sets.MapGet("/{id:int}", GetSetAsync).Returns<SetDetailView>().Fails(RestErrors.NoSuchBeatmapset)
@@ -73,8 +73,8 @@ internal static class BeatmapRoutes
 
 			                 **Preconditions**
 
-			                 - The caller is a Moderator or an Owner.
-			                 - While the beatmapsets area is locked, only an Owner can upload.
+			                 - The caller has the Moderator privilege.
+			                 - While the beatmapsets area is locked, only a Moderator can upload.
 
 			                 **Business Rules**
 
@@ -106,7 +106,7 @@ internal static class BeatmapRoutes
 
 			                 **Preconditions**
 
-			                 - The caller is a Moderator or an Owner.
+			                 - The caller has the Moderator privilege.
 
 			                 **Business Rules**
 
@@ -121,7 +121,7 @@ internal static class BeatmapRoutes
 
 			                 **Preconditions**
 
-			                 - The caller is a Moderator or an Owner.
+			                 - The caller has the Moderator privilege.
 
 			                 **Business Rules**
 

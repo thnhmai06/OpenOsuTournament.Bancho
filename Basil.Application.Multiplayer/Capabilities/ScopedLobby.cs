@@ -99,7 +99,6 @@ public readonly struct ScopedLobby
 		if (Lobby.OpenRoomOf(match) is { } room) return room.CanBeViewedBy(Actor);
 
 		return !match.Value.IsPrivate
-		       || !Lacks(UserPrivileges.Tournament)
 		       || Privileges.ReadsEveryTournamentMatch
 		       || await Lobby.Context.Matches.IsVisibleToAsync(match, Actor.Record, ct);
 	}

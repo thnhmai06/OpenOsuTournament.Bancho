@@ -28,7 +28,7 @@ internal static class RoomRoutes
 			                 **Business Rules**
 
 			                 - Rooms are ordered by the id of their match, which is also the id used everywhere else in the API.
-			                 - A private room is listed only to those who may view it: those who take part in it, Moderators and Owners.
+			                 - A private room is listed only to those who may view it: those who take part in it and users with the Tournament privilege.
 			                 """);
 		rooms.MapPost("/", CreateAsync).Takes<CreateRoomRequest>().Returns<CreatedRoomView>(201)
 			.Refuses(LobbyResult.Denied, LobbyResult.Locked, LobbyResult.TooManyRooms, LobbyResult.NoRoomId)

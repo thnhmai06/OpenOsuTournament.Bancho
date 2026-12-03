@@ -35,7 +35,7 @@ internal static class MenuRoutes
 			                 Saves the text of a FAQ entry.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can change FAQ entries.
+			                 - Only a Moderator can change FAQ entries.
 
 			                 **Special Cases**
 			                 - An entry that does not exist yet is created.
@@ -47,7 +47,7 @@ internal static class MenuRoutes
 			                 Removes a FAQ entry.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can delete entries; anyone else is refused whether or not the entry exists.
+			                 - Only a Moderator can delete entries; anyone else is refused whether or not the entry exists.
 			                 """);
 
 		var menu = v1.MapGroup("/menu").WithTags("Menu");
@@ -71,7 +71,7 @@ internal static class MenuRoutes
 			                 Adds a banner to the osu! main menu.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can add banners.
+			                 - Only a Moderator can add banners.
 			                 - `begins` and `expires` bound when the banner shows; a banner without them is always current.
 
 			                 **Constraints**
@@ -84,7 +84,7 @@ internal static class MenuRoutes
 			                 Removes a banner from the osu! main menu.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can remove banners.
+			                 - Only a Moderator can remove banners.
 			                 """);
 		menu.MapGet("/seasonals", async (ISender sender, CancellationToken ct) =>
 				Api.Ok((await sender.Send(new ListSeasonals(), ct)).Select(r => Path.GetFileName(r.Value)).ToList()))
@@ -102,7 +102,7 @@ internal static class MenuRoutes
 			                 Adds a seasonal background to the osu! client.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can add backgrounds.
+			                 - Only a Moderator can add backgrounds.
 
 			                 **Constraints**
 			                 - The image is a PNG, JPEG, GIF or WebP within the size limit for menu images.
@@ -114,7 +114,7 @@ internal static class MenuRoutes
 			                 Removes a seasonal background.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can remove backgrounds.
+			                 - Only a Moderator can remove backgrounds.
 			                 """);
 		menu.MapGet("/icon", async (ISender sender, CancellationToken ct) =>
 		{
@@ -136,7 +136,7 @@ internal static class MenuRoutes
 			                 Sets the picture and link of the osu! main menu icon.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can change the icon.
+			                 - Only a Moderator can change the icon.
 			                 - Without `image` the current picture stays; without `url` the icon has no link.
 
 			                 **Constraints**
@@ -150,7 +150,7 @@ internal static class MenuRoutes
 			                 Clears the picture and the link of the osu! main menu icon.
 
 			                 **Business Rules**
-			                 - Only a Moderator or Owner can clear the icon.
+			                 - Only a Moderator can clear the icon.
 
 			                 **Special Cases**
 			                 - An icon with neither picture nor link has nothing to clear.

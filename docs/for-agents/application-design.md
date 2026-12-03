@@ -46,8 +46,9 @@ Rules for Domain and Application objects, capabilities, events and naming. Moved
     `InvalidCountryException`, `InvalidModsException`, `InvalidRoomSettingsException`, `InvalidMessageException`,
     `EmptyMessageException`, `InvalidImageException`, `UploadTooLargeException`, `ImageDimensionsTooLargeException`,
     `InvalidSilenceException`).
-* **Account creation uses the actor's privileges, authority is the "under" rule.** An actor creates an account with
-  only privileges they hold; whether a target is under the actor is `UserAuthority.Covers`, a Domain rule.
+* **Account creation needs `Moderator`, authority over staff needs `Owner`.** An actor creates an account with
+  `Moderator`, and `Owner` besides when the account holds a staff privilege; whether the actor may act on a target is
+  `UserAuthority.Covers`, a Domain rule (a staff target needs an actor that holds `Owner`).
 * **`ConfigureAwait` is not used** anywhere in the project's source (a server has no synchronization context). Review rejects
   `ConfigureAwait(` in any project. This overrides the `code-principles` skill until the skill
   is changed.

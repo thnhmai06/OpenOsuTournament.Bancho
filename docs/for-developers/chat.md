@@ -26,7 +26,7 @@ Each kind of channel decides who may read and write it (`CanRead` and `CanWrite`
 | Kind | Read | Write |
 |---|---|---|
 | General | Effective privileges satisfy `ReadPrivileges` | Effective privileges satisfy `WritePrivileges` |
-| Room | Normal room: its people. Tournament room: whoever may view it (everyone, or the people of a private one and Moderators and Owners) | Normal room: its people. Tournament room: its players, referees, creator and accounts with effective `Tournament`, from any client including the tourney client |
+| Room | Normal room: its people. Tournament room: whoever may view it (everyone, or the people of a private one and users with `Tournament`) | Normal room: its people. Tournament room: its players, referees, creator and accounts with effective `Tournament`, from any client including the tourney client |
 | Spectator | The spectated player or one of that player's spectators | The spectated player or one of that player's spectators |
 | Private message | The recipient's connection, except osu!tourney | An open connection with effective `Player` |
 

@@ -13,7 +13,8 @@ public sealed class BotSessions
 {
 	private const string BotName = "BasilBot";
 
-	private const UserPrivileges BotPrivileges = UserPrivileges.Player | UserPrivileges.Moderator;
+	// What a new BasilBot account holds; its privileges are display only and can be changed like any account's.
+	private const UserPrivileges BotPrivileges = UserPrivilegesExtensions.All;
 
 	private static readonly ClientBuild ServerClient =
 		new(new OsuVersion(default, null, OsuVersionStream.Stable), default);
@@ -29,11 +30,11 @@ public sealed class BotSessions
 		_users = users;
 	}
 
-	/// <summary>Makes sure BasilBot's account exists with the privileges of a bot and no password.</summary>
+	/// <summary>Makes sure BasilBot's account exists with no password, holding every privilege when it is created.</summary>
 	public async Task<UserRecord> EnsureBotAsync(CancellationToken ct = default)
 	{
 		var stored = await _context.Users.GetAsync(BasilBot.Id, ct);
-		var isBot = stored is { Value: { DeletedAt: null, Privileges: BotPrivileges, SilencedEnd: null } };
+		var isBot = stored is { Value: { DeletedAt: null, SilencedEnd: null } };
 
 		if (!isBot && stored is not null) _registry.CloseAll(stored, SessionEndReason.Revoked);
 
@@ -41,7 +42,7 @@ public sealed class BotSessions
 			? stored!
 			: await _context.Users.ReplaceAsync(BasilBot.Id, stored is { Value.DeletedAt: null }
 				? new UserData
-					{ Name = stored.Value.Name, Country = stored.Value.Country, Privileges = BotPrivileges }
+					{ Name = stored.Value.Name, Country = stored.Value.Country, Privileges = stored.Value.Privileges }
 				: new UserData { Name = BotName, Country = Country.Vn, Privileges = BotPrivileges });
 
 		await _context.Credentials.DeleteAsync(bot);

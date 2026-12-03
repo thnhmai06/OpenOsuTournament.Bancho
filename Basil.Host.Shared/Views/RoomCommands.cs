@@ -147,7 +147,7 @@ public static class RoomCommands
 		Command<PrivateRequest>("private", "Update Room Privacy", "Updates whether the room is private.", RoomPrivileges.Staff, Any,
 			(r, b, _, ct) => r.Ask(new ConfigureRoom(r.Actor, r.Room, new RoomSettingsChange(IsPrivate: b.Private)),
 					ct),
-				rules: ["A private room is seen only by those who take part in it and by Moderators and Owners."]),
+				rules: ["A private room is seen only by those who take part in it and by users with the Tournament privilege."]),
 		Command<MapRequest>("map", "Update Room Beatmap", "Updates the beatmap of the room.", RoomPrivileges.Staff,
 			[.. Any, RoomActionResult.InProgress, RoomActionResult.NoBeatmap],
 			(r, b, _, ct) => r.Ask(new SetRoomBeatmap(r.Actor, r.Room, b.Beatmap, b.Mode), ct), InvalidSettings,

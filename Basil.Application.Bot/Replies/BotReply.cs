@@ -342,7 +342,7 @@ internal enum BotReply
 	[Reply("This room is {privacy, select, private {private} other {not private}}.", "privacy")]
 	MpMatchIsPrivateNow,
 
-	[Reply("The room is now private. Only its staff, the people in it and users with Tournament, Moderator or Owner can see it.")]
+	[Reply("The room is now private. Only its staff, the people in it and users with Tournament can see it.")]
 	MpMatchNowPrivate,
 
 	[Reply("The room is now public.")]
@@ -627,10 +627,10 @@ internal enum BotReply
 	[Reply("manage the general channels (needs privilege)")]
 	BotHelpChannel,
 
-	[Reply("silence a user for a time, with a reason (moderators, on users under them)")]
+	[Reply("silence a user for a time, with a reason (moderators; a staff account also needs an owner)")]
 	BotHelpSilence,
 
-	[Reply("end the silence of a user (moderators, on users under them)")]
+	[Reply("end the silence of a user (moderators; a staff account also needs an owner)")]
 	BotHelpUnsilence,
 
 	[Reply("create a public room and become its creator")]
@@ -651,7 +651,7 @@ internal enum BotReply
 	[Reply("unlock the room")]
 	MpHelpUnlock,
 
-	[Reply("show or set whether the room is private (seen only by its staff, the people in it and users with Tournament, Moderator or Owner)")]
+	[Reply("show or set whether the room is private (seen only by its staff, the people in it and users with Tournament)")]
 	MpHelpPrivate,
 
 	[Reply("set the number of available slots")]

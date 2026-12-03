@@ -88,7 +88,7 @@ link. Then you manage the room from its channel:
 `!mp join <MatchId>`, typed in a private message, takes the creator or a referee back into a tournament room they left,
 without its password. In a normal room, opened from the osu! client, its host types the commands in `#multiplayer`.
 
-Moderators silence users under them with `!silence <user> <duration> <reason>`, for example `!silence Alice 30m
+Moderators silence users (a staff account also needs an Owner) with `!silence <user> <duration> <reason>`, for example `!silence Alice 30m
 spamming`, and lift it with `!unsilence <user>`. The duration is a number and `s`, `m`, `h` or `d`.
 
 ---

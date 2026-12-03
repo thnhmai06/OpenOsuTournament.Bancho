@@ -84,6 +84,6 @@ public sealed record UserQuery(
 
 	public UserQuery LimitTo(UserPrivileges effective)
 	{
-		return effective.Allows(UserPrivileges.Owner) ? this : this with { Deleted = false };
+		return effective.Allows(UserPrivileges.Moderator) ? this : this with { Deleted = false };
 	}
 }

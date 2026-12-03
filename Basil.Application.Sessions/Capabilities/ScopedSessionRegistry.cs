@@ -31,14 +31,15 @@ public readonly struct ScopedSessionRegistry
 
 	public UserActionResult MayCreateAccount()
 	{
-		return Lacks(UserPrivileges.Owner) ? UserActionResult.Denied : UserActionResult.Ok;
+		return Lacks(UserPrivileges.Moderator) ? UserActionResult.Denied : UserActionResult.Ok;
 	}
 
 	public async Task<(UserRecord? User, UserActionResult Result)> CreateAccountAsync(UserData data,
 		string password, UserPrivileges? privileges)
 	{
 		var granted = privileges ?? UserPrivilegesExtensions.Default;
-		if (Lacks(UserPrivileges.Owner | granted))
+		// Creating needs Moderator (which also covers Supporter); a staff privilege at creation needs Owner besides.
+		if (Lacks(UserPrivileges.Moderator) || ((granted & UserPrivilegesExtensions.Staff) != 0 && Lacks(UserPrivileges.Owner)))
 			return (null, UserActionResult.Denied);
 		if (!granted.Allows(UserPrivileges.Player))
 			return (null, UserActionResult.PlayerRequired);

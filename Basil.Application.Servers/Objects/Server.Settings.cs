@@ -24,14 +24,13 @@ public readonly struct ServerSettingsView
 	}
 
 	internal async Task<(ServerActionResult Result, ServerSettings? Settings)> UpdateAsync(
-		Func<ServerSettings, ServerSettings> change, Func<ServerSettings, ServerSettings, bool> permits)
+		Func<ServerSettings, ServerSettings> change)
 	{
 		await _server.SettingsGate.WaitAsync();
 		try
 		{
 			var current = await _server.Context.Settings.GetAsync();
 			var changed = change(current);
-			if (!permits(current, changed)) return (ServerActionResult.Denied, null);
 
 			await _server.Context.Settings.CreateOrUpdateAsync(changed);
 			return (ServerActionResult.Ok, changed);

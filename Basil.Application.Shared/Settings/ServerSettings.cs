@@ -11,7 +11,7 @@ public sealed record ServerSettings
 	/// <summary>General server settings.</summary>
 	public GeneralSettings General { get; init; } = new();
 
-	/// <summary>Which areas of the server are locked against everyone except an Owner.</summary>
+	/// <summary>Which areas of the server are locked against the users who act on themselves; the privilege that manages an area passes its lock.</summary>
 	public Locks Locks
 	{
 		get;

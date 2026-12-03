@@ -49,8 +49,7 @@ public sealed class BeatmapsetRecord : IEquatable<BeatmapsetRecord>
 	/// <summary>Tells whether a user holding these effective privileges may see hidden beatmaps and sets.</summary>
 	public static bool MayViewHidden(UserPrivileges effective)
 	{
-		return effective.Allows(UserPrivileges.Tournament) || effective.Allows(UserPrivileges.Moderator) ||
-		       effective.Allows(UserPrivileges.Owner);
+		return effective.Allows(UserPrivileges.Tournament) || effective.Allows(UserPrivileges.Moderator);
 	}
 
 	/// <summary>Tells whether the set appears in search, listings and osu!direct for a user holding these effective privileges: it is visible, or the user may see hidden ones. A hidden set is still served to whoever asks for it by id or checksum.</summary>
