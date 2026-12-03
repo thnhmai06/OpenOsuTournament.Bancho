@@ -84,8 +84,8 @@ The container's time zone, which sets the time shown in the log, follows the `TZ
 ### When changes apply
 
 The server watches the configuration files. `Logging:LogLevel` and `Basil:Updates` apply while the server runs. `Kestrel`,
-`ConnectionStrings`, `OpenTelemetry`, `Logging:File`, `Logging:SlowRequest`, `Basil:Server`, `Basil:Database` and
-`Basil:Assets` are read once at start; a change to one is logged as a warning that names the section and says it needs a
+`ConnectionStrings`, `OpenTelemetry`, `Logging:File`, `Logging:SlowRequest`, `Logging:QueueCapacity`, `Basil:Server`,
+`Basil:Database` and `Basil:Assets` are read once at start; a change to one is logged as a warning that names the section and says it needs a
 restart, and takes effect at the next start. Environment variables and command-line arguments are read at start only.
 
 ## The Data folder
