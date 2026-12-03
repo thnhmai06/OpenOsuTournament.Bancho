@@ -55,20 +55,24 @@ Each story has an id, the actor, what they do, the rule that must hold, and the 
 | --- | --- | --- |
 | `Player` | Every account, always | Plays, chats, spectates, joins rooms. Manages nothing. Can never be removed. |
 | `Supporter` | Every account by default | The osu! supporter perks (osu!direct browsing). Still an ordinary player. |
-| `Tournament` | Tournament management | Manages tournament rooms and the people in them: makes tournament rooms, acts as the creator in every tournament room, uses the tourney client, sees hidden beatmapsets. No power over accounts. |
-| `Moderator` | People management | Acts on accounts under them, silences, manages content (beatmaps, channels, announcements, menu, FAQ, screenshots) and the people sections of the settings. |
-| `Developer` | System management | Diagnostics, the technical sections of the settings. No power over people. |
-| `Owner` | The owner | Everything, equal to the console. Manages Moderators, Developers and Tournament staff. |
+| `Tournament` | Multiplayer management | Manages tournament rooms and the people in them: makes tournament rooms, acts as the creator in every tournament room and as the host in every normal room, uses the tourney client, reads private tournament matches and sees hidden beatmapsets. No power over accounts. |
+| `Moderator` | People and content management | Creates, changes, silences and deletes accounts that hold no staff privilege, manages content (beatmaps, scores, channels, announcements, menu, FAQ, screenshots). |
+| `Developer` | System management | Every section of the settings, the locks, diagnostics, recalculation, beatmap reloads, shutdown and restart. No power over people. |
+| `Owner` | Staff management | The only privilege that grants and removes staff privileges (`Moderator`, `Developer`, `Tournament`, `Owner`). An action on a staff account needs the privilege of the action and `Owner`. Nothing else. |
 
-Moderator, Developer and Tournament are three separate branches under Owner; none is under another:
+Privileges are independent bits: each action belongs to exactly one privilege, nothing implies another, and an account
+that should do several things holds several privileges. A staff account is one that holds `Moderator`, `Developer`,
+`Tournament` or `Owner`. `owner`
 
 ```text
-Owner = console
-├─ Moderator    manages people
-├─ Developer    manages the system
-└─ Tournament   manages tournament rooms and the people in them
-   Supporter, Player
+Moderator    manages people and content
+Developer    manages the system
+Tournament   manages multiplayer
+Owner        manages the staff: grants staff privileges, and is needed besides the privilege of the action to act on a staff account
+Supporter, Player
 ```
+
+Only the console stands above every privilege.
 
 There is no audience role: someone outside a room is a Viewer of it (below).
 
@@ -86,8 +90,8 @@ There is no audience role: someone outside a room is a Viewer of it (below).
 
 The power of an actor in a room is the higher of two things: the room role they hold, and the room power their account
 privileges give. `Tournament` gives creator power in every tournament room, whether or not the user is in it. A
-`Player` added as a referee manages that room although they have no `Tournament`. In a normal room the console and an
-Owner hold the host's power, in the room or out of it. `owner`
+`Player` added as a referee manages that room although they have no `Tournament`. In a normal room the console and
+`Tournament` hold the host's power, in the room or out of it. `owner`
 
 ## The two kinds of room
 
@@ -117,36 +121,36 @@ difference is purpose, not only permission. `owner`
 | Id | Actor | Story | Rule | Source |
 | --- | --- | --- | --- | --- |
 | ACC-1 | Anyone | Registers from the osu! client. | Accepted when the name is valid and registration is open in the settings. The account gets `Player` and `Supporter`. | owner, bancho |
-| ACC-2 | Moderator (people settings) | Opens or closes registration. | A settings switch. | owner |
-| ACC-3 | Owner, console | Creates an account with chosen privileges. | Only privileges the actor holds. | owner |
+| ACC-2 | Developer | Opens or closes registration. | A settings switch. | owner |
+| ACC-3 | Moderator, console | Creates an account with chosen privileges. | A staff privilege also needs `Owner`. | owner |
 | ACC-4 | Player | Signs in with the osu! client. | One osu! client per account: refused with "User already logged in." while the existing one is active; replaceable once silent for 10 s; expired (closed by the server) once silent for 300 s. | bancho |
 | ACC-5 | Tournament | Signs in with the tourney client. | Needs `Tournament`. Exempt from the one-session rule: many tourney sessions per account at once (one per slot plus the manager). Expired once silent for 300 s. | owner, bancho |
 | ACC-6 | Player | Signs in over IRC and the API alongside the osu! client. | Each kind is its own session. IRC: replaceable after 10 s, expired after 300 s silent. API: every sign-in is a new session, never replaced, expired after 8 h silent. | owner |
 | ACC-7 | Player | Changes their password. | Gives the old one. At least 8 characters (checked at registration and change). No e-mail, no recovery flow. | owner |
 | ACC-10 | System | Checks a password at sign-in. | bcrypt (cost 10) of the md5 the client sends; a successful check is remembered in memory until the password changes, as bancho.py, so a reconnect costs nothing. Online guessing is stopped by the Gateway (5 failures per 15 min per address and account, then a 15-min lockout). | owner, bancho |
 | ACC-8 | Player | Signs out everywhere. | Closes every session of the account. | owner |
-| ACC-9 | Owner, console | Deletes an account. | The only way to remove someone; there is no restriction. | owner |
+| ACC-9 | Moderator, console | Deletes an account. | The only way to remove someone; there is no restriction. A staff account also needs `Owner`. | owner |
 
 ### Authority over users (USR)
 
-Every action that uses authority requires the target to be under the actor. Moderator, Developer and Tournament are
-separate branches; none is under another. Owner equals the console and is above all three. A Moderator therefore acts
-only on users who hold none of Moderator, Developer, Tournament and Owner.
+Every action on another account needs the privilege of the action. When the target is a staff account (it holds
+`Moderator`, `Developer`, `Tournament` or `Owner`) the actor also needs `Owner`; an Owner acts on other Owners too.
+Acting on oneself is exempt, except that nobody silences or unsilences themselves.
 
 | Id | Actor | Story | Rule | Source |
 | --- | --- | --- | --- | --- |
 | USR-1 | Signed in | Reads a public profile (name, country, avatar, statistics, online). | Open to every signed-in user. | owner |
-| USR-2 | Player | Changes their own name and country. | Refused while the `Profiles` lock is on (the owner of the settings may keep it on during a tournament). Moderator and above are not held by the lock. | owner |
+| USR-2 | Player | Changes their own name and country. | Refused while the `Profiles` lock is on (a Developer may keep it on during a tournament). A Moderator is not held by the lock. | owner |
 | USR-3 | Player | Sets or removes their own avatar. | Upload limits apply. | owner |
 | USR-4 | Player | Sets their away message and friends-only messages. | Only the user (and the console). | owner |
 | USR-5 | Player | Adds and removes friends and blocks, reads their lists. | Only the user; the console may read the lists. | owner |
-| USR-6 | Moderator | Changes the name, country, avatar or password of a user under them. | Target has none of Moderator, Developer, Tournament, Owner. | owner |
-| USR-7 | Moderator | Silences and unsilences a user under them. | A silenced user reads but cannot send anywhere (channels, private messages, `#mp`). They may still play and join rooms. | owner |
-| USR-8 | Moderator | Signs a user under them out of the server. | Closes every session. | owner |
-| USR-9 | Moderator | Grants or removes `Supporter` for a user under them. | Nothing else. | owner |
-| USR-10 | Owner, console | Does all of the above to anyone, grants and removes every privilege except `Player` (only Owner grants `Tournament`, Moderator, Developer). | `Player` is never removed. | owner |
+| USR-6 | Moderator | Changes the name, country, avatar or password of a user. | A staff target also needs `Owner`. | owner |
+| USR-7 | Moderator | Silences and unsilences a user; a staff target also needs `Owner`. | A silenced user reads but cannot send anywhere (channels, private messages, `#mp`). They may still play and join rooms. | owner |
+| USR-8 | Moderator | Signs a user out of the server. | Closes every session. A staff target also needs `Owner`. | owner |
+| USR-9 | Moderator | Grants or removes `Supporter`. | A staff target also needs `Owner`. | owner |
+| USR-10 | Owner, console | Grants and removes the staff privileges (`Moderator`, `Developer`, `Tournament`, `Owner`) on any account, Owners included. | `Player` is never removed. Without the console, no account is left that can grant `Owner` once the last Owner loses it. | owner |
 | USR-11 | Developer | — | Has no power over users. | owner |
-| USR-12 | Tournament | — | Has no power over accounts; acts on people only inside tournament rooms (kick, ban, move, team, host). | owner |
+| USR-12 | Tournament | — | Has no power over accounts; acts on people only inside rooms (kick, ban, move, team, host). | owner |
 
 ### Normal rooms (NR)
 
@@ -166,7 +170,7 @@ only on users who hold none of Moderator, Developer, Tournament and Owner.
 
 | Id | Actor | Story | Rule | Source |
 | --- | --- | --- | --- | --- |
-| TR-1 | Tournament | Makes a room with `!mp make <name>` or `POST /v1/rooms`. | The reply gives the MatchId, the channel and the invite link with the password. At most 32 open tournament rooms per account (a people setting, Moderator). | owner |
+| TR-1 | Tournament | Makes a room with `!mp make <name>` or `POST /v1/rooms`. | The reply gives the MatchId, the channel and the invite link with the password. At most 32 open tournament rooms per account (a setting, Developer). | owner |
 | TR-2 | Tournament | Makes a private room with `!mp makeprivate <name>`. | Same as TR-1; the room is hidden from Viewers. | owner |
 | TR-3 | Player without `Tournament` | Tries to make a tournament room. | Refused. | owner |
 | TR-4 | System | Seats the creator as host when they are online in the osu! client and in no room. | Whichever way the room was made. A creator already in a room stays there. | owner |
@@ -266,7 +270,7 @@ object sends a snapshot, then events, until it ends with `closed`. Static resour
 | --- | --- | --- | --- | --- |
 | CHAT-1 | Moderator | Creates, configures and deletes general channels with `!channel` or the API. | Each has a read privilege, a write privilege, autojoin and visibility. | owner |
 | CHAT-2 | Player | Is joined to the autojoin channels at sign-in. | Defaults: `#osu` (players read and write), `#announce` (all read, Moderators write), `#lobby`. API sessions hold no chat presence. | owner, bancho |
-| CHAT-3 | Player | Sends a private message. | Refused when the recipient blocks them or accepts friends only, unless the sender is a Moderator or above. BasilBot always accepts. | bancho, owner |
+| CHAT-3 | Player | Sends a private message. | Refused when the recipient blocks them or accepts friends only, unless the sender is a Moderator. BasilBot always accepts. | bancho, owner |
 | CHAT-4 | Silenced user | Sends a message anywhere. | Refused; reading still works. | osu |
 | CHAT-5 | Player | Joins a channel late. | Sees no earlier messages: no history is kept. | owner |
 | CHAT-6 | Player | Chats in `#spectator`. | The spectated player and their spectators only. | bancho |
@@ -320,40 +324,39 @@ object sends a snapshot, then events, until it ends with `closed`. Static resour
 | --- | --- | --- | --- | --- |
 | SYS-1 | Developer | Reads diagnostics, live diagnostics, collects garbage, clears caches, resets the exception table. | | owner |
 | SYS-2 | — | — | The rulesets are fixed per Basil version and ship with it, trimmed to what the calculation loads; there is no ruleset management. A newer ruleset comes with a newer Basil. | owner |
-| SYS-3 | Developer, Moderator | Changes the settings. | Each section belongs to one branch: technical sections to Developer, people sections (registration, `Profiles` lock) to Moderator. | owner |
-| SYS-4 | Owner, console | Shuts down or restarts the server, with a notice to clients. | | owner |
+| SYS-3 | Developer | Changes the settings and the locks. | Every section. A lock holds the users who act on themselves; whoever holds the privilege that manages the locked area is not held. | owner |
+| SYS-4 | Developer, console | Shuts down or restarts the server, with a notice to clients. | | owner |
 | SYS-5 | Any client of the osu! (stable) client not covered above | Presence, statistics, friends, error reports, beatmap info, replays, menu. | As bancho.py, inside Basil's rules. | bancho |
 
 ## Permission tables
 
 ### Actions on accounts
 
-✓ allowed; "self" only on one's own account; "under" only on targets under the actor.
+✓ allowed; "self" only on one's own account; "player" only on an account that holds no staff privilege (`Moderator`,
+`Developer`, `Tournament`, `Owner`). Every role has the "self" rights of a Player. An action on a staff account needs the
+privilege of the action and `Owner`: a Moderator who also holds `Owner` acts on every account, Owners included.
 
-"self" means on one's own account only; every role has the "self" rights of a Player.
-
-| Action | Player | Moderator | Developer | Tournament | Owner, console |
-| --- | --- | --- | --- | --- | --- |
-| Read a public profile | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Name, country | self (unless locked) | under | self | self | ✓ |
-| Avatar | self | under | self | self | ✓ |
-| Password | self (with the old one) | under | self | self | ✓ |
-| Away message, friends-only messages | self | self | self | self | ✓ |
-| Friends, blocks | self | self | self | self | read only |
-| Silence, unsilence | — | under | — | — | ✓ |
-| Sign out of the server | self | under | self | self | ✓ |
-| Grant or remove `Supporter` | — | under | — | — | ✓ |
-| Grant or remove `Tournament`, Moderator, Developer, Owner | — | — | — | — | ✓ |
-| Create, delete accounts | — | — | — | — | ✓ |
+| Action | Player | Moderator | Developer | Tournament | Owner | Console |
+| --- | --- | --- | --- | --- | --- | --- |
+| Read a public profile | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Name, country, avatar, rank | self (unless locked; rank never) | player | self | self | self | ✓ |
+| Password | self (with the old one) | player | self | self | self | ✓ |
+| Away message, friends-only messages | self | self | self | self | self | ✓ |
+| Friends, blocks | self | self | self | self | self | read only |
+| Silence, unsilence | — | player | — | — | — | ✓ |
+| Sign out of the server | self | player | self | self | self | ✓ |
+| Grant or remove `Supporter` | — | player | — | — | — | ✓ |
+| Grant or remove `Moderator`, `Developer`, `Tournament`, `Owner` | — | — | — | — | ✓ | ✓ |
+| Create, delete accounts | — | player | — | — | — | ✓ |
 
 ### Actions in rooms
 
 The lowest role that may act; the effective role is the higher of the room role and `Tournament` (creator power in
-tournament rooms).
+tournament rooms, host power in normal rooms).
 
 | Action | Normal room | Tournament room (`make`) | Tournament room (`makeprivate`) |
 | --- | --- | --- | --- |
-| See the room exists | Lobby listing (everyone) | Viewer | Player, Referee, Creator, `Tournament`, Moderator, Owner |
+| See the room exists | Lobby listing (everyone) | Viewer | Player, Referee, Creator, `Tournament` |
 | Join | Everyone (password if set) | Anyone with the link | Anyone with the link |
 | Read the chat | Player | Viewer | Player |
 | Write the chat | Player | Player, from any client | Player |
@@ -367,16 +370,18 @@ tournament rooms).
 
 ### Content and system
 
-| Action | Moderator | Developer | Owner, console |
+`Owner` adds nothing here: an Owner who should do these holds the privilege that owns them.
+
+| Action | Moderator | Developer | Console |
 | --- | --- | --- | --- |
 | Beatmaps (upload, status, hide) | ✓ | — | ✓ |
 | General channels | ✓ | — | ✓ |
 | Announcements | ✓ | — | ✓ |
 | Client menu, FAQ, screenshots | ✓ | — | ✓ |
 | Diagnostics | — | ✓ | ✓ |
-| Recalculation | — | ✓ | ✓ |
-| Settings | people sections | technical sections | ✓ |
-| Shutdown, restart | — | — | ✓ |
+| Recalculation, beatmap reloads | — | ✓ | ✓ |
+| Settings, locks | — | ✓ | ✓ |
+| Shutdown, restart | — | ✓ | ✓ |
 
 ## Capacity and limits
 
@@ -402,12 +407,12 @@ earlier threshold of 0.7 for listings and assets. `owner`
 | Limit | Value | Where |
 | --- | --- | --- |
 | Poll allowance | 1 200 per minute per session; `Tournament` is not multiplied | Gateway |
-| Actions allowance (gameplay, rooms, accounts and every API change, counted once) | 120 per minute per user, 480 for `Tournament` | Gateway |
-| Reads allowance (listings, searches, leaderboards, `getscores`) | 300 per minute per user, 1 200 for `Tournament` | Gateway |
+| Actions allowance (gameplay, rooms, accounts and every API change, counted once) | 120 per minute per user; 480 for `Tournament`, 240 for `Moderator`, `Developer`, `Owner` | Gateway |
+| Reads allowance (listings, searches, leaderboards, `getscores`) | 300 per minute per user; 1 200 for `Tournament`, 600 for `Moderator`, `Developer`, `Owner` | Gateway |
 | Chat allowance (`!mp` included) | 10 per 5 s per user, 40 for `Tournament` | Gateway |
 | Uploads allowance | 30 per minute, one at a time, 1 GiB per hour per user; 120 per minute and 4 GiB for `Tournament` | Gateway |
 | Streams allowance | 60 opened per minute and 20 open at once per user (spectate streams included); 240 and 80 for `Tournament` | Gateway |
-| `Tournament` allowance | ×4 on every per-user allowance but the poll, on every entry point | Gateway |
+| Allowances per privilege | each privilege sets its own count per category (empty: the Player's; 0 or less: unlimited); an account gets the highest among its privileges | Gateway |
 | Concurrency: interactive, listing, scores, upload, live, asset | 256, 32, 32, 8, 1 024, 64 | Gateway |
 | Load threshold | 0.9 for every class; interactive, upload, live and poll work is shed on the process load alone, the others also when must-serve work passes 0.9 of its cap | Gateway |
 | Sign-in failures | 5 per 15 minutes per address and account (×10 per address), then a 15-minute lockout | Settings |
@@ -415,8 +420,8 @@ earlier threshold of 0.7 for listings and assets. `owner`
 | Registrations | 100 per hour per server; open registration on or off | Settings |
 | Upload sizes | `.osz` 100 MiB; screenshot 10 MiB (8 192 px); menu image 10 MiB; avatar 5 MiB (4 096 px) | Settings |
 | Sessions | osu! client and IRC: replaceable after 10 s silent, expired after 300 s; tourney client: many at once, expired after 300 s; API: never replaced, expired after 8 h | Domain |
-| Rooms | 2 to 16 players, slots numbered 1 to 16; normal: one per person, closed when empty; tournament: at most 32 open per account (people setting), closed after 15 minutes empty; 60 s to load | Domain, Application |
-| `Rooms` lock | when on, nobody opens a room of either kind, `Tournament` included; open rooms are not touched | Settings |
+| Rooms | 2 to 16 players, slots numbered 1 to 16; normal: one per person, closed when empty; tournament: at most 32 open per account (a setting), closed after 15 minutes empty; 60 s to load | Domain, Application |
+| `Rooms` lock | when on, nobody but `Tournament` opens a room of either kind; open rooms are not touched | Settings |
 | Countdown | 1 s to 1 h | BasilBot |
 | Chat message | 2 000 characters (osu! wire 450, IRC line 512 bytes) | Domain, hosts |
 | pp waits | score waits 5 s for pp; a round waits 10 s for scores | Settings |
@@ -443,14 +448,16 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
    `AGENTS.md` that a live stream is a route of its own.
 8. Registration gives `Player` and `Supporter`; passwords of at least 8 characters.
 9. No restriction; `Player` is never removed; Moderators silence.
-10. Moderator, Developer and Tournament are three branches under Owner (= console); Moderators manage users under them
-    (password, silence, sign-out, `Supporter`; name, country, avatar and rank on any account, item 23); only Owner grants `Tournament`.
+10. Privileges are independent bits; each action belongs to one privilege and nothing implies another. Tournament
+    manages multiplayer, Moderator people and content, Developer the system, Owner the staff: only Owner grants and
+    removes `Moderator`, `Developer`, `Tournament` and `Owner`, and an action on a staff account needs the privilege of
+    the action and `Owner`, Owners included. Replaces the branches under Owner. `owner`, 2026-12-03
 11. osu!direct browsing and map download are separate, as bancho.py: download is open to every Player.
 12. BasilBot gains `!silence` and `!unsilence`.
 13. No remote room control: `!mp in` and `!mp out` go; room commands only in the room's channel; `!mp help` anywhere,
     answered privately; `make`, `makeprivate`, `join` never in a room channel.
 14. `banlist` renamed `listbans` (no command chains, owner 2026-12-02).
-15. Capacity: 2 000 sessions; one load threshold; getscores its own concurrency cap; `Tournament` ×4 on every per-user allowance (owner, 2026-12-02)
+15. Capacity: 2 000 sessions; one load threshold; getscores its own concurrency cap; per-user allowances per privilege (item 24)
     only; bcrypt cost 10 with remembered checks; session times as bancho.py (10 s replaceable, 300 s expired); 32 open
     tournament rooms per account.
 16. Slots are numbered 1 to 16 everywhere, the osu! wire excepted.
@@ -461,16 +468,21 @@ Taken in the interviews; each is a change to make, recorded in `plans/review/rel
     referees'; `!mp clearhost` takes the host away.
 19. A running round locks only gameplay (beatmap, mode, mods, freemod, team type, win condition, size) and the slots,
     teams included; name, password and privacy can change.
-20. Moderator and above pass the `Profiles` lock and may send private messages past blocks and friends-only settings.
-21. The `Rooms` lock stays and stops the opening of every room, of either kind. An Owner passes every lock (`Rooms`,
-    `Beatmapsets` and the others); no other privilege does (`Tournament` included). `owner`, 2026-12-02
-22. The console and an Owner hold the host's full management power in a normal room. Moderators and Owners read every
-    private tournament room and match (record, report, stream, `#mp`) without gaining write or management. `owner`, 2026-12-02
+20. A Moderator passes the `Profiles` and `Accounts` locks and may send private messages past blocks and friends-only settings.
+21. The `Rooms` lock stays and stops the opening of every room, of either kind, by anyone but `Tournament`. Developer sets the locks. A lock holds
+    the users who act on themselves; whoever holds the privilege that manages the locked area is not held (a Moderator
+    by `Profiles`, `Accounts` and `Beatmapsets`, `Tournament` by `Rooms`); `Owner` passes no lock by itself. `owner`, 2026-12-03
+22. The console and `Tournament` hold the host's full management power in a normal room. `Tournament` reads every
+    private tournament room and match. `owner`, 2026-12-03
 23. Rank is a stored value, one integer from 0 per game mode (0 shows no rank, duplicates allowed), set by hand by
-    `Moderator`, `Owner` or the console on any account but BasilBot's, themselves included, and searchable (`rank:`,
-    `mode:`). Name, country and avatar are changed by the account itself or by `Moderator` or `Owner` on any account, except that BasilBot's and an Owner's are changed only
-    by an Owner (an Owner's also by itself) or the console;
-    password, silence, sign-out and privileges keep the "under" rule. `owner`, 2026-12-03
+    `Moderator` or the console on any account but BasilBot's, and searchable (`rank:`, `mode:`). Name, country and
+    avatar are changed by the account itself, by `Moderator` or by the console; on a staff account (BasilBot included,
+    which holds `Moderator`) the actor also needs `Owner` (item 10). `owner`, 2026-12-03
+24. Per-user allowances are set per privilege: each category (actions, reads, chat, uploads, streams) has one window,
+    each privilege a count; an empty count takes the Player's, a count of 0 or less is unlimited, and an account gets
+    the highest count among its privileges (unlimited wins). Player has every count. Defaults: Tournament four times
+    Player's on every category, Moderator, Developer and Owner twice on actions and reads. The poll, sign-in,
+    registration, concurrency and load limits stay server-wide. Replaces the Tournament multiplier. `owner`, 2026-12-03
 
 ## Documents to update
 
