@@ -2,6 +2,7 @@ using Basil.Application.Bot.Replies;
 using Basil.Application.Bot.Commands;
 using Basil.Application.Chat.Objects;
 using Basil.Application.Content.Storage;
+using Basil.Application.Shared.Settings;
 using Basil.Application.Users.Persistence;
 using Basil.Domain.Content;
 using Basil.Domain.Users;
@@ -15,9 +16,11 @@ internal sealed class ChatCommands(
 	MpCommands mpCommands,
 	ChannelCommands channelCommands,
 	SilenceCommands silenceCommands,
-	Random random)
+	Random random,
+	ISettingsRepository settings)
 {
-	public const string CommandPrefix = "!";
+	/// <summary>The text that starts a BasilBot command in a channel, as the operator set it.</summary>
+	public string Prefix => settings.Current.Bot.CommandPrefix;
 
 	public async Task<bool> ExecuteAsync(CommandContext context, string text, CancellationToken ct)
 	{
@@ -25,7 +28,7 @@ internal sealed class ChatCommands(
 			return false;
 
 		var isPrivate = context.Channel is null;
-		var hasPrefix = text.StartsWith(CommandPrefix, StringComparison.Ordinal);
+		var hasPrefix = text.StartsWith(Prefix, StringComparison.Ordinal);
 
 		if (!hasPrefix && !isPrivate)
 			return false;
@@ -33,10 +36,11 @@ internal sealed class ChatCommands(
 		return await ExecuteSingleAsync(context, text, ct);
 	}
 
-	private static string StripPrefix(string segmentText)
+	private string StripPrefix(string segmentText)
 	{
-		return segmentText.StartsWith(CommandPrefix, StringComparison.Ordinal)
-			? segmentText[CommandPrefix.Length..]
+		var prefix = Prefix;
+		return segmentText.StartsWith(prefix, StringComparison.Ordinal)
+			? segmentText[prefix.Length..]
 			: segmentText;
 	}
 
