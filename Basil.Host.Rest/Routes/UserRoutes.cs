@@ -33,14 +33,20 @@ internal static class UserRoutes
 		users.MapGet("/{id:int}", GetAsync).Returns<UserView>().Fails(RestErrors.NoSuchUser)
 			.WithSummary("Get User")
 			.WithDescription("""
-			                 Includes the granted and the effective privileges, the end of the silence in force and the rank in each game mode. A deleted account does not exist for this route.
+			                 Shows a user with their standing: privileges, silence and rank in each game mode.
+
+			                 **Special Cases**
+			                 - A deleted user does not exist for this route.
 			                 """);
 
 		token.MapSpectate();
 		token.MapGet("/", SearchAsync).Admitted(WorkClass.Listing).ReturnsList<UserView>()
 			.WithSummary("Search Users")
 			.WithDescription("""
-			                 Lists accounts that match `query`. Deleted accounts are listed only for a caller with the Owner privilege.
+			                 Finds users by name, country, privilege, rank and deletion state.
+
+			                 **Business Rules**
+			                 - Deleted users are listed only for a caller with the Owner privilege.
 			                 """);
 		token.MapPost("/", CreateAsync).Takes<CreateUserRequest>().Returns<UserView>(201)
 			.Refuses(UserActionResult.Denied, UserActionResult.PlayerRequired, UserActionResult.PasswordTooShort,
@@ -48,9 +54,14 @@ internal static class UserRoutes
 			.Fails(RestErrors.UsernameAndPasswordRequired).Throws<InvalidUserNameException>()
 			.WithSummary("Create User")
 			.WithDescription("""
-			                 Needs the Owner privilege. The new account holds the privileges in `privileges`, which must include Player and only ones the caller holds; without `privileges` it is a plain player. A `country` that is not a two-letter code is ignored.
+			                 Creates a user from the API; users do not sign themselves up here.
 
-			                 Accounts do not sign themselves up through this API.
+			                 **Business Rules**
+			                 - Only an Owner can create a user.
+			                 - `privileges` must include Player and only privileges the caller holds; left out, the user is a plain player.
+
+			                 **Special Cases**
+			                 - A `country` that is not a two-letter code is ignored.
 			                 """);
 		token.MapPatch("/{id:int}", PatchAsync).Takes<PatchUserRequest>().Returns<UserView>()
 			.Refuses(UserActionResult.Denied, UserActionResult.NotOutranking, UserActionResult.SystemAccount,
@@ -60,9 +71,14 @@ internal static class UserRoutes
 			.Throws<InvalidUserNameException>()
 			.WithSummary("Update User")
 			.WithDescription("""
-			                 Only the fields sent change. `away` and `pmPrivate` can be changed by the account itself only, and an empty `away` clears the away message.
+			                 Changes the profile, privileges or ranks of a user; only the fields sent change.
 
-			                 `ranks` maps game modes to ranks, whole numbers from 0; a mode left out keeps its rank, and 0 makes the game show no rank. Ranks are set by hand and two accounts may hold the same one. Changing ranks needs the Moderator or Owner privilege, and works on any account except the server's own bot.
+			                 **Business Rules**
+			                 - A user can change their own name and country, and a Moderator or Owner can change those of any user under them; the profile of BasilBot and of an Owner is changed only by an Owner.
+			                 - Name and country cannot be changed while the profiles are locked, except by a Moderator or Owner.
+			                 - `away` and `pmPrivate` can be changed by the user alone, and an empty `away` clears the away message.
+			                 - A Moderator can only grant or remove Supporter; every other privilege change needs the Owner privilege. The user must be under the caller, and Player cannot be removed.
+			                 - Changing `ranks` needs the Moderator or Owner privilege and works on any user except BasilBot. A mode left out keeps its rank, 0 makes the game show no rank, and two users may hold the same rank.
 			                 """);
 		token.MapPut("/{id:int}/password", PasswordAsync).Takes<PasswordRequest>()
 			.Refuses(UserActionResult.Locked, UserActionResult.Denied, UserActionResult.NotFound,
@@ -71,16 +87,29 @@ internal static class UserRoutes
 			.Fails(RestErrors.NewPasswordRequired)
 			.WithSummary("Update User Password")
 			.WithDescription("""
-			                 For one's own account the current password is required and every other session is closed; with `includeCurrent` the calling session is closed too. A Moderator or Owner changes the password of an account under them without the current one, and every session of that account is closed.
+			                 Replaces the password of a user.
 
-			                 Signing an osu! client out only disconnects it, and it can sign in again with its password; changing the password is what keeps the client out. While the profiles area is locked, only staff can change a password.
+			                 **Business Rules**
+			                 - A user changes their own password with the current one; a Moderator or Owner changes the password of a user under them without it.
+			                 - While the profiles are locked, only a Moderator or Owner can change a password.
+
+			                 **Side Effects**
+			                 - Changing one's own password closes every other session of the user; with `includeCurrent` the calling session is closed too.
+			                 - Changing another user's password closes every session of that user.
+			                 - Changing the password is what keeps an osu! client out: closing its session only disconnects it, and it can sign in again.
 			                 """);
 		token.MapDelete("/{id:int}", DeleteAsync)
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.SystemAccount,
 				UserActionResult.NotOutranking)
 			.WithSummary("Delete User")
 			.WithDescription("""
-			                 Needs the Owner privilege. The record of the account is kept and every session of it ends.
+			                 Deletes a user.
+
+			                 **Business Rules**
+			                 - Only an Owner can delete a user, and the user must be under the caller.
+
+			                 **Side Effects**
+			                 - Every session of the user ends; the record of the user is kept.
 			                 """);
 		token.MapPut("/{id:int}/avatar", PutAvatarAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.TakesForm(new FormField("file", "The picture: a PNG or JPEG within the size and pixel limits of avatars.",
@@ -92,16 +121,27 @@ internal static class UserRoutes
 			.Throws<ImageDimensionsTooLargeException>()
 			.WithSummary("Upload User Avatar")
 			.WithDescription("""
-			                 Only the account itself, or a caller with the Moderator or Owner privilege for an account under them, can do this. While the profiles area is locked only staff can change an avatar.
+			                 Sets the picture of a user.
 
-			                 A file over the size limit is refused with 413 when its size is declared, and by closing the connection otherwise. Content that is not a PNG, JPEG, GIF or WebP picture closes the connection too; a picture that is unreadable or exceeds a pixel limit is refused with 422.
+			                 **Business Rules**
+			                 - A user can change their own avatar, and a Moderator or Owner can change that of any user under them; the avatar of BasilBot and of an Owner is changed only by an Owner.
+			                 - While the profiles are locked, only a Moderator or Owner can change an avatar.
+
+			                 **Constraints**
+			                 - The picture is a PNG, JPEG, GIF or WebP within the size and pixel limits of avatars. A file over the size limit is cut off while it is sent, and content that is not a picture closes the connection.
 			                 """);
 		token.MapDelete("/{id:int}/avatar", DeleteAvatarAsync)
 			.Refuses(UserActionResult.Locked, UserActionResult.Denied, UserActionResult.NotFound,
 				UserActionResult.NotOutranking)
 			.WithSummary("Delete User Avatar")
 			.WithDescription("""
-			                 The account falls back to the default picture; an account with no picture of its own is answered with 404. Only the account itself, or a caller with the Moderator or Owner privilege for an account under them, can do this; while the profiles area is locked only staff can.
+			                 Removes the picture of a user, who falls back to the default picture.
+
+			                 **Business Rules**
+			                 - The same rules as uploading an avatar apply, including the profile lock.
+
+			                 **Special Cases**
+			                 - A user with no picture of their own is answered with 404.
 			                 """);
 
 		token.MapGet("/{id:int}/sessions", ListSessionsAsync).Admitted(WorkClass.Listing)
@@ -111,7 +151,10 @@ internal static class UserRoutes
 			.Fails(RestErrors.SessionStateInvalid)
 			.WithSummary("List User Sessions")
 			.WithDescription("""
-			                 The account itself, or a caller with the Moderator privilege for an account under them, can read them.
+			                 Lists the sessions of a user, filtered by state and type.
+
+			                 **Business Rules**
+			                 - A user reads their own sessions; a Moderator or Owner reads those of a user under them.
 			                 """);
 		token.MapGet("/{id:int}/sessions/{sid:long}", GetSessionAsync)
 			.Returns<SessionView>()
@@ -119,34 +162,49 @@ internal static class UserRoutes
 				UserActionResult.SystemAccount)
 			.WithSummary("Get User Session")
 			.WithDescription("""
-			                 The account itself, or a caller with the Moderator privilege for an account under them, can read it. A session that does not exist for the account is answered with 404.
+			                 Shows one session of a user.
+
+			                 **Business Rules**
+			                 - A user reads their own sessions; a Moderator or Owner reads those of a user under them.
 			                 """);
 		token.MapDelete("/{id:int}/sessions/{sid:long}", CloseSessionAsync)
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
 				UserActionResult.SystemAccount)
 			.WithSummary("Delete User Session")
 			.WithDescription("""
-			                 Closing an osu! session only disconnects the client, which can sign in again with its password; change the password to keep the client out. A session that does not exist for the account is answered with 404.
+			                 Closes one session of a user.
+
+			                 **Business Rules**
+			                 - A user closes their own sessions; a Moderator or Owner closes those of a user under them.
+
+			                 **Side Effects**
+			                 - Closing an osu! session only disconnects the client, which can sign in again with the password; change the password to keep it out.
 			                 """);
 		token.MapDelete("/{id:int}/sessions", CloseSessionsAsync).TakesOptional<CloseSessionsRequest>()
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
 				UserActionResult.SystemAccount)
 			.WithSummary("Delete User Sessions")
 			.WithDescription("""
-			                 Without a body, the calling session is kept.
+			                 Closes every session of a user.
+
+			                 **Business Rules**
+			                 - A user closes their own sessions; a Moderator or Owner closes those of a user under them.
+
+			                 **Special Cases**
+			                 - Without a body, the calling session stays open.
 			                 """);
 
 		token.MapGet("/{id:int}/friends", FriendsAsync).Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<UserRef>>().Refuses(UserActionResult.NotSelf, UserActionResult.NotFound)
 			.WithSummary("List User Friends")
-			.WithDescription("Only the account itself can read the list.");
+			.WithDescription("Lists the friends of a user; only that user can read the list.");
 		token.MapPut("/{id:int}/friends/{otherId:int}", (HttpContext c,
 				[Description("The id of the account.")] int id,
 				[Description("The id of the account to add as a friend.")] int otherId) =>
 				RelationAsync(c, new AddFriend(c.Session(), id, otherId)))
 			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self)
 			.WithSummary("Add User Friend")
-			.WithDescription("Only the account itself can do this, and not for itself.");
+			.WithDescription("Adds a user to one's own friends; only the user can do this, and not for themselves.");
 		token.MapDelete("/{id:int}/friends/{otherId:int}", (HttpContext c,
 				[Description("The id of the account.")] int id,
 				[Description("The id of the friend to remove.")] int otherId) =>
@@ -154,11 +212,11 @@ internal static class UserRoutes
 			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self,
 				UserActionResult.SystemAccount)
 			.WithSummary("Remove User Friend")
-			.WithDescription("Only the account itself can do this. An account that is not a friend is answered with 404.");
+			.WithDescription("Removes a user from one's own friends; only the user can do this.");
 		token.MapGet("/{id:int}/blocks", BlocksAsync).Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<UserRef>>().Refuses(UserActionResult.NotSelf, UserActionResult.NotFound)
 			.WithSummary("List User Blocks")
-			.WithDescription("Only the account itself can read the list.");
+			.WithDescription("Lists the users a user has blocked; only that user can read the list.");
 		token.MapPut("/{id:int}/blocks/{otherId:int}", (HttpContext c,
 				[Description("The id of the account.")] int id,
 				[Description("The id of the account to block.")] int otherId) =>
@@ -166,14 +224,14 @@ internal static class UserRoutes
 			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self,
 				UserActionResult.SystemAccount)
 			.WithSummary("Add User Block")
-			.WithDescription("Only the account itself can do this, and not for itself.");
+			.WithDescription("Blocks a user for one's own account; only the user can do this, and not for themselves.");
 		token.MapDelete("/{id:int}/blocks/{otherId:int}", (HttpContext c,
 				[Description("The id of the account.")] int id,
 				[Description("The id of the blocked account to unblock.")] int otherId) =>
 				RelationAsync(c, new UnblockUser(c.Session(), id, otherId)))
 			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self)
 			.WithSummary("Remove User Block")
-			.WithDescription("Only the account itself can do this. An account that is not blocked is answered with 404.");
+			.WithDescription("Unblocks a user for one's own account; only the user can do this.");
 
 		token.MapPut("/{id:int}/silence", SilenceAsync)
 			.Takes<SilenceRequest>()
@@ -182,14 +240,23 @@ internal static class UserRoutes
 			.Throws<InvalidSilenceException>()
 			.WithSummary("Silence User")
 			.WithDescription("""
-			                 Needs the Moderator privilege, and the account must be under the caller. The silence lasts until `endsAt`, which must be in the future. A silenced account cannot post chat messages and receives no private messages.
+			                 Silences a user until a given time.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can do this, for a user under them. `endsAt` must be in the future.
+
+			                 **Side Effects**
+			                 - A silenced user cannot post chat messages and receives no private messages until the silence ends.
 			                 """);
 		token.MapDelete("/{id:int}/silence", UnsilenceAsync)
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.SystemAccount,
 				UserActionResult.NotOutranking)
 			.WithSummary("Unsilence User")
 			.WithDescription("""
-			                 Needs the Moderator privilege, and the account must be under the caller. The silence ends at once. An account that is not silenced is answered with 404.
+			                 Ends the silence of a user at once.
+
+			                 **Business Rules**
+			                 - Only a Moderator or Owner can do this, for a user under them.
 			                 """);
 	}
 

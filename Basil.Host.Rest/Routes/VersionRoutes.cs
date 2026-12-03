@@ -11,7 +11,7 @@ internal static class VersionRoutes
 	{
 		v1.MapGet("/version", VersionAsync).WithTags("Version")
 			.Returns<VersionBody>().WithSummary("Get Version")
-			.WithDescription("Names the version of the server and the version of the osu! rulesets it uses.");
+			.WithDescription("Shows the server version and the version of the osu! rulesets it uses.");
 	}
 
 	private static async Task<IResult> VersionAsync(ISender sender, CancellationToken ct)

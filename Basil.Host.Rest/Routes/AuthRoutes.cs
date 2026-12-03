@@ -22,15 +22,19 @@ internal static class AuthRoutes
 				RestErrors.TooManyLoginAttempts)
 			.WithSummary("Sign In")
 			.WithDescription("""
-			                 Signs in with `username` and `password` and returns a Bearer token, which is shown only in this response. To learn the id of the signed-in user later, call `GET /v1/auth/session`.
+			                 Signs in a user and starts an API session.
 
-			                 Every sign-in creates a new session; it never replaces another API session of the account, and it expires after 8 hours without a request.
+			                 **Behavior**
+			                 - Every sign-in creates a new session; it never replaces another API session of the user.
+			                 - The session expires after 8 hours without a request.
+			                 - The token is shown only in this response; to learn the id of the signed-in user later, call `GET /v1/auth/session`.
 
-			                 Repeated wrong passwords for the same address and account, or from one address, are answered with 429 and a `Retry-After` header.
+			                 **Constraints**
+			                 - Repeated wrong passwords from one address, or for one user from one address, are throttled.
 			                 """);
 		auth.MapPost("/logout", LogoutAsync).RequireToken()
 			.WithSummary("Sign Out")
-			.WithDescription("Ends the session of the token that made the call; the token stops working at once.");
+			.WithDescription("Ends the session of the calling token; the token stops working at once.");
 		auth.MapGet("/session", (HttpContext context) =>
 			{
 				var connection = context.Session();
@@ -38,7 +42,7 @@ internal static class AuthRoutes
 				return Api.Ok(new SessionView(session.Record.Id, session.Record.Value.User.Id, session.Record.Value.StartedAt, connection.ExpiresAt));
 			}).RequireToken()
 			.Returns<SessionView>().WithSummary("Get Current Session")
-			.WithDescription("Names the signed-in user and says when the session expires.");
+			.WithDescription("Shows the session of the calling token: which user is signed in and when the session expires.");
 	}
 
 	private static async Task<IResult> LoginAsync(HttpContext context, SessionRegistry registry,
