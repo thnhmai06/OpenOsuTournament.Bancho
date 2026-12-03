@@ -48,4 +48,73 @@ public static class RestErrors
 
 	public static readonly ApiError Internal = new(StatusCodes.Status500InternalServerError, "internalError",
 		"Internal server error.");
+
+	// Matches, channels, beatmaps, scores and diagnostics.
+	public static readonly ApiError NoSuchMatch = new(StatusCodes.Status404NotFound, "notFound", "No such match.");
+
+	public static readonly ApiError NoSuchPlayer = new(StatusCodes.Status404NotFound, "notFound", "No such user.");
+
+	public static readonly ApiError NoSuchBeatmap = new(StatusCodes.Status404NotFound, "notFound", "No such beatmap.");
+
+	public static readonly ApiError NoSuchBeatmapset = new(StatusCodes.Status404NotFound, "notFound",
+		"No such beatmapset.");
+
+	public static readonly ApiError NoSuchScore = new(StatusCodes.Status404NotFound, "notFound", "No such score.");
+
+	public static readonly ApiError ScoreHasNoReplay = new(StatusCodes.Status404NotFound, "notFound",
+		"The score has no replay.");
+
+	public static readonly ApiError SetHasNoBeatmaps = new(StatusCodes.Status404NotFound, "notFound",
+		"The beatmapset has no beatmaps.");
+
+	public static readonly ApiError SetHasNoPreview = new(StatusCodes.Status404NotFound, "notFound",
+		"No such beatmapset, or it has no preview.");
+
+	public static readonly ApiError SetHasNoStoryboard = new(StatusCodes.Status404NotFound, "notFound",
+		"No such beatmapset, or it has no storyboard.");
+
+	public static readonly ApiError SetHasNoArchive = new(StatusCodes.Status404NotFound, "notFound",
+		"No such beatmapset, or it has no archive.");
+
+	public static readonly ApiError BeatmapHasNoAudio = new(StatusCodes.Status404NotFound, "notFound",
+		"No such beatmap, or it has no audio.");
+
+	public static readonly ApiError BeatmapHasNoVideo = new(StatusCodes.Status404NotFound, "notFound",
+		"No such beatmap, or it has no video.");
+
+	public static readonly ApiError BeatmapHasNoBackground = new(StatusCodes.Status404NotFound, "notFound",
+		"No such beatmap, or it has no background.");
+
+	public static readonly ApiError NothingToChange = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"Send at least one field to change.");
+
+	public static readonly ApiError StatusNotValid = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"status is not valid.");
+
+	public static readonly ApiError FormRequired = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"A multipart form with a file field is required.");
+
+	public static readonly ApiError FileFieldMissing = new(StatusCodes.Status422UnprocessableEntity, "invalid",
+		"The file field is missing.");
+
+	public static readonly ApiError UnreadableArchive = new(StatusCodes.Status422UnprocessableEntity, "unreadable",
+		"The archive is not a readable beatmapset.");
+
+	public static readonly ApiError ArchiveTooLarge = new(StatusCodes.Status413PayloadTooLarge, "tooLarge",
+		"The archive is too large.");
+
+	public static readonly ApiError SetAlreadyExists = new(StatusCodes.Status409Conflict, "alreadyExists",
+		"The beatmapset already exists.");
+
+	public static readonly ApiError SetLocked = new(StatusCodes.Status409Conflict, "locked",
+		"The beatmapset is locked.");
+
+	public static readonly ApiError NoSuchDiagnosticsCategory = new(StatusCodes.Status404NotFound, "notFound",
+		"No such diagnostics category.");
+
+	public static readonly ApiError NoSuchDiagnosticsAction = new(StatusCodes.Status404NotFound, "notFound",
+		"No such action.");
+
+	public static readonly ApiError GcRateLimited = new(StatusCodes.Status429TooManyRequests,
+		AdmissionRefusals.RateLimitedCode, "Garbage can be collected once every 30 seconds.");
 }

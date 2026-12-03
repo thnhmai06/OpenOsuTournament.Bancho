@@ -105,6 +105,13 @@ public sealed record RoomPasswordView(RoomView Room, string Password)
 	}
 }
 
+/// <summary>A match played in a tournament room.</summary>
+/// <param name="Id">The id of the match, which is the id of its room.</param>
+/// <param name="Name">The name of the room.</param>
+/// <param name="IsPrivate">Whether only those who take part in the match and staff can see it.</param>
+/// <param name="StartedAt">When the match started.</param>
+/// <param name="EndedAt">When the match ended; null while it is going on.</param>
+/// <param name="Creator">The account that opened the room.</param>
 public sealed record MatchView(
 	int Id,
 	string Name,

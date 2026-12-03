@@ -14,23 +14,27 @@ internal static class ScoreRoutes
 	public static void MapScores(this RouteGroupBuilder v1)
 	{
 		var scores = v1.MapGroup("/scores").WithTags("Scores");
-		scores.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<ScoreView>().WithSummary("List scores.")
-			.WithDescription(
-				"Filter by `beatmap` and `user`, both ids. Newest first. A beatmap or user that does not exist is answered with 404.");
+		scores.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<ScoreView>()
+			.Fails(RestErrors.NoSuchBeatmap, RestErrors.NoSuchPlayer).WithSummary("List scores.")
+			.WithDescription("Newest first. Leave out `beatmap` and `user` to list every score.");
 		scores.MapPost("/performance/recalculate", RecalculateAsync)
-			.Returns<object>(202).WithSummary("Update the pp of stored scores.")
+			.Returns<object>(202).Refuses(ScoreRecalculationResult.Denied, ScoreRecalculationResult.Busy)
+			.WithSummary("Update the pp of stored scores.")
 			.WithDescription("""
-			                 Calculates the pp of the passed scores that have none, or of every passed score when `all` is `true`. The call answers 202 at once and the work goes on; only one calculation runs at a time, and a second request is refused with 409.
+			                 Calculates the pp of the scores that have none, or of every score when `all` is `true`. The call answers 202 at once and the work goes on; only one calculation runs at a time.
 
 			                 A score whose beatmap or difficulty file the server does not have keeps the pp it has. Running it again gives the same result.
 			                 """);
-		scores.MapGet("/{id:int}", GetAsync).Returns<ScoreView>().WithSummary("Get a score.")
-			.WithDescription("A score that does not exist is answered with 404.");
-		scores.MapGet("/{id:int}/replay", ReplayAsync).WithSummary("Download a replay.")
-			.WithDescription("A score without a replay is answered with 404.");
+		scores.MapGet("/{id:int}", GetAsync).Returns<ScoreView>().Fails(RestErrors.NoSuchScore)
+			.WithSummary("Get a score.");
+		scores.MapGet("/{id:int}/replay", ReplayAsync).Fails(RestErrors.NoSuchScore, RestErrors.ScoreHasNoReplay)
+			.WithSummary("Download a replay.")
+			.WithDescription("The answer is the replay as an `.osr` file, not a JSON envelope.");
 	}
 
-	private static async Task<IResult> ListAsync(HttpContext context, int? beatmap, int? user, int? offset, int? limit,
+	/// <param name="beatmap">Only the scores on this beatmap, by its id.</param>
+	/// <param name="user">Only the scores of this player, by their id.</param>
+	internal static async Task<IResult> ListAsync(HttpContext context, int? beatmap, int? user, int? offset, int? limit,
 		ISender sender)
 	{
 		var (page, error) = Targets.Paging(offset, limit);
@@ -39,35 +43,38 @@ internal static class ScoreRoutes
 		var listing = await sender.Send(new ListScores(beatmap, user, page!), context.RequestAborted);
 		return listing.Outcome switch
 		{
-			ScoreListResult.NoBeatmap => Api.NotFound("No such beatmap."),
-			ScoreListResult.NoUser => Api.NotFound("No such user."),
+			ScoreListResult.NoBeatmap => Api.Error(RestErrors.NoSuchBeatmap),
+			ScoreListResult.NoUser => Api.Error(RestErrors.NoSuchPlayer),
 			_ => Api.Paged(
 				new Page<ScoreView>([.. listing.Scores!.Items.Select(ScoreView.Of)],
 					listing.Scores.HasNext), page!)
 		};
 	}
 
-	private static async Task<IResult> RecalculateAsync(HttpContext context, bool? all, ISender sender)
+	/// <param name="all">Whether to recalculate every score, not only those without pp. Defaults to false.</param>
+	internal static async Task<IResult> RecalculateAsync(HttpContext context, bool? all, ISender sender)
 	{
 		var result = await sender.Send(new RecalculateScorePerformance(context.Session(),
 			all == true ? ScorePerformanceScope.All : ScorePerformanceScope.Missing), context.RequestAborted);
 		return result == ScoreRecalculationResult.Ok ? Api.Accepted("Calculation started") : result.Refusal();
 	}
 
-	private static async Task<IResult> GetAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the score.</param>
+	internal static async Task<IResult> GetAsync(HttpContext context, int id, ISender sender)
 	{
 		return await sender.Send(new GetScore(id), context.RequestAborted) is { } score
 			? Api.Ok(ScoreView.Of(score))
-			: Api.NotFound("No such score.");
+			: Api.Error(RestErrors.NoSuchScore);
 	}
 
-	private static async Task<IResult> ReplayAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the score.</param>
+	internal static async Task<IResult> ReplayAsync(HttpContext context, int id, ISender sender)
 	{
-		if (await sender.Send(new GetScore(id), context.RequestAborted) is null) return Api.NotFound("No such score.");
+		if (await sender.Send(new GetScore(id), context.RequestAborted) is null) return Api.Error(RestErrors.NoSuchScore);
 
 		var stream = await sender.Send(new OpenReplay(id), context.RequestAborted);
 		return stream is null
-			? Api.NotFound("The score has no replay.")
+			? Api.Error(RestErrors.ScoreHasNoReplay)
 			: StoredFile.Send(context, stream, "application/octet-stream", $"{id}.osr");
 	}
 }

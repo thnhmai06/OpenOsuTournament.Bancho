@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Basil.Host.Shared.Http;
 using Basil.Application.Beatmaps.Messages;
 using Basil.Application.Beatmaps.Objects;
@@ -8,6 +9,7 @@ using Basil.Application.Servers.Objects;
 using Basil.Application.Shared.Paging;
 using Basil.Application.Shared.Settings;
 using Basil.Domain.Beatmaps;
+using Basil.Domain.Content;
 using Basil.Gateway.Limits;
 using Basil.Host.Rest.Http;
 using Basil.Host.Shared.Views;
@@ -18,6 +20,8 @@ namespace Basil.Host.Rest.Routes;
 internal static class BeatmapRoutes
 {
 	private const string OpaqueType = "application/octet-stream";
+
+	private const string SetId = "The id of the beatmapset.";
 
 	private const string UploadRoute = "POST /v1/beatmapsets";
 
@@ -39,70 +43,80 @@ internal static class BeatmapRoutes
 		var maps = v1.MapGroup("/beatmaps").WithTags("Beatmaps");
 
 		sets.MapGet("/", SearchAsync).Admitted(WorkClass.Listing).ReturnsList<SetView>().WithSummary("Search beatmapsets.")
-			.WithDescription(
-				"`query` uses the beatmap search syntax. Hidden sets are listed only for those who manage them.");
-		sets.MapGet("/{id:int}", GetSetAsync).Returns<SetDetailView>().WithSummary("Get a beatmapset.")
-			.WithDescription("Includes its beatmaps.");
-		maps.MapGet("/{id:int}", GetBeatmapAsync).Returns<BeatmapView>().WithSummary("Get a beatmap.")
-			.WithDescription("Includes its beatmapset.");
+			.WithDescription("Hidden beatmapsets are listed only for those who manage them.");
+		sets.MapGet("/{id:int}", GetSetAsync).Returns<SetDetailView>().Fails(RestErrors.NoSuchBeatmapset)
+			.WithSummary("Get a beatmapset.").WithDescription("Includes its beatmaps.");
+		maps.MapGet("/{id:int}", GetBeatmapAsync).Returns<BeatmapView>().Fails(RestErrors.NoSuchBeatmap)
+			.WithSummary("Get a beatmap.").WithDescription("Includes its beatmapset.");
 		sets.MapPost("/", UploadAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
-			.Returns<SetDetailView>(201).WithSummary("Upload a beatmapset.")
+			.Returns<SetDetailView>(201).Refuses(ServerActionResult.Denied, ServerActionResult.Locked)
+			.Fails(RestErrors.FormRequired, RestErrors.FileFieldMissing, RestErrors.ArchiveTooLarge,
+				RestErrors.UnreadableArchive, RestErrors.SetAlreadyExists, RestErrors.SetLocked)
+			.Throws<UploadTooLargeException>().WithSummary("Upload a beatmapset.")
 			.WithDescription("""
-			                 The multipart form carries the `.osz` archive in `file`. The content of a set is never replaced: a set that already exists is refused with 409, and an archive that is not a readable beatmapset with 422.
+			                 The request is a multipart form that carries the `.osz` archive in the `file` field. Its `Content-Length` must be declared.
 
-			                 An archive over the configured size is refused with 413 and the error code `tooLarge` when its size is declared, and by closing the connection otherwise; content that is not a ZIP archive closes the connection.
+			                 The content of a beatmapset is never replaced: uploading one that already exists is refused. While the beatmapsets area is locked, only managers can upload.
 
-			                 While the beatmapsets area is locked only managers can upload.
+			                 An archive that is not a ZIP file, or that grows past the size limit while it is read, ends the connection with no answer.
 			                 """);
 		sets.MapPost("/reload", ReloadAsync)
-			.Returns<object>(202).WithSummary("Update the stored beatmaps.")
+			.Returns<object>(202).Refuses(BeatmapReloadResult.Denied, BeatmapReloadResult.Busy)
+			.WithSummary("Update the stored beatmaps.")
 			.WithDescription("""
-			                 Recomputes every stored beatmap, star rating included, with the rulesets in use. The call answers 202 at once and the work goes on; only one reload runs at a time, and a second request is refused with 409.
+			                 Recomputes every stored beatmap, star rating included, with the rulesets in use. The call answers 202 at once and the work goes on; only one reload runs at a time.
 			                 """);
-		sets.MapDelete("/{id:int}", DeleteAsync).WithSummary("Delete a beatmapset.")
-			.WithDescription("Needs the Moderator or Owner privilege; a caller without it is refused with 403 whether or not the set exists. A set that does not exist is answered with 404.");
+		sets.MapDelete("/{id:int}", DeleteAsync)
+			.Refuses(BeatmapsetEditResult.Denied, BeatmapsetEditResult.NotFound, BeatmapsetEditResult.Locked)
+			.WithSummary("Delete a beatmapset.")
+			.WithDescription("A caller who may not manage beatmapsets is refused whether or not the beatmapset exists. A locked beatmapset cannot be deleted.");
 		sets.MapPatch("/{id:int}", PatchAsync)
 			.Takes<PatchSetRequest>().Returns<SetView>()
-			.Refuses(BeatmapsetEditResult.Denied).WithSummary("Update a beatmapset.")
+			.Refuses(BeatmapsetEditResult.Denied, BeatmapsetEditResult.NotFound)
+			.Fails(RestErrors.NothingToChange, RestErrors.StatusNotValid).WithSummary("Update a beatmapset.")
 			.WithDescription(
-				"Changes the status, the visibility or the lock of the set; its content never changes. Changing the status can change how clients submit scores and replays; use a status with a leaderboard (ranked, approved, qualified, loved) so those functions keep working.");
+				"Changes the status, the visibility or the lock of the beatmapset; its content never changes. Changing the status can change how clients submit scores and replays; use a status with a leaderboard (ranked, approved, qualified, loved) so those functions keep working.");
 
-		sets.MapGet("/{id:int}/audiopreview", (HttpContext c, int id, ISender s) =>
-				SetFileAsync(c, id, s, BeatmapsetFileType.Preview))
+		sets.MapGet("/{id:int}/audiopreview", (HttpContext c, [Description(SetId)] int id, ISender s) =>
+				SetFileAsync(c, id, s, BeatmapsetFileType.Preview, RestErrors.SetHasNoPreview))
+			.Fails(RestErrors.SetHasNoPreview)
 			.WithSummary("Download the audio preview of a beatmapset.")
-			.WithDescription("The answer is the preview clip of the set as audio, and it supports ranges. A set that does not exist or has no preview is answered with 404.");
-		sets.MapGet("/{id:int}/storyboard", (HttpContext c, int id, ISender s) =>
-				SetFileAsync(c, id, s, BeatmapsetFileType.Storyboard))
+			.WithDescription("The answer is the preview clip as audio, not a JSON envelope, and it supports ranges.");
+		sets.MapGet("/{id:int}/storyboard", (HttpContext c, [Description(SetId)] int id, ISender s) =>
+				SetFileAsync(c, id, s, BeatmapsetFileType.Storyboard, RestErrors.SetHasNoStoryboard))
+			.Fails(RestErrors.SetHasNoStoryboard)
 			.WithSummary("Download the storyboard of a beatmapset.")
-			.WithDescription("The answer is the storyboard file of the set. A set that does not exist or has no storyboard is answered with 404.");
-		sets.MapGet("/{id:int}/download", DownloadAsync)
+			.WithDescription("The answer is the storyboard file, not a JSON envelope.");
+		sets.MapGet("/{id:int}/download", DownloadAsync).Fails(RestErrors.SetHasNoArchive)
 			.WithSummary("Download a beatmapset.")
-			.WithDescription("The archive is an `.osz` file; `noVideo=1` leaves the video out of it.");
+			.WithDescription("The answer is the beatmapset as an `.osz` file, not a JSON envelope.");
 		foreach (var name in new[] { "audio", "video", "background" })
 		{
 			sets.MapGet("/{id:int}/" + name,
-					(HttpContext c, int id, ISender s) => RedirectToLowestAsync(c, id, name, s))
+					(HttpContext c, [Description(SetId)] int id, ISender s) => RedirectToLowestAsync(c, id, name, s))
+				.Fails(RestErrors.NoSuchBeatmapset, RestErrors.SetHasNoBeatmaps)
 				.WithSummary($"Download the {name} of a beatmapset.")
 				.WithDescription(
-					$"Redirects with 307 to the {name} of the lowest beatmap of the set; 404 when the set has no beatmaps.");
+					$"Redirects with 307 to the {name} of the lowest beatmap of the beatmapset.");
 		}
 
-		AssetRoute(maps, "audio", BeatmapsetFileType.Audio);
-		AssetRoute(maps, "video", BeatmapsetFileType.Video);
-		AssetRoute(maps, "background", BeatmapsetFileType.Background);
+		AssetRoute(maps, "audio", BeatmapsetFileType.Audio, RestErrors.BeatmapHasNoAudio);
+		AssetRoute(maps, "video", BeatmapsetFileType.Video, RestErrors.BeatmapHasNoVideo);
+		AssetRoute(maps, "background", BeatmapsetFileType.Background, RestErrors.BeatmapHasNoBackground);
 	}
 
-	private static void AssetRoute(RouteGroupBuilder maps, string name, BeatmapsetFileType type)
+	private static void AssetRoute(RouteGroupBuilder maps, string name, BeatmapsetFileType type, ApiError missing)
 	{
-		maps.MapGet("/{id:int}/" + name, async (HttpContext c, int id, ISender sender) =>
-			Serve(c, await sender.Send(new OpenBeatmapFile(id, type), c.RequestAborted),
-				type, $"No such beatmap, or it has no {name}.")).WithSummary($"Download the {name} of a beatmap.")
-			.WithDescription($"The answer is the {name} file of the beatmap, and it supports ranges. A beatmap that does not exist or has no {name} is answered with 404.");
+		maps.MapGet("/{id:int}/" + name, async (HttpContext c, [Description("The id of the beatmap.")] int id,
+				ISender sender) =>
+			Serve(c, await sender.Send(new OpenBeatmapFile(id, type), c.RequestAborted), type, missing))
+			.Fails(missing).WithSummary($"Download the {name} of a beatmap.")
+			.WithDescription($"The answer is the {name} file, not a JSON envelope, and it supports ranges.");
 	}
 
-	private static IResult Serve(HttpContext context, BeatmapFile? file, BeatmapsetFileType type, string missing)
+	private static IResult Serve(HttpContext context, BeatmapFile? file, BeatmapsetFileType type, ApiError missing)
 	{
-		if (file is null) return Api.NotFound(missing);
+		if (file is null) return Api.Error(missing);
 
 		// A file name comes from an uploaded archive, so it never decides the type beyond the allowlist of its kind.
 		var contentType = AllowedTypes.TryGetValue(type, out var allowed) &&
@@ -119,7 +133,8 @@ internal static class BeatmapRoutes
 		return result;
 	}
 
-	private static async Task<IResult> SearchAsync(HttpContext context, string? query, int? offset, int? limit,
+	/// <param name="query">The beatmap search syntax: free text, plus filters such as <c>mode:</c>, <c>status:</c>, <c>stars&gt;5</c>, <c>ar</c>, <c>cs</c>, <c>od</c>, <c>hp</c>, <c>bpm</c>, <c>length</c>, <c>creator:</c>, <c>artist:</c>, <c>title:</c>, <c>difficulty:</c>, <c>created</c> and <c>updated</c>.</param>
+	internal static async Task<IResult> SearchAsync(HttpContext context, string? query, int? offset, int? limit,
 		ISender sender)
 	{
 		var (page, error) = Targets.Paging(offset, limit);
@@ -130,30 +145,32 @@ internal static class BeatmapRoutes
 		return Api.Paged(new Page<SetView>([.. found.Items.Select(SetView.Of)], found.HasNext), page!);
 	}
 
-	private static async Task<IResult> GetSetAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the beatmapset.</param>
+	internal static async Task<IResult> GetSetAsync(HttpContext context, int id, ISender sender)
 	{
 		var detail = await sender.Send(new GetBeatmapset(id), context.RequestAborted);
 		return detail is null
-			? Api.NotFound("No such beatmapset.")
+			? Api.Error(RestErrors.NoSuchBeatmapset)
 			: Api.Ok(new SetDetailView(SetView.Of(detail.Set),
 				[.. detail.Beatmaps.Select(b => BeatmapView.Of(b, false))]));
 	}
 
-	private static async Task<IResult> GetBeatmapAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the beatmap.</param>
+	internal static async Task<IResult> GetBeatmapAsync(HttpContext context, int id, ISender sender)
 	{
 		var map = await sender.Send(new FindBeatmap(id), context.RequestAborted);
-		return map is null ? Api.NotFound("No such beatmap.") : Api.Ok(BeatmapView.Of(map, true));
+		return map is null ? Api.Error(RestErrors.NoSuchBeatmap) : Api.Ok(BeatmapView.Of(map, true));
 	}
 
 	private static async Task<IResult> UploadAsync(HttpContext context, ISender sender)
 	{
-		if (!context.Request.HasFormContentType) return Api.Invalid("A multipart form with a file field is required.");
+		if (!context.Request.HasFormContentType) return Api.Error(RestErrors.FormRequired);
 
 		var ct = context.RequestAborted;
 		var session = context.Session();
 		var limit = (await sender.Send(new ReadSettings(), ct)).Uploads.OszMaxSize;
 		if (!UploadRequest.Accept(context, limit))
-			return Api.Error(StatusCodes.Status413PayloadTooLarge, "tooLarge", "The archive is too large.");
+			return Api.Error(RestErrors.ArchiveTooLarge);
 
 		var early = await sender.Send(new MayUploadBeatmapset(session), ct);
 		if (early != ServerActionResult.Ok) return early.Refusal();
@@ -162,7 +179,7 @@ internal static class BeatmapRoutes
 		{
 			await using var form = await UploadForm.ReadAsync(context, "file", UploadSignature.Archive, limit, [],
 				false, ct);
-			if (form.File is null) return Api.Invalid("The file field is missing.");
+			if (form.File is null) return Api.Error(RestErrors.FileFieldMissing);
 
 			var (result, import) = await sender.Send(new UploadBeatmapset(session, form.File), ct);
 			if (result != ServerActionResult.Ok) return result.Refusal();
@@ -171,11 +188,9 @@ internal static class BeatmapRoutes
 			{
 				null => Api.Created(new SetDetailView(SetView.Of(import.Set!),
 					[.. import.Beatmaps.Select(b => BeatmapView.Of(b, false))])),
-				BeatmapsetImportFailure.AlreadyExists => Api.Error(StatusCodes.Status409Conflict, "alreadyExists",
-					"The beatmapset already exists."),
-				BeatmapsetImportFailure.Locked => Api.Error(StatusCodes.Status409Conflict, "locked",
-					"The beatmapset is locked."),
-				_ => Api.Invalid("The archive is not a readable beatmapset.", "unreadable")
+				BeatmapsetImportFailure.AlreadyExists => Api.Error(RestErrors.SetAlreadyExists),
+				BeatmapsetImportFailure.Locked => Api.Error(RestErrors.SetLocked),
+				_ => Api.Error(RestErrors.UnreadableArchive)
 			};
 		});
 	}
@@ -186,12 +201,14 @@ internal static class BeatmapRoutes
 		return result == BeatmapReloadResult.Ok ? Api.Accepted("Reload started") : result.Refusal();
 	}
 
-	private static async Task<IResult> DeleteAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the beatmapset.</param>
+	internal static async Task<IResult> DeleteAsync(HttpContext context, int id, ISender sender)
 	{
 		return (await sender.Send(new DeleteBeatmapset(context.Session(), id), context.RequestAborted)).Answer();
 	}
 
-	private static async Task<IResult> PatchAsync(HttpContext context, int id, ISender sender)
+	/// <param name="id">The id of the beatmapset.</param>
+	internal static async Task<IResult> PatchAsync(HttpContext context, int id, ISender sender)
 	{
 		if (await sender.Send(new MayEditBeatmapset(context.Session(), id), context.RequestAborted) is
 		    var may and not BeatmapsetEditResult.Ok)
@@ -201,8 +218,8 @@ internal static class BeatmapRoutes
 		if (refused is not null) return refused;
 
 		if (request is { Status: null, Visible: null, Locked: null })
-			return Api.Invalid("Send at least one field to change.");
-		if (request!.Status is { } status && !Enum.IsDefined(status)) return Api.Invalid("status is not valid.");
+			return Api.Error(RestErrors.NothingToChange);
+		if (request!.Status is { } status && !Enum.IsDefined(status)) return Api.Error(RestErrors.StatusNotValid);
 
 		var result = await sender.Send(
 			new PatchBeatmapset(context.Session(), id, request.Status, request.Visible, request.Locked),
@@ -211,26 +228,28 @@ internal static class BeatmapRoutes
 
 		var detail = await sender.Send(new GetBeatmapset(id), context.RequestAborted);
 		return detail is null
-			? Api.NotFound("No such beatmapset.")
+			? Api.Error(RestErrors.NoSuchBeatmapset)
 			: Api.Ok(SetView.Of(detail.Set), "Updated successfully");
 	}
 
 	private static async Task<IResult> SetFileAsync(HttpContext context, int id, ISender sender,
-		BeatmapsetFileType type)
+		BeatmapsetFileType type, ApiError missing)
 	{
 		return Serve(context,
 			await sender.Send(new OpenBeatmapsetFile(id, type), context.RequestAborted),
-			type, $"No such beatmapset, or it has no {type.ToString().ToLowerInvariant()}.");
+			type, missing);
 	}
 
-	private static async Task<IResult> DownloadAsync(HttpContext context, int id, ISender sender, string? noVideo)
+	/// <param name="id">The id of the beatmapset.</param>
+	/// <param name="noVideo"><c>1</c> or <c>true</c> leaves the video out of the archive.</param>
+	internal static async Task<IResult> DownloadAsync(HttpContext context, int id, ISender sender, string? noVideo)
 	{
 		var leavesVideoOut = noVideo is not null &&
 		                     (noVideo == "1" || (bool.TryParse(noVideo, out var parsed) && parsed));
 		var archive = await sender.Send(new OpenBeatmapsetArchive(id, !leavesVideoOut),
 			context.RequestAborted);
 		return archive is null
-			? Api.NotFound("No such beatmapset, or it has no archive.")
+			? Api.Error(RestErrors.SetHasNoArchive)
 			: NoSniff(context, StoredFile.Send(context, archive, "application/x-osu-beatmap-archive", $"{id}.osz"));
 	}
 
@@ -239,12 +258,16 @@ internal static class BeatmapRoutes
 	{
 		var (found, lowest) = await sender.Send(new GetLowestBeatmap(id),
 			context.RequestAborted);
-		if (!found) return Api.NotFound("No such beatmapset.");
+		if (!found) return Api.Error(RestErrors.NoSuchBeatmapset);
 
 		return lowest is null
-			? Api.NotFound("The beatmapset has no beatmaps.")
+			? Api.Error(RestErrors.SetHasNoBeatmaps)
 			: Results.Redirect($"/v1/beatmaps/{lowest.Id}/{name}", false, true);
 	}
 
+	/// <summary>The properties of a beatmapset to change; send at least one.</summary>
+	/// <param name="Status">The new ranking status.</param>
+	/// <param name="Visible">Whether the beatmapset is shown to everyone.</param>
+	/// <param name="Locked">Whether the beatmapset is locked.</param>
 	public sealed record PatchSetRequest(BeatmapsetStatus? Status, bool? Visible, bool? Locked);
 }

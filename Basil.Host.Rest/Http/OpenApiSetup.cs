@@ -62,6 +62,11 @@ internal static class OpenApiSetup
 				    metadata.TryGetValue("x-ref-description", out var described) && described is string text)
 					schema.Description = text;
 
+				// Derived types without a discriminator value are told apart by their own properties; the generator still names "$type", which the server never writes.
+				if (schema.Discriminator is not null &&
+				    context.JsonTypeInfo.PolymorphismOptions?.DerivedTypes.All(derived => derived.TypeDiscriminator is null) == true)
+					schema.Discriminator = null;
+
 				var type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
 				if (!type.IsEnum) return Task.CompletedTask;
 
