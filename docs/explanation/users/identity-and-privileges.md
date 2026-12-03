@@ -70,8 +70,8 @@ silenced.
 ### Limits that yield to privileges
 
 A limit one user sets on others does not bind someone who holds the matching privilege. A `Moderator` can message anyone
-whatever the recipient's blocks and friends-only setting. A block on room invitations is passed by anyone who manages a
-room. A block never applies to spectating.
+whatever the recipient's blocks and friends-only setting. A block on room invitations is passed by a `Tournament` account
+inviting to a tournament room. A block never applies to spectating.
 
 ## Actors
 
