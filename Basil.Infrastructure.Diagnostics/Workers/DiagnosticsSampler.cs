@@ -1,5 +1,4 @@
 using Basil.Application.Diagnostics.Services;
-using Basil.Infrastructure.Diagnostics.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -7,7 +6,6 @@ namespace Basil.Infrastructure.Diagnostics.Workers;
 
 internal sealed class DiagnosticsSampler(
 	IDiagnosticsIntake intake,
-	DiagnosticsFeed feed,
 	TimeProvider clock,
 	ILogger<DiagnosticsSampler> logger) : BackgroundService
 {
@@ -20,7 +18,8 @@ internal sealed class DiagnosticsSampler(
 			{
 				try
 				{
-					feed.Publish(await intake.TakeSampleAsync(stoppingToken));
+					// Each sample also measures the load the Gateway sheds by.
+					await intake.TakeSampleAsync(stoppingToken);
 				}
 				catch (Exception exception) when (exception is not OperationCanceledException)
 				{

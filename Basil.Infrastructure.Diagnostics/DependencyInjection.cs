@@ -12,8 +12,6 @@ public static class DependencyInjection
 		services.AddSingleton(sp => new RuntimeSampler(sp.GetRequiredService<TimeProvider>()));
 		services.AddSingleton<IClearTally>(sp => sp.GetRequiredService<RuntimeSampler>());
 		services.AddSingleton<ICacheCleaner, CacheCleaner>();
-		services.AddSingleton<DiagnosticsFeed>();
-		services.AddSingleton<IDiagnosticsFeed>(sp => sp.GetRequiredService<DiagnosticsFeed>());
 		services.AddSingleton<IDiagnosticsIntake, DiagnosticsIntake>();
 		services.AddHostedService<DiagnosticsSampler>();
 		return services;

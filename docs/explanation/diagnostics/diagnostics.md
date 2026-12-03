@@ -30,7 +30,7 @@ the last interval.
 | `exceptions` | Exceptions per second, a total and the most recent ones |
 | `http` | Requests handled per host name of the server, with their durations |
 | `stable`, `irc` | The osu! polls and IRC lines handled, with durations |
-| `application` | Counts the Application layer keeps, such as the open diagnostics watchers |
+| `application` | Counts the Application layer keeps, such as open rooms, channels and live streams |
 | `sessions`, `connections` | Signed-in clients and their connections |
 | `database` | Commands run and failed, recent latency, and connection pool use when it can be read |
 | `events` | Events published, waiting and failed handlers |
@@ -69,8 +69,8 @@ database and event numbers come from the shared Infrastructure.
 
 A stream shows the full sample as its first event and then the newest sample each second, shared by every stream on the
 same category through the one hub described in [Server-Sent Events](../servers/sse.md). A stream that asks for an unknown
-category is refused. A worker also takes a sample every second and offers it to a feed that keeps only the newest sample
-for each watcher.
+category is refused. A worker also takes a sample every second whether or not anyone watches, because each sample
+measures the CPU and memory load the [Gateway](../servers/gateway.md) sheds by.
 
 ### Outside tooling
 
@@ -93,7 +93,7 @@ exported and diagnostics still works.
 - [`CollectDiagnostics.cs`](../../../Basil.Application.Shared/Diagnostics/CollectDiagnostics.cs): how a module contributes
 - [`DiagnosticsIntake.cs`](../../../Basil.Infrastructure.Diagnostics/Services/DiagnosticsIntake.cs): gathering a sample
 - [`RuntimeSampler.cs`](../../../Basil.Infrastructure.Diagnostics/Services/RuntimeSampler.cs): process, runtime and protocol measurements
-- [`DiagnosticsFeed.cs`](../../../Basil.Infrastructure.Diagnostics/Services/DiagnosticsFeed.cs): the per-watcher newest-sample queue
+- [`DiagnosticsSampler.cs`](../../../Basil.Infrastructure.Diagnostics/Workers/DiagnosticsSampler.cs): the sample every second
 - [`MessageMeasurement.cs`](../../../Basil.Infrastructure.Diagnostics/Pipeline/MessageMeasurement.cs): time per Mediator message
 - [`DiagnosticsMetrics.cs`](../../../Basil.Application.Diagnostics/Services/DiagnosticsMetrics.cs): instrument names the hosts publish
 - [`DiagnosticsRoutes.cs`](../../../Basil.Host.Rest/Sse/DiagnosticsRoutes.cs): the HTTP surface
