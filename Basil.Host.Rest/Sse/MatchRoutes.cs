@@ -18,7 +18,7 @@ internal static class MatchRoutes
 	public static void MapMatches(this RouteGroupBuilder v1)
 	{
 		var matches = v1.MapGroup("/matches").WithTags("Matches");
-		matches.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<MatchView>().WithSummary("List matches.")
+		matches.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<MatchView>().WithSummary("List Matches")
 			.WithDescription("Lists the matches the caller may view: public ones, and private ones the caller took part in or manages; a caller who may manage every room sees all.");
 		matches.MapGet("/{id:int}", ReportAsync).Sse().Fails(RestErrors.NoSuchMatch, RestErrors.TooManyStreams)
 			.Emits(
@@ -27,7 +27,7 @@ internal static class MatchRoutes
 				new StreamEvent("bundle", typeof(MatchEntryView),
 					"What happened since the previous bundle, oldest first, sent up to once a second: rounds started, aborted and decided, scores, people joining, leaving and being removed, referee and host changes, and changes of the room's settings. A round is sent whole each time it changes, so a client replaces the round with the same `index`. A `closed` entry ends the stream.",
 					true))
-			.WithSummary("Stream a match report.")
+			.WithSummary("Stream Match Report")
 			.WithDescription("""
 			                 The response is streamed using Server-Sent Events.
 

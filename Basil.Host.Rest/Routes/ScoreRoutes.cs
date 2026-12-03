@@ -15,21 +15,21 @@ internal static class ScoreRoutes
 	{
 		var scores = v1.MapGroup("/scores").WithTags("Scores");
 		scores.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<ScoreView>()
-			.Fails(RestErrors.NoSuchBeatmap, RestErrors.NoSuchUser).WithSummary("List scores.")
+			.Fails(RestErrors.NoSuchBeatmap, RestErrors.NoSuchUser).WithSummary("List Scores")
 			.WithDescription("Newest first. Leave out `beatmap` and `user` to list every score.");
 		scores.MapPost("/performance/recalculate", RecalculateAsync)
 			.Returns<object>(202).Refuses(ScoreRecalculationResult.Denied, ScoreRecalculationResult.Busy)
-			.WithSummary("Update the pp of stored scores.")
+			.WithSummary("Recalculate Score Performance")
 			.WithDescription("""
 			                 Calculates the pp of the scores that have none, or of every score when `all` is `true`. The call answers 202 at once and the work goes on; only one calculation runs at a time.
 
 			                 A score whose beatmap or difficulty file the server does not have keeps the pp it has. Running it again gives the same result.
 			                 """);
 		scores.MapGet("/{id:int}", GetAsync).Returns<ScoreView>().Fails(RestErrors.NoSuchScore)
-			.WithSummary("Get a score.");
+			.WithSummary("Get Score");
 		scores.MapGet("/{id:int}/replay", ReplayAsync).Fails(RestErrors.NoSuchScore, RestErrors.ScoreHasNoReplay)
 			.ReturnsFile("The replay as an `.osr` file.", "application/octet-stream")
-			.WithSummary("Download a replay.");
+			.WithSummary("Download Score Replay");
 	}
 
 	/// <param name="beatmap">Only the scores on this beatmap, by its id.</param>

@@ -33,7 +33,7 @@ internal static class SpectateRoutes
 					true),
 				new StreamEvent("activity", typeof(SpectatedStatusView),
 					"The new status of the player each time it changes, up to once a second.", true))
-			.WithSummary("Stream a player.")
+			.WithSummary("Spectate Player")
 			.WithDescription("""
 			                 The response is streamed using Server-Sent Events. Opening it spectates the player as an osu! client would: the player sees a spectator, except when they watch themselves, and the spectating privilege applies. A player's block does not prevent it. The stream only watches; it joins no chat channel.
 

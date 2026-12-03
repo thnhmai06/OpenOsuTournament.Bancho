@@ -76,7 +76,7 @@ public static class RestHost
 		});
 		app.MapGet("/health", (Admission admission) => Api.Ok(admission.Health.ToString().ToLowerInvariant()))
 			.WithTags("Operations")
-			.WithSummary("Get the server health.")
+			.WithSummary("Get Health")
 			.WithDescription(
 				"The state is `healthy`, `degraded` when the server is busier than usual, or `shedding` when it is overloaded and refuses the least valuable work.");
 		app.MapDocs();

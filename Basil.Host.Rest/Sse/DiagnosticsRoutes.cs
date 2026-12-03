@@ -22,7 +22,7 @@ internal static class DiagnosticsRoutes
 				(HttpContext c, ISender sender, IDiagnosticsIntake intake) => StreamAsync(c, sender, intake, null))
 			.Sse().Refuses(DiagnosticsCommandResult.Denied).Fails(RestErrors.TooManyStreams)
 			.Emits(Sample("The sample of every category; sent once, when the stream opens."), Bundle("each of every category"))
-			.WithSummary("Stream the diagnostics.")
+			.WithSummary("Stream Diagnostics")
 			.WithDescription("""
 			                 The response is streamed using Server-Sent Events. Each sample maps a category name to what the server measured for it.
 			                 """);
@@ -31,13 +31,13 @@ internal static class DiagnosticsRoutes
 					StreamAsync(c, sender, intake, category)).Sse()
 			.Refuses(DiagnosticsCommandResult.Denied).Fails(RestErrors.NoSuchDiagnosticsCategory, RestErrors.TooManyStreams)
 			.Emits(Sample("The sample of the category; sent once, when the stream opens."), Bundle("of the category"))
-			.WithSummary("Stream a diagnostics category.")
+			.WithSummary("Stream Diagnostics Category")
 			.WithDescription("""
 			                 The response is streamed using Server-Sent Events, like the full diagnostics, but each sample is only what the server measured for the category.
 			                 """);
 		diagnostics.MapPost("/{category}/{**action}", ActionAsync)
 			.Refuses(DiagnosticsCommandResult.Denied).Fails(RestErrors.NoSuchDiagnosticsAction, RestErrors.GcRateLimited)
-			.WithSummary("Create a maintenance run.")
+			.WithSummary("Run Maintenance Action")
 			.WithDescription("""
 			                 The runs are `gc/collect`, which collects garbage and can run once every 30 seconds; `caches/clear`, which answers with the number of files deleted in `data.deleted`; and `exceptions/reset`, which clears the exception tally. Write the run as the `category` and `action` parts of the path, such as `/v1/diagnostics/gc/collect`.
 			                 """);

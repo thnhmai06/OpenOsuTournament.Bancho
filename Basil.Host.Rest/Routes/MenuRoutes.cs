@@ -22,25 +22,25 @@ internal static class MenuRoutes
 				async (ISender sender, CancellationToken ct) => Api.Ok(await sender.Send(new ListFaqs(), ct)))
 			.Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<string>>()
-			.WithSummary("List FAQ entries.")
+			.WithSummary("List FAQ Entries")
 			.WithDescription("An entry in a folder has the folder in its name, separated by `:`.");
 		faqs.MapGet("/{entry}", GetFaqAsync).Returns<FaqView>().Fails(RestErrors.NoSuchFaqEntry)
 			.Throws<InvalidFaqNameException>()
-			.WithSummary("Get a FAQ entry.")
+			.WithSummary("Get FAQ Entry")
 			.WithDescription("Reads the text of one entry.");
 		faqs.MapPut("/{entry}", SaveFaqAsync).Takes<FaqRequest>().Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.TextRequired).Throws<InvalidFaqNameException>()
-			.WithSummary("Replace a FAQ entry.")
+			.WithSummary("Replace FAQ Entry")
 			.WithDescription("Needs the Moderator or Owner privilege. Creates the entry when no entry has the name.");
 		faqs.MapDelete("/{entry}", DeleteFaqAsync)
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound).Throws<InvalidFaqNameException>()
-			.WithSummary("Delete a FAQ entry.")
+			.WithSummary("Delete FAQ Entry")
 			.WithDescription("Needs the Moderator or Owner privilege; a caller without it is refused with 403 whether or not the entry exists.");
 
 		var menu = v1.MapGroup("/menu").WithTags("Menu");
 		menu.MapGet("/banners", ListBannersAsync).Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<BannerView>>()
-			.WithSummary("List main-menu banners.")
+			.WithSummary("List Menu Banners")
 			.WithDescription("Each banner says whether it is current.");
 		menu.MapPost("/banners", AddBannerAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.TakesForm(
@@ -53,7 +53,7 @@ internal static class MenuRoutes
 				RestErrors.UrlInvalid, RestErrors.BannerTimesInvalid)
 			.Throws<InvalidFileNameException>().Throws<InvalidAddressException>()
 			.Throws<InvalidBannerWindowException>()
-			.WithSummary("Create a main-menu banner.")
+			.WithSummary("Create Menu Banner")
 			.WithDescription("""
 			                 Needs the Moderator or Owner privilege. A banner without `begins` and `expires` is always current.
 
@@ -61,20 +61,20 @@ internal static class MenuRoutes
 			                 """);
 		menu.MapDelete("/banners/{image}", DeleteBannerAsync)
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound)
-			.WithSummary("Delete a main-menu banner.")
+			.WithSummary("Delete Menu Banner")
 			.WithDescription("Needs the Moderator or Owner privilege. The banner is named by the file name of its `image`.");
 		menu.MapGet("/seasonals", async (ISender sender, CancellationToken ct) =>
 				Api.Ok((await sender.Send(new ListSeasonals(), ct)).Select(r => Path.GetFileName(r.Value)).ToList()))
 			.Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<string>>()
-			.WithSummary("List seasonal backgrounds.")
+			.WithSummary("List Seasonal Backgrounds")
 			.WithDescription("Each item is the file name of a background.");
 		menu.MapPost("/seasonals", AddSeasonalAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.TakesForm(new FormField("image", "The background: a PNG, JPEG, GIF or WebP.", true, true))
 			.Returns<string>(201, "The file name of the new background.").Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.MenuFormRequired, RestErrors.MenuImageTooLarge, RestErrors.ImageFieldMissing)
 			.Throws<InvalidFileNameException>()
-			.WithSummary("Create a seasonal background.")
+			.WithSummary("Create Seasonal Background")
 			.WithDescription("""
 			                 Needs the Moderator or Owner privilege. The answer is the file name of the new background.
 
@@ -82,14 +82,14 @@ internal static class MenuRoutes
 			                 """);
 		menu.MapDelete("/seasonals/{image}", DeleteSeasonalAsync)
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound)
-			.WithSummary("Delete a seasonal background.")
+			.WithSummary("Delete Seasonal Background")
 			.WithDescription("Needs the Moderator or Owner privilege. The background is named by its file name.");
 		menu.MapGet("/icon", async (ISender sender, CancellationToken ct) =>
 		{
 			var icon = (await sender.Send(new ReadSettings(), ct)).MenuIcon;
 			return Api.Ok(new IconView(icon.Image is { } image ? Path.GetFileName(image.Value) : null,
 				icon.Url?.AbsoluteUri));
-		}).Returns<IconView>().WithSummary("Get the main-menu icon.")
+		}).Returns<IconView>().WithSummary("Get Menu Icon")
 			.WithDescription("`image` and `url` are `null` when the icon has none.");
 		menu.MapPut("/icon", SetIconAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.TakesForm(
@@ -99,7 +99,7 @@ internal static class MenuRoutes
 			.Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.MenuFormRequired, RestErrors.MenuImageTooLarge, RestErrors.UrlInvalid)
 			.Throws<InvalidFileNameException>().Throws<InvalidAddressException>()
-			.WithSummary("Replace the main-menu icon.")
+			.WithSummary("Replace Menu Icon")
 			.WithDescription("""
 			                 Needs the Moderator or Owner privilege.
 
@@ -108,7 +108,7 @@ internal static class MenuRoutes
 		menu.MapDelete("/icon", async (HttpContext context, ISender sender) =>
 				(await sender.Send(new ClearMenuIcon(context.Session()), context.RequestAborted)).Answer())
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound)
-			.WithSummary("Delete the main-menu icon.")
+			.WithSummary("Delete Menu Icon")
 			.WithDescription("Needs the Moderator or Owner privilege; the icon loses its picture and its link. An icon that has neither is answered with 404.");
 	}
 

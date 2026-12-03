@@ -107,13 +107,35 @@ If yes, it is implementation detail and does not belong in the API documentation
 
 #### Summary
 
-Use one sentence describing what the endpoint does.
+The summary is the operation's title in the API reference: `{Verb} {Resource}`, in Title Case, with no final period.
 
 ```csharp
-.WithSummary("Get a match report.")
+.WithSummary("Stream Match Report")
 ```
 
-Do not describe storage, frameworks, services, or internal mechanisms.
+* Start with a verb, then the resource, from the outside in (`List User Sessions`, `Kick Room Player`).
+* No HTTP method, no module or route-file name, no filler words (`API`, `Endpoint`, `Data`), no articles.
+* The same action uses the same verb everywhere:
+
+| Action | Verb | Example |
+| --- | --- | --- |
+| Read a collection | `List` | `List Rooms` |
+| Read a collection by a query | `Search` | `Search Beatmapsets` |
+| Read one resource | `Get` | `Get User` |
+| Make a resource | `Create` | `Create Channel` |
+| Change part of a resource (`PATCH`, `POST` command) | `Update` | `Update Room Name` |
+| Replace a whole resource (`PUT`) | `Replace` | `Replace FAQ Entry` |
+| Remove a resource | `Delete` | `Delete Screenshot` |
+| Put an item in or take it out of a relation | `Add` / `Remove` | `Add User Friend` |
+| Send or receive a file | `Upload` / `Download` | `Download Score Replay` |
+| Follow a live resource (Server-Sent Events) | `Stream` | `Stream Room` |
+| Begin or end a process | `Start` / `Abort` / `Close` | `Start Room Round` |
+
+A domain action with its own word keeps it (`Sign In`, `Kick Room Player`, `Ban Room Player`, `Silence User`,
+`Recalculate Score Performance`). `Get Users` is never a title: a collection is `List` or `Search`.
+
+What the endpoint does in a sentence belongs to the description. Do not describe storage, frameworks, services, or
+internal mechanisms.
 
 #### Description
 

@@ -31,14 +31,14 @@ internal static class UserRoutes
 		var token = users.MapGroup("");
 
 		users.MapGet("/{id:int}", GetAsync).Returns<UserView>().Fails(RestErrors.NoSuchUser)
-			.WithSummary("Get an account.")
+			.WithSummary("Get User")
 			.WithDescription("""
 			                 Includes the granted and the effective privileges, the end of the silence in force and the rank in each game mode. A deleted account does not exist for this route.
 			                 """);
 
 		token.MapSpectate();
 		token.MapGet("/", SearchAsync).Admitted(WorkClass.Listing).ReturnsList<UserView>()
-			.WithSummary("Search accounts.")
+			.WithSummary("Search Users")
 			.WithDescription("""
 			                 Lists accounts that match `query`. Deleted accounts are listed only for a caller with the Owner privilege.
 			                 """);
@@ -46,7 +46,7 @@ internal static class UserRoutes
 			.Refuses(UserActionResult.Denied, UserActionResult.PlayerRequired, UserActionResult.PasswordTooShort,
 				UserActionResult.NameTaken)
 			.Fails(RestErrors.UsernameAndPasswordRequired).Throws<InvalidUserNameException>()
-			.WithSummary("Create an account.")
+			.WithSummary("Create User")
 			.WithDescription("""
 			                 Needs the Owner privilege. The new account holds the privileges in `privileges`, which must include Player and only ones the caller holds; without `privileges` it is a plain player. A `country` that is not a two-letter code is ignored.
 
@@ -58,7 +58,7 @@ internal static class UserRoutes
 				UserActionResult.PlayerRequired, UserActionResult.InvalidRank, UserActionResult.NameTaken)
 			.Fails(RestErrors.NothingToChange, RestErrors.CountryInvalid, RestErrors.NoSuchUser)
 			.Throws<InvalidUserNameException>()
-			.WithSummary("Update an account.")
+			.WithSummary("Update User")
 			.WithDescription("""
 			                 Only the fields sent change. `away` and `pmPrivate` can be changed by the account itself only, and an empty `away` clears the away message.
 
@@ -69,7 +69,7 @@ internal static class UserRoutes
 				UserActionResult.SystemAccount, UserActionResult.NotOutranking, UserActionResult.PasswordTooShort,
 				UserActionResult.WrongPassword)
 			.Fails(RestErrors.NewPasswordRequired)
-			.WithSummary("Update the password of an account.")
+			.WithSummary("Update User Password")
 			.WithDescription("""
 			                 For one's own account the current password is required and every other session is closed; with `includeCurrent` the calling session is closed too. A Moderator or Owner changes the password of an account under them without the current one, and every session of that account is closed.
 
@@ -78,7 +78,7 @@ internal static class UserRoutes
 		token.MapDelete("/{id:int}", DeleteAsync)
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.SystemAccount,
 				UserActionResult.NotOutranking)
-			.WithSummary("Delete an account.")
+			.WithSummary("Delete User")
 			.WithDescription("""
 			                 Needs the Owner privilege. The record of the account is kept and every session of it ends.
 			                 """);
@@ -90,7 +90,7 @@ internal static class UserRoutes
 			.Fails(RestErrors.FormRequired, RestErrors.AvatarTooLarge, RestErrors.FileFieldMissing)
 			.Throws<UploadTooLargeException>().Throws<InvalidImageException>()
 			.Throws<ImageDimensionsTooLargeException>()
-			.WithSummary("Upload the avatar of an account.")
+			.WithSummary("Upload User Avatar")
 			.WithDescription("""
 			                 Only the account itself, or a caller with the Moderator or Owner privilege for an account under them, can do this. While the profiles area is locked only staff can change an avatar.
 
@@ -99,7 +99,7 @@ internal static class UserRoutes
 		token.MapDelete("/{id:int}/avatar", DeleteAvatarAsync)
 			.Refuses(UserActionResult.Locked, UserActionResult.Denied, UserActionResult.NotFound,
 				UserActionResult.NotOutranking)
-			.WithSummary("Delete the avatar of an account.")
+			.WithSummary("Delete User Avatar")
 			.WithDescription("""
 			                 The account falls back to the default picture; an account with no picture of its own is answered with 404. Only the account itself, or a caller with the Moderator or Owner privilege for an account under them, can do this; while the profiles area is locked only staff can.
 			                 """);
@@ -109,7 +109,7 @@ internal static class UserRoutes
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
 				UserActionResult.SystemAccount)
 			.Fails(RestErrors.SessionStateInvalid)
-			.WithSummary("List sessions of an account.")
+			.WithSummary("List User Sessions")
 			.WithDescription("""
 			                 The account itself, or a caller with the Moderator privilege for an account under them, can read them.
 			                 """);
@@ -117,35 +117,35 @@ internal static class UserRoutes
 			.Returns<SessionView>()
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
 				UserActionResult.SystemAccount)
-			.WithSummary("Get a session of an account.")
+			.WithSummary("Get User Session")
 			.WithDescription("""
 			                 The account itself, or a caller with the Moderator privilege for an account under them, can read it. A session that does not exist for the account is answered with 404.
 			                 """);
 		token.MapDelete("/{id:int}/sessions/{sid:long}", CloseSessionAsync)
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
 				UserActionResult.SystemAccount)
-			.WithSummary("Delete a session of an account.")
+			.WithSummary("Delete User Session")
 			.WithDescription("""
 			                 Closing an osu! session only disconnects the client, which can sign in again with its password; change the password to keep the client out. A session that does not exist for the account is answered with 404.
 			                 """);
 		token.MapDelete("/{id:int}/sessions", CloseSessionsAsync).TakesOptional<CloseSessionsRequest>()
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.NotOutranking,
 				UserActionResult.SystemAccount)
-			.WithSummary("Delete every session of an account.")
+			.WithSummary("Delete User Sessions")
 			.WithDescription("""
 			                 Without a body, the calling session is kept.
 			                 """);
 
 		token.MapGet("/{id:int}/friends", FriendsAsync).Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<UserRef>>().Refuses(UserActionResult.NotSelf, UserActionResult.NotFound)
-			.WithSummary("List friends of an account.")
+			.WithSummary("List User Friends")
 			.WithDescription("Only the account itself can read the list.");
 		token.MapPut("/{id:int}/friends/{otherId:int}", (HttpContext c,
 				[Description("The id of the account.")] int id,
 				[Description("The id of the account to add as a friend.")] int otherId) =>
 				RelationAsync(c, new AddFriend(c.Session(), id, otherId)))
 			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self)
-			.WithSummary("Create a friend.")
+			.WithSummary("Add User Friend")
 			.WithDescription("Only the account itself can do this, and not for itself.");
 		token.MapDelete("/{id:int}/friends/{otherId:int}", (HttpContext c,
 				[Description("The id of the account.")] int id,
@@ -153,11 +153,11 @@ internal static class UserRoutes
 				RelationAsync(c, new RemoveFriend(c.Session(), id, otherId)))
 			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self,
 				UserActionResult.SystemAccount)
-			.WithSummary("Delete a friend.")
+			.WithSummary("Remove User Friend")
 			.WithDescription("Only the account itself can do this. An account that is not a friend is answered with 404.");
 		token.MapGet("/{id:int}/blocks", BlocksAsync).Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<UserRef>>().Refuses(UserActionResult.NotSelf, UserActionResult.NotFound)
-			.WithSummary("List blocks of an account.")
+			.WithSummary("List User Blocks")
 			.WithDescription("Only the account itself can read the list.");
 		token.MapPut("/{id:int}/blocks/{otherId:int}", (HttpContext c,
 				[Description("The id of the account.")] int id,
@@ -165,14 +165,14 @@ internal static class UserRoutes
 				RelationAsync(c, new BlockUser(c.Session(), id, otherId)))
 			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self,
 				UserActionResult.SystemAccount)
-			.WithSummary("Create a block.")
+			.WithSummary("Add User Block")
 			.WithDescription("Only the account itself can do this, and not for itself.");
 		token.MapDelete("/{id:int}/blocks/{otherId:int}", (HttpContext c,
 				[Description("The id of the account.")] int id,
 				[Description("The id of the blocked account to unblock.")] int otherId) =>
 				RelationAsync(c, new UnblockUser(c.Session(), id, otherId)))
 			.Refuses(UserActionResult.NotSelf, UserActionResult.NotFound, UserActionResult.Self)
-			.WithSummary("Delete a block.")
+			.WithSummary("Remove User Block")
 			.WithDescription("Only the account itself can do this. An account that is not blocked is answered with 404.");
 
 		token.MapPut("/{id:int}/silence", SilenceAsync)
@@ -180,14 +180,14 @@ internal static class UserRoutes
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.SystemAccount,
 				UserActionResult.NotOutranking)
 			.Throws<InvalidSilenceException>()
-			.WithSummary("Create a silence on an account.")
+			.WithSummary("Silence User")
 			.WithDescription("""
 			                 Needs the Moderator privilege, and the account must be under the caller. The silence lasts until `endsAt`, which must be in the future. A silenced account cannot post chat messages and receives no private messages.
 			                 """);
 		token.MapDelete("/{id:int}/silence", UnsilenceAsync)
 			.Refuses(UserActionResult.Denied, UserActionResult.NotFound, UserActionResult.SystemAccount,
 				UserActionResult.NotOutranking)
-			.WithSummary("Delete the silence of an account.")
+			.WithSummary("Unsilence User")
 			.WithDescription("""
 			                 Needs the Moderator privilege, and the account must be under the caller. The silence ends at once. An account that is not silenced is answered with 404.
 			                 """);

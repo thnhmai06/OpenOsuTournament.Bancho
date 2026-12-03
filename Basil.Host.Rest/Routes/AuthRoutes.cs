@@ -20,7 +20,7 @@ internal static class AuthRoutes
 		auth.MapPost("/login", LoginAsync).Takes<LoginRequest>().Returns<LoginResponse>(201)
 			.Fails(RestErrors.UsernameAndPasswordRequired, RestErrors.LoginRejected, RestErrors.AlreadyOnline,
 				RestErrors.TooManyLoginAttempts)
-			.WithSummary("Create a session.")
+			.WithSummary("Sign In")
 			.WithDescription("""
 			                 Signs in with `username` and `password` and returns a Bearer token, which is shown only in this response. To learn the id of the signed-in user later, call `GET /v1/auth/session`.
 
@@ -29,7 +29,7 @@ internal static class AuthRoutes
 			                 Repeated wrong passwords for the same address and account, or from one address, are answered with 429 and a `Retry-After` header.
 			                 """);
 		auth.MapPost("/logout", LogoutAsync).RequireToken()
-			.WithSummary("Delete the current session.")
+			.WithSummary("Sign Out")
 			.WithDescription("Ends the session of the token that made the call; the token stops working at once.");
 		auth.MapGet("/session", (HttpContext context) =>
 			{
@@ -37,7 +37,7 @@ internal static class AuthRoutes
 				var session = connection.State;
 				return Api.Ok(new SessionView(session.Record.Id, session.Record.Value.User.Id, session.Record.Value.StartedAt, connection.ExpiresAt));
 			}).RequireToken()
-			.Returns<SessionView>().WithSummary("Get the current session.")
+			.Returns<SessionView>().WithSummary("Get Current Session")
 			.WithDescription("Names the signed-in user and says when the session expires.");
 	}
 

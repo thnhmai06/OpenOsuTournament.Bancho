@@ -10,7 +10,7 @@ internal static class VersionRoutes
 	public static void MapVersion(this RouteGroupBuilder v1)
 	{
 		v1.MapGet("/version", VersionAsync).WithTags("Version")
-			.Returns<VersionBody>().WithSummary("Get the application and ruleset versions.")
+			.Returns<VersionBody>().WithSummary("Get Version")
 			.WithDescription("Names the version of the server and the version of the osu! rulesets it uses.");
 	}
 

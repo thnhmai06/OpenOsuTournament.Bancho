@@ -23,7 +23,7 @@ internal static class AliasRoutes
 			return Results.Redirect(location, false, true).ExecuteAsync(context);
 		};
 		v1.Map(prefix, redirect).WithTags("Aliases")
-			.WithSummary("Get the same route under the caller's own account.")
+			.WithSummary("Redirect To Current User")
 			.ExcludeFromDescription();
 		v1.Map(prefix + "/{**rest}", redirect).ExcludeFromDescription();
 	}

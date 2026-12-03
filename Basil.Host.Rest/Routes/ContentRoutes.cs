@@ -18,20 +18,20 @@ internal static class ContentRoutes
 	{
 		var settings = v1.MapGroup("/settings").WithTags("Settings");
 		settings.MapGet("/", GetAllAsync).Returns<object>().ReturnsSettings(true).Refuses(ServerActionResult.Denied)
-			.WithSummary("Get the server settings.")
+			.WithSummary("Get Settings")
 			.WithDescription("""
 			                 Needs the Moderator, Developer or Owner privilege. Groups every setting by category; the same groups are available one at a time through `GET /v1/settings/{category}`.
 			                 """);
 		settings.MapGet("/{category}", GetCategoryAsync).Returns<object>().ReturnsSettings(false).Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.NoSuchSettingsCategory)
-			.WithSummary("Get a settings category.")
+			.WithSummary("Get Settings Category")
 			.WithDescription("""
 			                 Needs the Moderator, Developer or Owner privilege.
 			                 """);
 		settings.MapPatch("/{category}", PatchCategoryAsync)
 			.Takes<object>().Returns<object>().ReturnsSettings(false).Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.NoSuchSettingsCategory, RestErrors.SettingsInvalid)
-			.WithSummary("Update a settings category.")
+			.WithSummary("Update Settings Category")
 			.WithDescription("""
 			                 The body holds only the fields to change; nested objects are merged. The change applies at once, except that rate limits already counting a caller keep their old limit until they expire.
 
@@ -41,7 +41,7 @@ internal static class ContentRoutes
 		v1.MapPost("/announce", AnnounceAsync).WithTags("Announcements")
 			.Takes<AnnounceRequest>().Returns<AnnounceResponse>().Refuses(ServerActionResult.Denied)
 			.Fails(RestErrors.TextRequired, RestErrors.NoSuchRecipient)
-			.WithSummary("Create an announcement.")
+			.WithSummary("Send Announcement")
 			.WithDescription("""
 			                 Needs the Moderator privilege. The text in `text` goes to the users listed in `to`, or to everyone online when `to` is empty or absent. The answer counts the users it reached.
 
@@ -51,12 +51,12 @@ internal static class ContentRoutes
 		var screenshots = v1.MapGroup("/screenshots").WithTags("Screenshots");
 		screenshots.MapGet("/", ListScreenshotsAsync).Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<ScreenshotView>>().Refuses(ServerActionResult.Denied)
-			.WithSummary("List screenshots.")
+			.WithSummary("List Screenshots")
 			.WithDescription("""
 			                 Needs the Moderator privilege. Each item names a screenshot, which `DELETE /v1/screenshots/{id}` removes.
 			                 """);
 		screenshots.MapDelete("/{id}", DeleteScreenshotAsync)
-			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound).WithSummary("Delete a screenshot.")
+			.Refuses(ServerActionResult.Denied, ServerActionResult.NotFound).WithSummary("Delete Screenshot")
 			.WithDescription("""
 			                 Needs the Moderator privilege.
 			                 """);

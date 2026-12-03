@@ -21,13 +21,13 @@ internal static class RoomRoutes
 	{
 		var rooms = v1.MapGroup("/rooms").WithTags("Rooms");
 
-		rooms.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<RoomView>().WithSummary("List rooms.")
+		rooms.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<RoomView>().WithSummary("List Rooms")
 			.WithDescription("""
 			                 Lists tournament rooms only, ordered by id. Private rooms are listed only for those who may view them. Rooms are identified by the id of their match.
 			                 """);
 		rooms.MapPost("/", CreateAsync).Takes<CreateRoomRequest>().Returns<CreatedRoomView>(201)
 			.Refuses(LobbyResult.Denied, LobbyResult.Locked, LobbyResult.TooManyRooms, LobbyResult.NoRoomId)
-			.Fails(RestErrors.NameRequired).Throws<InvalidRoomSettingsException>().WithSummary("Create a room.")
+			.Fails(RestErrors.NameRequired).Throws<InvalidRoomSettingsException>().WithSummary("Create Room")
 			.WithDescription("""
 			                 Opens a tournament room; only a caller with tournament management can. The caller becomes its creator, and its host when their game client is online and in no room. A room without a password is given a random one, which the answer carries with the invite link. While room creation is locked, nobody can create a room.
 			                 """);
@@ -38,7 +38,7 @@ internal static class RoomRoutes
 				new StreamEvent("bundle", typeof(RoomStreamItem),
 					"The changes of the last second, oldest first, sent each second in which the room changed. Each carries the room as it is after the change; a `closed` item ends the stream.",
 					true))
-			.WithSummary("Stream a room.")
+			.WithSummary("Stream Room")
 			.WithDescription("""
 			                 The response is streamed using Server-Sent Events. After the room, a bundle arrives every second in which the room changed. The stream carries no gameplay or scores; they are in the match report.
 
@@ -73,7 +73,7 @@ internal static class RoomRoutes
 			return command.AnswersPassword
 				? result.Answer(() => RoomPasswordView.Of(room))
 				: result.Answer(() => RoomView.Of(room));
-		}).WithSummary(command.Summary).WithDescription(RoomCommands.Describe(command)).WithTags("Rooms")
+		}).WithSummary(command.Title).WithDescription(RoomCommands.Describe(command)).WithTags("Rooms")
 			.WithMetadata(new ResponseData(command.AnswersPassword ? typeof(RoomPasswordView) : typeof(RoomView), false))
 			.WithMetadata(command.Body is { } body ? new RequestBody(body) : new object())
 			.Refuses([.. command.Refuses]).Fails(RestErrors.NoSuchRoom).Throws(command.Throws);
