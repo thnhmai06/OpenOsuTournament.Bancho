@@ -24,7 +24,11 @@ internal static class DiagnosticsRoutes
 			.Emits(Sample("The sample of every category; sent once, when the stream opens."), Bundle("each of every category"))
 			.WithSummary("Stream Diagnostics")
 			.WithDescription("""
-			                 The response is streamed using Server-Sent Events. Each sample maps a category name to what the server measured for it.
+			                 Follows what the server measures about itself, every category at once.
+
+			                 **Preconditions**
+
+			                 - The caller has the Developer privilege.
 			                 """);
 		diagnostics.MapGet("/{category}",
 				(HttpContext c, [Description(CategoryText)] string category, ISender sender, IDiagnosticsIntake intake) =>
@@ -33,13 +37,27 @@ internal static class DiagnosticsRoutes
 			.Emits(Sample("The sample of the category; sent once, when the stream opens."), Bundle("of the category"))
 			.WithSummary("Stream Diagnostics Category")
 			.WithDescription("""
-			                 The response is streamed using Server-Sent Events, like the full diagnostics, but each sample is only what the server measured for the category.
+			                 Follows what the server measures about itself for one category.
+
+			                 **Preconditions**
+
+			                 - The caller has the Developer privilege.
 			                 """);
 		diagnostics.MapPost("/{category}/{**action}", ActionAsync)
 			.Refuses(DiagnosticsCommandResult.Denied).Fails(RestErrors.NoSuchDiagnosticsAction, RestErrors.GcRateLimited)
 			.WithSummary("Run Maintenance Action")
 			.WithDescription("""
-			                 The runs are `gc/collect`, which collects garbage and can run once every 30 seconds; `caches/clear`, which answers with the number of files deleted in `data.deleted`; and `exceptions/reset`, which clears the exception tally. Write the run as the `category` and `action` parts of the path, such as `/v1/diagnostics/gc/collect`.
+			                 Runs a maintenance action on the server.
+
+			                 **Preconditions**
+
+			                 - The caller has the Developer privilege.
+
+			                 **Special Cases**
+
+			                 - `gc/collect` collects garbage and can run once every 30 seconds.
+			                 - `caches/clear` deletes cached files, which are rebuilt on demand, and answers with the number of files deleted.
+			                 - `exceptions/reset` clears the tally of exceptions the server counted.
 			                 """);
 	}
 

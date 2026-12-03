@@ -88,6 +88,7 @@ public readonly record struct RoomCall(ISender Sender, Session Actor, Room Room)
 /// <param name="Throws">The business errors the room's rules raise for the command.</param>
 /// <param name="Run">Gives the command.</param>
 /// <param name="AnswersPassword">Whether the answer carries the password of the room.</param>
+/// <param name="Rules">What the command does beyond its summary, one rule or consequence each.</param>
 public sealed record RoomCommand(
 	string Name,
 	string Title,
@@ -97,7 +98,8 @@ public sealed record RoomCommand(
 	IReadOnlyList<Enum> Refuses,
 	IReadOnlyList<Type> Throws,
 	Func<RoomCall, object?, IServiceProvider, CancellationToken, Task<Enum>> Run,
-	bool AnswersPassword = false);
+	bool AnswersPassword = false,
+	IReadOnlyList<string>? Rules = null);
 
 public static class RoomCommands
 {
@@ -113,100 +115,147 @@ public static class RoomCommands
 	public static IReadOnlyList<RoomCommand> All { get; } =
 	[
 		Command<object?>("close", "Close Room", "Close the room.", RoomPrivileges.Staff, [RoomActionResult.Denied],
-			(r, _, _, ct) => r.Ask(new CloseRoom(r.Actor, r.Room), ct)),
-		Command<object?>("lock", "Lock Room", "Lock the room so nobody else can join.", RoomPrivileges.Staff, Any,
-			(r, _, _, ct) => r.Ask(new SetRoomLocked(r.Actor, r.Room, true), ct)),
-		Command<object?>("unlock", "Unlock Room", "Unlock the room so players can join again.", RoomPrivileges.Staff, Any,
+				(r, _, _, ct) => r.Ask(new CloseRoom(r.Actor, r.Room), ct),
+				rules: ["The round in progress ends as aborted, every player is removed from their slot and the room can no longer be changed."]),
+		Command<object?>("lock", "Lock Room", "Stop players from changing slot themselves.", RoomPrivileges.Staff, Any,
+				(r, _, _, ct) => r.Ask(new SetRoomLocked(r.Actor, r.Room, true), ct),
+				rules: ["Staff can still move players to another slot."]),
+		Command<object?>("unlock", "Unlock Room", "Let players change slot themselves again.", RoomPrivileges.Staff, Any,
 			(r, _, _, ct) => r.Ask(new SetRoomLocked(r.Actor, r.Room, false), ct)),
 		Command<SizeRequest>("size", "Update Room Size", "Update the number of usable slots.", RoomPrivileges.Staff,
 			[.. Any, RoomActionResult.InProgress],
 			(r, b, _, ct) => r.Ask(new ConfigureRoom(r.Actor, r.Room, new RoomSettingsChange(Size: b.Size)), ct),
-			InvalidSettings),
-		Command<SetRequest>("set", "Update Room Format", "Update the team mode, the win condition and optionally the size.", RoomPrivileges.Staff,
+				InvalidSettings,
+				rules: ["Seated players keep their slots; the size counts usable slots, so empty slots are locked or opened to match it."]),
+		Command<SetRequest>("set", "Update Room Format", "Update how players are grouped, what wins a round and optionally the size.", RoomPrivileges.Staff,
 			[.. Any, RoomActionResult.InProgress, RoomActionResult.TagNotAvailable],
 			(r, b, _, ct) => r.Ask(new ConfigureRoom(r.Actor, r.Room, new RoomSettingsChange(TeamType: b.TeamType,
-				WinCondition: b.WinCondition, Size: b.Size)), ct), InvalidSettings),
+				WinCondition: b.WinCondition, Size: b.Size)), ct), InvalidSettings,
+				rules:
+				[
+					"Changing to another team type puts every seated player on the red team when the new type is a team mode.",
+					"Tag team types are available in osu! only.",
+					"The size works as in Update Room Size."
+				]),
 		Command<NameRequest>("name", "Update Room Name", "Update the name of the room.", RoomPrivileges.Staff, Any, (r, b, _, ct) =>
 			r.Ask(new ConfigureRoom(r.Actor, r.Room, new RoomSettingsChange(b.Name ?? string.Empty)), ct), InvalidSettings),
 		Command<PasswordRequest>("password", "Update Room Password", "Update the password of the room; empty gives it a new random one.", RoomPrivileges.Staff, Any,
 			(r, b, _, ct) =>
 				r.Ask(new ConfigureRoom(r.Actor, r.Room,
-					new RoomSettingsChange(Password: b.Password ?? string.Empty)), ct), answersPassword: true),
+					new RoomSettingsChange(Password: b.Password ?? string.Empty)), ct), answersPassword: true,
+				rules: ["A tournament room always has a password: an empty one is replaced by a random one. The answer carries the new password."]),
 		Command<PrivateRequest>("private", "Update Room Privacy", "Update whether the room is private.", RoomPrivileges.Staff, Any,
 			(r, b, _, ct) => r.Ask(new ConfigureRoom(r.Actor, r.Room, new RoomSettingsChange(IsPrivate: b.Private)),
-				ct)),
+					ct),
+				rules: ["A private room is seen only by those who take part in it and by Moderators and Owners."]),
 		Command<MapRequest>("map", "Update Room Beatmap", "Update the beatmap of the room.", RoomPrivileges.Staff,
 			[.. Any, RoomActionResult.InProgress, RoomActionResult.NoBeatmap],
-			(r, b, _, ct) => r.Ask(new SetRoomBeatmap(r.Actor, r.Room, b.Beatmap, b.Mode), ct), InvalidSettings),
+			(r, b, _, ct) => r.Ask(new SetRoomBeatmap(r.Actor, r.Room, b.Beatmap, b.Mode), ct), InvalidSettings,
+				rules:
+				[
+					"Players who were ready become not ready.",
+					"The room plays in the given mode, or in the mode of the beatmap; mods the mode does not allow are removed from the room and from every slot."
+				]),
 		Command<ModsRequest>("mods", "Update Room Mods", "Update the mods of the room, or free mods.", RoomPrivileges.Staff,
 			[.. Any, RoomActionResult.InProgress],
 			(r, b, _, ct) => r.Ask(new ConfigureRoom(r.Actor, r.Room, RoomSettingsChange.OfMods(b.Mods, b.Freemod)), ct),
-			[typeof(InvalidModsException)]),
+			[typeof(InvalidModsException)],
+				rules: ["Turning free mods on or off moves mods between the room and the players' slots."]),
 		Command<MoveRequest>("move", "Move Room Player", "Move a player to a slot.", RoomPrivileges.Staff,
 			[.. OnAccount, RoomTargetResult.InProgress, RoomTargetResult.NotInRoom, RoomTargetResult.SlotNotOpen],
-			(r, b, _, ct) => r.Ask(new MovePlayer(r.Actor, r.Room, b.User, b.Slot), ct)),
+			(r, b, _, ct) => r.Ask(new MovePlayer(r.Actor, r.Room, b.User, b.Slot), ct),
+				rules: ["The slot lock does not stop it."]),
 		Command<TeamRequest>("team", "Update Room Player Team", "Update the team of a player.", RoomPrivileges.Staff,
 			[.. OnAccount, RoomTargetResult.InProgress, RoomTargetResult.NoTeams, RoomTargetResult.NotInRoom],
 			(r, b, _, ct) => r.Ask(new SetPlayerTeam(r.Actor, r.Room, b.User, b.Team), ct)),
 		Command<UserRequest>("host", "Update Room Host", "Update the host of the room to a player.", RoomPrivileges.Staff,
-			[.. Any, RoomActionResult.NotInRoom], (r, b, _, ct) => r.Ask(new SetRoomHost(r.Actor, r.Room, b.User), ct)),
+			[.. Any, RoomActionResult.NotInRoom], (r, b, _, ct) => r.Ask(new SetRoomHost(r.Actor, r.Room, b.User), ct),
+				rules: ["The host keeps only the controls of the osu! client; managing the room stays with the creator and the referees."]),
 		Command<object?>("clearhost", "Clear Room Host", "Remove the host of the room.", RoomPrivileges.Staff, Any,
-			(r, _, _, ct) => r.Ask(new SetRoomHost(r.Actor, r.Room, null), ct)),
+			(r, _, _, ct) => r.Ask(new SetRoomHost(r.Actor, r.Room, null), ct),
+				rules: ["The next player to take a slot becomes the host."]),
 		Command<UserRequest>("kick", "Kick Room Player", "Remove a player from the room.", RoomPrivileges.Staff,
 			[.. OnAccount, RoomTargetResult.IsManager, RoomTargetResult.NotInRoom],
-			(r, b, _, ct) => r.Ask(new KickPlayer(r.Actor, r.Room, b.User), ct)),
+			(r, b, _, ct) => r.Ask(new KickPlayer(r.Actor, r.Room, b.User), ct),
+				rules:
+				[
+					"The player's slot is emptied, and the host role passes on when the player held it.",
+					"The player can join again; use Ban Room Player to prevent that.",
+					"The creator and the referees cannot be kicked."
+				]),
 		Command<UserRequest>("ban", "Ban Room Player", "Ban a player from the room.", RoomPrivileges.Staff,
 			[.. OnAccount, RoomTargetResult.IsManager],
-			(r, b, _, ct) => r.Ask(new BanPlayer(r.Actor, r.Room, b.User), ct)),
+			(r, b, _, ct) => r.Ask(new BanPlayer(r.Actor, r.Room, b.User), ct),
+				rules:
+				[
+					"The player is removed from their slot, if any, and cannot join the room until unbanned.",
+					"The creator and the referees cannot be banned."
+				]),
 		Command<UserRequest>("unban", "Unban Room Player", "Remove the ban of a player.", RoomPrivileges.Staff,
 			[.. OnAccount, RoomTargetResult.NotBanned],
-			(r, b, _, ct) => r.Ask(new UnbanPlayer(r.Actor, r.Room, b.User), ct)),
+			(r, b, _, ct) => r.Ask(new UnbanPlayer(r.Actor, r.Room, b.User), ct),
+				rules: ["The player can join the room again."]),
 		Command<UserRequest>("invite", "Invite Room Player", "Invite an online player to the room.", RoomPrivileges.Player | RoomPrivileges.Staff,
 			[
 				RoomActionResult.Denied, RoomInviteResult.Denied, RoomInviteResult.RoomClosed,
 				RoomInviteResult.TargetOffline, RoomInviteResult.AlreadyInRoom, RoomInviteResult.Blocked
-			], (r, b, _, ct) => r.Ask(new InvitePlayer(r.Actor, r.Room, b.User), ct)),
+			], (r, b, _, ct) => r.Ask(new InvitePlayer(r.Actor, r.Room, b.User), ct),
+				rules:
+				[
+					"The invitation reaches the player's osu! client and carries the password of the room.",
+					"A user who blocks the caller is not invited, unless the caller may manage every tournament room."
+				]),
 		Command<UserRequest>("addref", "Add Room Referee", "Add a player as a referee.", RoomPrivileges.Creator,
 			[
 				.. OnAccount, RoomTargetResult.Banned, RoomTargetResult.IsCreator, RoomTargetResult.AlreadyReferee,
 				RoomTargetResult.TooManyReferees
-			], (r, b, _, ct) => r.Ask(new AddReferee(r.Actor, r.Room, b.User), ct)),
+			], (r, b, _, ct) => r.Ask(new AddReferee(r.Actor, r.Room, b.User), ct),
+				rules: ["A room has at most 8 referees."]),
 		Command<UserRequest>("removeref", "Remove Room Referee", "Remove a referee of the room.", RoomPrivileges.Creator,
 			[.. OnAccount, RoomTargetResult.NotReferee],
-			(r, b, _, ct) => r.Ask(new RemoveReferee(r.Actor, r.Room, b.User), ct)),
+			(r, b, _, ct) => r.Ask(new RemoveReferee(r.Actor, r.Room, b.User), ct),
+				rules: ["The user loses the power to manage the room."]),
 		Command<CountdownRequest>("start", "Start Room Round", "Start the round, or start it after a countdown.", RoomPrivileges.Staff,
 			[.. Any, RoomActionResult.InProgress, RoomActionResult.NoBeatmap], (r, b, _, ct) =>
 				r.Ask(new StartRound(r.Actor, r.Room, b.Seconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null), ct),
-			InvalidSettings),
+			InvalidSettings,
+			rules:
+			[
+				"Without seconds the round starts at once; with them it starts when the countdown ends, which is announced in the room's chat. A countdown already running is replaced.",
+				"Players who have the beatmap take part, and a round that no player takes part in ends at once.",
+				"A round that was not settled yet is settled when the next one starts."
+			]),
 		Command<CountdownRequest>("timer", "Start Room Countdown", "Start a countdown of 30 seconds or the given length.", RoomPrivileges.Staff, Any,
-			(r, b, _, ct) => Countdown(r, b.Seconds, ct), InvalidSettings),
+			(r, b, _, ct) => Countdown(r, b.Seconds, ct), InvalidSettings,
+			rules: ["The countdown is announced in the room's chat and starts nothing when it ends. A countdown already running is replaced."]),
 		Command<object?>("aborttimer", "Abort Room Countdown", "Abort the running countdown.", RoomPrivileges.Staff,
 			[.. Any, RoomActionResult.NotInProgress],
-			(r, _, _, ct) => r.Ask(new CancelRoomCountdown(r.Actor, r.Room), ct)),
+			(r, _, _, ct) => r.Ask(new CancelRoomCountdown(r.Actor, r.Room), ct),
+			rules: ["The cancellation is announced in the room's chat."]),
 		Command<object?>("abort", "Abort Room Round", "Abort the round in progress.", RoomPrivileges.Staff,
 			[.. Any, RoomActionResult.NotInProgress],
-			(r, _, _, ct) => r.Ask(new AbortRound(r.Actor, r.Room), ct))
-	];
+			(r, _, _, ct) => r.Ask(new AbortRound(r.Actor, r.Room), ct),
+			rules: ["The round ends as aborted and players return to not ready."])
+		];
 
-	/// <summary>The description of a command in the API reference: who may give it and what it answers.</summary>
+	/// <summary>The description of a command in the API reference: what it is for, who may give it and what else it does.</summary>
 	public static string Describe(RoomCommand command)
 	{
 		var who = command.Roles == RoomPrivileges.Creator
-			? "Only the creator of the room can give it."
-			: "Only the creator and the referees of the room can give it.";
-		var answer = command.AnswersPassword
-			? "The answer is the room as it is after the command, with its password."
-			: "The answer is the room as it is after the command.";
-		return $"{command.Summary} {who} A user with the Tournament privilege can give it in every tournament room. {answer}";
+			? "Only the creator can give it."
+			: "Only the creator and the referees can give it.";
+		var rules = new[] { who, "A user with the Tournament privilege can give it in every tournament room." }
+			.Concat(command.Rules ?? []);
+		return $"{command.Summary}\n\n**Business Rules**\n\n{string.Join('\n', rules.Select(rule => "- " + rule))}";
 	}
 
 	private static RoomCommand Command<TBody>(string name, string title, string summary, RoomPrivileges roles,
 		Enum[] refuses,
 		Func<RoomCall, TBody, IServiceProvider, CancellationToken, Task<Enum>> run, Type[]? throws = null,
-		bool answersPassword = false)
+		bool answersPassword = false, string[]? rules = null)
 	{
 		return new RoomCommand(name, title, summary, roles, typeof(TBody) == typeof(object) ? null : typeof(TBody), refuses,
-			throws ?? [], (room, body, services, ct) => run(room, (TBody)body!, services, ct), answersPassword);
+			throws ?? [], (room, body, services, ct) => run(room, (TBody)body!, services, ct), answersPassword, rules);
 	}
 
 	private static Task<Enum> Countdown(RoomCall room, int? seconds, CancellationToken ct)

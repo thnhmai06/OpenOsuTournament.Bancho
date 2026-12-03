@@ -19,7 +19,13 @@ internal static class MatchRoutes
 	{
 		var matches = v1.MapGroup("/matches").WithTags("Matches");
 		matches.MapGet("/", ListAsync).Admitted(WorkClass.Listing).ReturnsList<MatchView>().WithSummary("List Matches")
-			.WithDescription("Lists the matches the caller may view: public ones, and private ones the caller took part in or manages; a caller who may manage every room sees all.");
+			.WithDescription("""
+			                 Browses the matches that rooms have played, running and ended.
+
+			                 **Business Rules**
+
+			                 - A private match is listed only to those who took part in it or manage it, and to users with the Tournament, Moderator or Owner privilege.
+			                 """);
 		matches.MapGet("/{id:int}", ReportAsync).Sse().Fails(RestErrors.NoSuchMatch, RestErrors.TooManyStreams)
 			.Emits(
 				new StreamEvent("snapshot", typeof(ReportView),
@@ -29,11 +35,17 @@ internal static class MatchRoutes
 					true))
 			.WithSummary("Stream Match Report")
 			.WithDescription("""
-			                 The response is streamed using Server-Sent Events.
+			                 Follows the report of one match: its rounds, scores and events.
 
-			                 A match that has ended sends its report once and ends the stream; reconnecting with the `Last-Event-ID` of its last entry is answered with 204, which stops a browser from reconnecting. A match in progress keeps the stream open until it ends.
+			                 **Behavior**
 
-			                 A private match is visible only to those who may view it; for everyone else it does not exist.
+			                 - A running match keeps the stream open until it ends.
+			                 - An ended match sends its report once and closes the stream.
+			                 - Reconnecting to an ended match with the `Last-Event-ID` of its last entry is answered with 204, which stops a browser from reconnecting.
+
+			                 **Business Rules**
+
+			                 - A private match can be followed only by those who may view it; for everyone else it does not exist.
 			                 """);
 	}
 

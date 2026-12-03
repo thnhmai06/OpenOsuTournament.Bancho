@@ -43,39 +43,96 @@ internal static class BeatmapRoutes
 		var maps = v1.MapGroup("/beatmaps").WithTags("Beatmaps");
 
 		sets.MapGet("/", SearchAsync).Admitted(WorkClass.Listing).ReturnsList<SetView>().WithSummary("Search Beatmapsets")
-			.WithDescription("Hidden beatmapsets are listed only for those who manage them.");
+			.WithDescription("""
+			                 Browses the beatmapsets the server has.
+
+			                 **Business Rules**
+
+			                 - A hidden beatmapset is listed only to users with the Tournament, Moderator or Owner privilege.
+			                 - A hidden beatmapset can still be fetched by its id.
+			                 """);
 		sets.MapGet("/{id:int}", GetSetAsync).Returns<SetDetailView>().Fails(RestErrors.NoSuchBeatmapset)
-			.WithSummary("Get Beatmapset").WithDescription("Includes its beatmaps.");
+			.WithSummary("Get Beatmapset").WithDescription("""
+			                 Gets one beatmapset with its beatmaps.
+
+			                 **Business Rules**
+
+			                 - A hidden beatmapset is returned to anyone who asks for it by id.
+			                 """);
 		maps.MapGet("/{id:int}", GetBeatmapAsync).Returns<BeatmapView>().Fails(RestErrors.NoSuchBeatmap)
-			.WithSummary("Get Beatmap").WithDescription("Includes its beatmapset.");
+			.WithSummary("Get Beatmap").WithDescription("""
+			                 Gets one beatmap with its beatmapset.
+			                 """);
 		sets.MapPost("/", UploadAsync).Admitted(WorkClass.Upload).DisableAntiforgery()
 			.Returns<SetDetailView>(201).Refuses(ServerActionResult.Denied, ServerActionResult.Locked)
 			.Fails(RestErrors.FormRequired, RestErrors.FileFieldMissing, RestErrors.ArchiveTooLarge,
 				RestErrors.UnreadableArchive, RestErrors.SetAlreadyExists, RestErrors.SetLocked)
 			.Throws<UploadTooLargeException>().WithSummary("Upload Beatmapset")
 			.WithDescription("""
-			                 The request is a multipart form that carries the `.osz` archive in the `file` field. Its `Content-Length` must be declared.
+			                 Adds a beatmapset from an `.osz` archive.
 
-			                 The content of a beatmapset is never replaced: uploading one that already exists is refused. While the beatmapsets area is locked, only managers can upload.
+			                 **Preconditions**
 
-			                 An archive that is not a ZIP file, or that grows past the size limit while it is read, ends the connection with no answer.
+			                 - The caller is a Moderator or an Owner.
+			                 - While the beatmapsets area is locked, only an Owner can upload.
+
+			                 **Business Rules**
+
+			                 - The content of a beatmapset is never replaced: uploading one the server already has is refused.
+
+			                 **Side Effects**
+
+			                 - The difficulty of its beatmaps is calculated.
 			                 """);
 		sets.MapPost("/reload", ReloadAsync)
 			.Returns<object>(202).Refuses(BeatmapReloadResult.Denied, BeatmapReloadResult.Busy)
 			.WithSummary("Reload Beatmaps")
 			.WithDescription("""
-			                 Recomputes every stored beatmap, star rating included, with the rulesets in use. The call answers 202 at once and the work goes on; only one reload runs at a time.
+			                 Recomputes every stored beatmap, star rating included, with the rulesets in use.
+
+			                 **Preconditions**
+
+			                 - The caller has the Developer privilege.
+
+			                 **Behavior**
+
+			                 - The work continues after the answer; only one reload runs at a time.
 			                 """);
 		sets.MapDelete("/{id:int}", DeleteAsync)
 			.Refuses(BeatmapsetEditResult.Denied, BeatmapsetEditResult.NotFound, BeatmapsetEditResult.Locked)
 			.WithSummary("Delete Beatmapset")
-			.WithDescription("A caller who may not manage beatmapsets is refused whether or not the beatmapset exists. A locked beatmapset cannot be deleted.");
+			.WithDescription("""
+			                 Removes a beatmapset and its content from the server.
+
+			                 **Preconditions**
+
+			                 - The caller is a Moderator or an Owner.
+
+			                 **Business Rules**
+
+			                 - A locked beatmapset cannot be deleted.
+			                 """);
 		sets.MapPatch("/{id:int}", PatchAsync)
 			.Takes<PatchSetRequest>().Returns<SetView>()
 			.Refuses(BeatmapsetEditResult.Denied, BeatmapsetEditResult.NotFound)
 			.Fails(RestErrors.NothingToChange, RestErrors.StatusNotValid).WithSummary("Update Beatmapset")
-			.WithDescription(
-				"Changes the status, the visibility or the lock of the beatmapset; its content never changes. Changing the status can change how clients submit scores and replays; use a status with a leaderboard (ranked, approved, qualified, loved) so those functions keep working.");
+			.WithDescription("""
+			                 Changes the status, the visibility or the lock of a beatmapset.
+
+			                 **Preconditions**
+
+			                 - The caller is a Moderator or an Owner.
+
+			                 **Business Rules**
+
+			                 - The content of a beatmapset never changes.
+			                 - A hidden beatmapset is not listed in searches, but it can still be fetched by its id.
+			                 - A locked beatmapset cannot be deleted.
+
+			                 **Special Cases**
+
+			                 - Changing the status can change how clients submit scores and replays; use a status with a leaderboard (ranked, approved, qualified, loved) so those functions keep working.
+			                 """);
 
 		sets.MapGet("/{id:int}/audiopreview", (HttpContext c, [Description(SetId)] int id, ISender s) =>
 				SetFileAsync(c, id, s, BeatmapsetFileType.Preview, RestErrors.SetHasNoPreview))

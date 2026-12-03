@@ -18,27 +18,56 @@ internal static class ChannelRoutes
 		var channels = v1.MapGroup("/channels").WithTags("Channels");
 		channels.MapGet("/", List).Admitted(WorkClass.Listing)
 			.Returns<IReadOnlyList<ChannelView>>().WithSummary("List Channels")
-			.WithDescription(
-				"Channels the caller cannot read are not listed. Hidden channels are listed for those who manage channels.");
+			.WithDescription("""
+			                 Browses the general channels the caller can read.
+
+			                 **Business Rules**
+
+			                 - Hidden channels are listed only to users with the Moderator privilege.
+			                 """);
 		channels.MapPost("/", CreateAsync).Takes<CreateChannelRequest>().Returns<ChannelView>(201)
 			.Refuses(ServerActionResult.Denied, ServerActionResult.NameTaken).Fails(RestErrors.NameRequired)
 			.Throws<InvalidChannelNameException>().Throws<InvalidChannelTopicException>()
 			.Throws<InvalidChannelPrivilegesException>().WithSummary("Create Channel")
 			.WithDescription("""
-			                 Only those who manage channels can create one. A value left out takes its default: no topic, readable and writable by everyone, not joined automatically, listed.
+			                 Creates a general channel.
+
+			                 **Preconditions**
+
+			                 - The caller has the Moderator privilege.
+
+			                 **Business Rules**
+
+			                 - A field left out takes its default: no topic, readable and writable by everyone, not joined automatically, listed.
 			                 """);
 		channels.MapPatch("/{name}", PatchAsync).Takes<PatchChannelRequest>().Returns<ChannelView>()
 			.Refuses(ServerActionResult.Denied, ChannelJoinResult.NotFound, ChannelJoinResult.Closed)
 			.Throws<InvalidChannelTopicException>().Throws<InvalidChannelPrivilegesException>()
 			.WithSummary("Update Channel")
 			.WithDescription("""
-			                 Only the fields sent change. Members who can no longer read the channel are removed from it.
+			                 Changes the settings of a general channel.
 
-			                 A caller who may not manage channels is refused whether or not the channel exists.
+			                 **Preconditions**
+
+			                 - The caller has the Moderator privilege.
+
+			                 **Business Rules**
+
+			                 - Only the fields sent change.
+
+			                 **Side Effects**
+
+			                 - Members who can no longer read the channel are removed from it.
 			                 """);
 		channels.MapDelete("/{name}", DeleteAsync).Refuses(ChannelJoinResult.Denied, ChannelJoinResult.NotFound)
 			.WithSummary("Delete Channel")
-			.WithDescription("A caller who may not manage channels is refused whether or not the channel exists.");
+			.WithDescription("""
+			                 Removes a general channel.
+
+			                 **Preconditions**
+
+			                 - The caller has the Moderator privilege.
+			                 """);
 	}
 
 	private static async Task<IResult> List(HttpContext context, ISender sender)
