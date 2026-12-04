@@ -4,7 +4,7 @@ public sealed class IrcIsupportTests
 {
 	[Fact]
 	[Trait("Technique", "EP")]
-	[Trait("Source", "docs/for-developers/irc.md; modern.ircdocs.horse RPL_ISUPPORT")]
+	[Trait("Source", "docs/reference/servers/irc-wire.md; modern.ircdocs.horse RPL_ISUPPORT")]
 	public void Tokens_BasilDefaults_MatchDocumentedIrcIsupportTokens()
 	{
 		var tokens = IrcIsupport.Tokens("Basil", 15);

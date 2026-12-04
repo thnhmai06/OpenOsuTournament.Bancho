@@ -6,7 +6,7 @@ public sealed class IrcCapabilitiesTests
 {
 	[Fact]
 	[Trait("Technique", "EP")]
-	[Trait("Source", "docs/for-developers/irc.md; IRCv3 SASL")]
+	[Trait("Source", "docs/reference/servers/irc-wire.md; IRCv3 SASL")]
 	public void Constants_MatchBasilIrcv3Specification()
 	{
 		IrcCapabilities.SaslMechanism.Should().Be("PLAIN");
@@ -16,7 +16,7 @@ public sealed class IrcCapabilitiesTests
 
 	[Theory]
 	[Trait("Technique", "BVA")]
-	[Trait("Source", "IRCv3 CAP 302; docs/for-developers/irc.md")]
+	[Trait("Source", "IRCv3 CAP 302; docs/reference/servers/irc-wire.md")]
 	[InlineData(0, "sasl multi-prefix")]
 	[InlineData(301, "sasl multi-prefix")]
 	[InlineData(302, "sasl=PLAIN multi-prefix")]
@@ -31,7 +31,7 @@ public sealed class IrcCapabilitiesTests
 
 	[Fact]
 	[Trait("Technique", "EP")]
-	[Trait("Source", "IRCv3 CAP 302; docs/for-developers/irc.md")]
+	[Trait("Source", "IRCv3 CAP 302; docs/reference/servers/irc-wire.md")]
 	public void Offer_EmptyCapabilitiesAndAllAdvertisedCapabilities_FormatsExpectedList()
 	{
 		IrcCapabilities.Offer([], 302).Should().BeEmpty();
@@ -51,7 +51,7 @@ public sealed class IrcCapabilitiesTests
 
 	[Theory]
 	[Trait("Technique", "EP")]
-	[Trait("Source", "RFC 4616 SASL PLAIN; docs/for-developers/irc.md")]
+	[Trait("Source", "RFC 4616 SASL PLAIN; docs/reference/servers/irc-wire.md")]
 	[InlineData("", "alice", "secret")]
 	[InlineData("alice", "alice", "secret")]
 	[InlineData("", "Player One", "p@ss_w0rd!2026")]
@@ -101,7 +101,7 @@ public sealed class IrcCapabilitiesTests
 
 	[Fact]
 	[Trait("Technique", "EP")]
-	[Trait("Source", "RFC 4616 section 2; docs/for-agents/identity-privileges.md")]
+	[Trait("Source", "RFC 4616 section 2; docs/explanation/users/identity-and-privileges.md")]
 	[Trait("Finding", "F-U2-06")]
 	public void TryDecodePlain_MismatchedAuthorizationIdentity_RejectsDelegation()
 	{

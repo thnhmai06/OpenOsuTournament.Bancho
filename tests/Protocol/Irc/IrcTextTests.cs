@@ -85,7 +85,7 @@ public sealed class IrcTextTests
 
 	[Theory]
 	[Trait("Technique", "BVA")]
-	[Trait("Source", "docs/user-stories.md Capacity; IrcWire.MaxMessageLength")]
+	[Trait("Source", "docs/reference/servers/irc-wire.md; IrcWire.MaxMessageLength")]
 	[InlineData("BB-18", 449, 449)]
 	[InlineData("BB-18", 450, 450)]
 	[InlineData("BB-18", 451, 450)]
@@ -101,7 +101,7 @@ public sealed class IrcTextTests
 
 	[Fact]
 	[Trait("Technique", "BVA")]
-	[Trait("Source", "UTF-16 / Unicode safety; docs/user-stories.md")]
+	[Trait("Source", "UTF-16 / Unicode safety")]
 	[Trait("Finding", "F-U2-04")]
 	public void BB_19_Limit_SurrogatePairAtBoundary450_DoesNotLeaveUnpairedHighSurrogate()
 	{
