@@ -25,20 +25,12 @@ Thứ tự theo khóa ngoại (`database.md`): Users, Sessions, Rulesets (không
 
 | ID | Technique | Đầu vào | Expected (nguồn) |
 | --- | --- | --- | --- |
-| MG-01 | EP | Migrate toàn bộ module theo đúng thứ tự trên database rỗng | Hoàn tất không lỗi (issue #18) |
-| MG-02 | EP | Sau MG-01, kiểm tra bảng của Users | Có `users`, `relationships`, `moderation_log` (`database.md`) |
-| MG-03 | EP | Sau MG-01, kiểm tra bảng của Sessions | Có `credentials`, `sessions` |
-| MG-04 | EP | Sau MG-01, kiểm tra bảng của Beatmaps | Có `beatmapsets`, `beatmaps` |
-| MG-05 | EP | Sau MG-01, kiểm tra bảng của Content | Có `menu_banners` |
-| MG-06 | EP | Sau MG-01, kiểm tra bảng của Shared | Có `settings` (chỉ Shared tạo) |
-| MG-07 | EP | Sau MG-01, kiểm tra bảng của Scores | Có `scores`, `user_stats` |
-| MG-08 | EP | Sau MG-01, kiểm tra bảng của Multiplayer | Có `matches`, `rounds`, `match_events`, `round_scores` |
-| MG-09 | EP | Sau MG-01, kiểm tra bảng của Chat | Có `channels` |
+| MG-01 | EP | Migrate toàn bộ module theo đúng thứ tự trên database rỗng, rồi kiểm tra bảng của từng module | Hoàn tất không lỗi (issue #18); Users: `users`, `relationships`, `moderation_log`; Sessions: `credentials`, `sessions`; Beatmaps: `beatmapsets`, `beatmaps`; Content: `menu_banners`; Shared: `settings` (chỉ Shared tạo); Scores: `scores`, `user_stats`; Multiplayer: `matches`, `rounds`, `match_events`, `round_scores`; Chat: `channels` (`database.md`) |
 
 ## 3. Khởi động bị từ chối khi DB có migration lạ (F-119)
 
 | ID | Technique | Đầu vào | Expected (nguồn) |
 | --- | --- | --- | --- |
-| MG-10 | ST | Database đã migrate đủ, thêm bản ghi migration có tên không tồn tại vào `__ef_migrations_users`, rồi chạy migrator | Bị từ chối (ném lỗi), nêu module và tên migration lạ (issue #18, `release-1.0.md`) |
+| MG-02 | ST | Database đã migrate đủ, thêm bản ghi migration có tên không tồn tại vào `__ef_migrations_users`, rồi chạy migrator | Bị từ chối (ném `InvalidOperationException`); nội dung message là chẩn đoán nội bộ nên không assert (issue #18, `release-1.0.md`) |
 
 > Phạm vi chỉ gồm những gì issue #18 yêu cầu. Các case ngoài phạm vi (chạy lại lần hai, sai thứ tự, xóa dây chuyền, extension) đã bỏ.

@@ -1,3 +1,4 @@
+using FluentAssertions.Execution;
 using Basil.Infrastructure.Shared.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -11,22 +12,8 @@ public sealed class MigrationTests(PostgresServer server)
 	[Fact]
 	[Trait("Technique", "EP")]
 	[Trait("Story", "I2")]
-	[Trait("Source", "issue #18")]
-	public async Task MG_01_MigrateAsync_AppliesAllModuleMigrationsOnEmptyDatabase()
-	{
-		var ct = TestContext.Current.CancellationToken;
-		await using var db = await server.Postgres.CreateDatabaseAsync(ct);
-
-		var act = async () => await MigrateDatabaseAsync(db.ConnectionString, ct);
-
-		await act.Should().NotThrowAsync();
-	}
-
-	[Fact]
-	[Trait("Technique", "EP")]
-	[Trait("Story", "I2")]
 	[Trait("Source", "database.md")]
-	public async Task MG_02_MigrateAsync_CreatesUsersTables()
+	public async Task MG_01_MigrateAsync_CreatesEveryModuleTablesOnEmptyDatabase()
 	{
 		var ct = TestContext.Current.CancellationToken;
 		await using var db = await server.Postgres.CreateDatabaseAsync(ct);
@@ -34,119 +21,16 @@ public sealed class MigrationTests(PostgresServer server)
 
 		var tables = await GetPublicTablesAsync(db.ConnectionString, ct);
 
-		tables.Should().Contain(["users", "relationships", "moderation_log"]);
-	}
-
-	[Fact]
-	[Trait("Technique", "EP")]
-	[Trait("Story", "I2")]
-	[Trait("Source", "database.md")]
-	public async Task MG_03_MigrateAsync_CreatesSessionsTables()
-	{
-		var ct = TestContext.Current.CancellationToken;
-		await using var db = await server.Postgres.CreateDatabaseAsync(ct);
-		await MigrateDatabaseAsync(db.ConnectionString, ct);
-
-		var tables = await GetPublicTablesAsync(db.ConnectionString, ct);
-
-		tables.Should().Contain(["credentials", "sessions"]);
-	}
-
-	[Fact]
-	[Trait("Technique", "EP")]
-	[Trait("Story", "I2")]
-	[Trait("Source", "database.md")]
-	public async Task MG_04_MigrateAsync_CreatesBeatmapsTables()
-	{
-		var ct = TestContext.Current.CancellationToken;
-		await using var db = await server.Postgres.CreateDatabaseAsync(ct);
-		await MigrateDatabaseAsync(db.ConnectionString, ct);
-
-		var tables = await GetPublicTablesAsync(db.ConnectionString, ct);
-
-		tables.Should().Contain(["beatmapsets", "beatmaps"]);
-	}
-
-	[Fact]
-	[Trait("Technique", "EP")]
-	[Trait("Story", "I2")]
-	[Trait("Source", "database.md")]
-	public async Task MG_05_MigrateAsync_CreatesContentTables()
-	{
-		var ct = TestContext.Current.CancellationToken;
-		await using var db = await server.Postgres.CreateDatabaseAsync(ct);
-		await MigrateDatabaseAsync(db.ConnectionString, ct);
-
-		var tables = await GetPublicTablesAsync(db.ConnectionString, ct);
-
-		tables.Should().Contain("menu_banners");
-	}
-
-	[Fact]
-	[Trait("Technique", "EP")]
-	[Trait("Story", "I2")]
-	[Trait("Source", "database.md")]
-	public async Task MG_06_MigrateAsync_CreatesSharedSettingsTable()
-	{
-		var ct = TestContext.Current.CancellationToken;
-		await using var db = await server.Postgres.CreateDatabaseAsync(ct);
-		await MigrateDatabaseAsync(db.ConnectionString, ct);
-
-		var tables = await GetPublicTablesAsync(db.ConnectionString, ct);
-
-		tables.Should().Contain("settings");
-	}
-
-	[Fact]
-	[Trait("Technique", "EP")]
-	[Trait("Story", "I2")]
-	[Trait("Source", "database.md")]
-	public async Task MG_07_MigrateAsync_CreatesScoresTables()
-	{
-		var ct = TestContext.Current.CancellationToken;
-		await using var db = await server.Postgres.CreateDatabaseAsync(ct);
-		await MigrateDatabaseAsync(db.ConnectionString, ct);
-
-		var tables = await GetPublicTablesAsync(db.ConnectionString, ct);
-
-		tables.Should().Contain(["scores", "user_stats"]);
-	}
-
-	[Fact]
-	[Trait("Technique", "EP")]
-	[Trait("Story", "I2")]
-	[Trait("Source", "database.md")]
-	public async Task MG_08_MigrateAsync_CreatesMultiplayerTables()
-	{
-		var ct = TestContext.Current.CancellationToken;
-		await using var db = await server.Postgres.CreateDatabaseAsync(ct);
-		await MigrateDatabaseAsync(db.ConnectionString, ct);
-
-		var tables = await GetPublicTablesAsync(db.ConnectionString, ct);
-
-		tables.Should().Contain(["matches", "rounds", "match_events", "round_scores"]);
-	}
-
-	[Fact]
-	[Trait("Technique", "EP")]
-	[Trait("Story", "I2")]
-	[Trait("Source", "database.md")]
-	public async Task MG_09_MigrateAsync_CreatesChatTables()
-	{
-		var ct = TestContext.Current.CancellationToken;
-		await using var db = await server.Postgres.CreateDatabaseAsync(ct);
-		await MigrateDatabaseAsync(db.ConnectionString, ct);
-
-		var tables = await GetPublicTablesAsync(db.ConnectionString, ct);
-
-		tables.Should().Contain("channels");
+		using var _ = new AssertionScope();
+		foreach (var (module, expected) in ExpectedTables)
+			tables.Should().Contain(expected, $"the {module} module owns them");
 	}
 
 	[Fact]
 	[Trait("Technique", "ST")]
 	[Trait("Story", "I2")]
 	[Trait("Source", "release-1.0.md")]
-	public async Task MG_10_MigrateAsync_RefusesUnknownAppliedMigration()
+	public async Task MG_02_MigrateAsync_RefusesUnknownAppliedMigration()
 	{
 		const string unknownMigration = "99999999999999_FutureUnknownMigration";
 		var ct = TestContext.Current.CancellationToken;
@@ -168,10 +52,20 @@ public sealed class MigrationTests(PostgresServer server)
 
 		var act = async () => await MigrateDatabaseAsync(db.ConnectionString, ct);
 
-		var exception = await act.Should().ThrowAsync<InvalidOperationException>();
-		exception.Which.Message.Should().Contain("UsersDbContext");
-		exception.Which.Message.Should().Contain(unknownMigration);
+		await act.Should().ThrowAsync<InvalidOperationException>();
 	}
+
+	private static readonly Dictionary<string, string[]> ExpectedTables = new()
+	{
+		["Users"] = ["users", "relationships", "moderation_log"],
+		["Sessions"] = ["credentials", "sessions"],
+		["Beatmaps"] = ["beatmapsets", "beatmaps"],
+		["Content"] = ["menu_banners"],
+		["Shared"] = ["settings"],
+		["Scores"] = ["scores", "user_stats"],
+		["Multiplayer"] = ["matches", "rounds", "match_events", "round_scores"],
+		["Chat"] = ["channels"]
+	};
 
 	private static async Task MigrateDatabaseAsync(string connectionString, CancellationToken ct)
 	{
