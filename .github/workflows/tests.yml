@@ -27,9 +27,15 @@ on:
 permissions:
   contents: read
 
+# A new push to the same pull request replaces the run in progress; pushes to develop and manual runs always finish.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v7
@@ -64,8 +70,10 @@ jobs:
         if: always()
         run: dotnet tool install --global dotnet-reportgenerator-globaltool
 
+      # Without results (a broken build) there is nothing to merge; the build error is the one to read, not this step's.
       - name: Merge coverage
         if: always()
+        continue-on-error: true
         shell: bash
         run: |
           reportgenerator \
@@ -95,6 +103,7 @@ jobs:
   stryker:
     if: github.event_name == 'workflow_dispatch' && inputs.stryker
     runs-on: ubuntu-latest
+    timeout-minutes: 180
 
     steps:
       - uses: actions/checkout@v7
@@ -136,6 +145,7 @@ jobs:
     # The bench pins containers to fixed CPUs and restores a seeded dump (docker/loadtests/run-docker.sh), which a
     # GitHub-hosted runner does not have, so this job runs only on the machine that holds the bench.
     if: github.event_name == 'workflow_dispatch' && inputs.nbomber
+    # The runner label is free text: whoever may dispatch this workflow (write access) picks the machine that runs the job.
     runs-on: ${{ inputs.nbomber-runner }}
     timeout-minutes: 480
 
