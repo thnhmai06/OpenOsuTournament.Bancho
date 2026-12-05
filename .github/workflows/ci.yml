@@ -45,7 +45,7 @@ jobs:
         run: |
           status=0
           for project in $(find tests -name '*.Tests.csproj' -o -name '*ArchitectureTests.csproj' | sort); do
-            dotnet test "$project" --no-build --configuration Release --logger "console;verbosity=minimal" || status=1
+            dotnet test "$project" --no-build --configuration Release || status=1
           done
           exit $status
 
