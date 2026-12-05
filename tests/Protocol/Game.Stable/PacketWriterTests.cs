@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Basil.Domain.Scores;
 using Basil.Domain.Spectating;
 using Basil.Protocol.Game.Stable.Models.Multiplayer;
@@ -10,6 +11,13 @@ namespace Basil.Protocol.Game.Stable.Tests;
 public sealed class PacketWriterTests
 {
 	private const string Source = "bancho.py tests/unit/packets_test.py::";
+
+	// bancho.py app/packets.py::_user_stats: the client shows pp as a u16, so "if pp > 0xFFFF" the pp is sent in the
+	// ranked score field and the pp field is 0. Empty strings put ranked score at bytes 23-30 of the 53-byte packet and pp
+	// in the last two bytes.
+	private const string UserStatsPpSource = "bancho.py app/packets.py::_user_stats";
+	private const int UserStatsPacketLength = 53;
+	private const int UserStatsRankedScoreOffset = 23;
 
 	[Theory]
 	[Trait("Technique", "BVA")]
@@ -58,6 +66,33 @@ public sealed class PacketWriterTests
 		PacketWriter.Build(writer => writer.UserStats(userId, action, infoText, mapMd5, mods, mode, mapId, rankedScore,
 				accuracy, plays, totalScore, globalRank, pp))
 			.Should().Equal(Convert.FromHexString(expected));
+	}
+
+	[Fact]
+	[Trait("Technique", "BVA")]
+	[Trait("Source", UserStatsPpSource)]
+	public void BP_67_UserStats_PpAtTheU16Cap_IsWrittenAsIs()
+	{
+		var packet = UserStatsWithPp(ushort.MaxValue);
+
+		packet.Should().HaveCount(UserStatsPacketLength);
+		BinaryPrimitives.ReadInt64LittleEndian(packet.AsSpan(UserStatsRankedScoreOffset, 8)).Should().Be(1_238_917_112L);
+		BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(UserStatsPacketLength - 2)).Should().Be(ushort.MaxValue);
+	}
+
+	[Theory]
+	[Trait("Technique", "BVA")]
+	[Trait("Source", UserStatsPpSource)]
+	[Trait("Finding", "F-U3-01")]
+	[InlineData(65_536)]
+	[InlineData(70_000)]
+	public void BP_67_UserStats_PpAboveTheU16Cap_IsSentAsRankedScoreWithZeroPp(int pp)
+	{
+		var packet = UserStatsWithPp(pp);
+
+		packet.Should().HaveCount(UserStatsPacketLength);
+		BinaryPrimitives.ReadInt64LittleEndian(packet.AsSpan(UserStatsRankedScoreOffset, 8)).Should().Be(pp);
+		BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(UserStatsPacketLength - 2)).Should().Be(0);
 	}
 
 	[Theory]
@@ -581,6 +616,12 @@ public sealed class PacketWriterTests
 			"20000000" + "00" + "02" + "02" + "01" + // host id 32, mode 0, win condition 2, team type 2, free mods
 			"40000000" + "10000000" + string.Concat(Enumerable.Repeat("00000000", 14)) + // slot mods 64, 16, then 0
 			"40e20100"); // seed 123456
+	}
+
+	private static byte[] UserStatsWithPp(int pp)
+	{
+		return PacketWriter.Build(writer => writer.UserStats(1001, 0, "", "", 0, 0, 0, 1_238_917_112L, 92.32, 3821,
+			3_812_428_392L, 42, pp));
 	}
 
 	// bancho.py's _packet: u16 id, one padding byte, u32 payload length, payload.

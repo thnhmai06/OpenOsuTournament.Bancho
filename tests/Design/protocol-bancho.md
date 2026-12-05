@@ -20,6 +20,7 @@ File test: `tests/Protocol/Game.Stable/PacketWriterTests.cs`, riêng `BP-15` ở
 | `BP-03` | `test_write_pong` | `Pong` | EP | |
 | `BP-04` | `test_write_change_username` | - | - | Không port: Basil không dùng packet 9, `PacketWriter` không có method ghi (trưởng nhóm xác nhận 04/12) |
 | `BP-05` | `test_write_user_stats` | `UserStats` | EP | |
+| `BP-67` | - (`app/packets.py::_user_stats`) | `UserStats` | BVA | Thêm theo review: pp = 65535 ghi nguyên; pp = 65536 và 70000 thì trường ranked score mang pp, trường pp = 0. Finding `F-U3-01` |
 | `BP-06` | `test_write_logout` | `Logout` | BVA | |
 | `BP-07` | `test_write_spectator_joined` | `SpectatorJoined` | BVA | |
 | `BP-08` | `test_write_spectator_left` | `SpectatorLeft` | BVA | |
@@ -95,3 +96,9 @@ Không port: `test_validate_match_data_*` (ngoài phạm vi U3).
 | `BP-66` | `app/objects/match.py`: `Match.url` | `RoomLink.Address` | EP | `osump://7/secret`, và `osump://7/` khi không có mật khẩu |
 
 Bỏ qua `OsuWebWriter.DirectLine` theo issue (W20 đang sửa).
+
+## 4. Finding
+
+| ID | Case | Spec | Thực tế |
+| --- | --- | --- | --- |
+| `F-U3-01` | `BP-67` | bancho.py `_user_stats`: pp > 65535 thì gửi pp ở trường ranked score và pp = 0 | `PacketWriter.UserStats` ghi `checked((ushort)pp)`, ném `OverflowException` sau khi đã ghi header |
