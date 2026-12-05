@@ -1,0 +1,57 @@
+REST validation attempt: 2026-12-05 UTC
+> dotnet test tests/Hosts/Rest --filter FullyQualifiedName~ResponseSchemaTests
+The term 'dotnet' is not recognized as a name of a cmdlet, function, script file, or executable program.
+Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+> dotnet test tests/Hosts/Rest -c Release --nologo -v q
+The term 'dotnet' is not recognized as a name of a cmdlet, function, script file, or executable program.
+Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+> dotnet build Basil.slnx -c Release --nologo -v q
+The term 'dotnet' is not recognized as a name of a cmdlet, function, script file, or executable program.
+Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+> docker info --format {{.ServerVersion}}
+
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.
+
+Exit: 1
+
+Follow-up after SDK installation (2026-12-05)
+> C:/Program Files/dotnet/dotnet.exe --info
+SDK 11.0.100, MSBuild 18.12.2; Microsoft.NETCore.App and Microsoft.AspNetCore.App 11.0.0 available.
+The existing agent process PATH does not include the newly installed SDK; subsequent commands set it explicitly.
+
+> docker info --format {{.ServerVersion}}
+permission denied while trying to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine
+
+> dotnet test tests/Hosts/Rest --filter FullyQualifiedName~ResponseSchemaTests --nologo -v q
+First attempt: SDK telemetry initialization failed with registry access denied.
+With telemetry disabled: MSBuild server unavailable; build exited 1 before executing tests.
+
+> dotnet build tests/Hosts/Rest/Basil.Host.Rest.Tests.csproj -c Release --disable-build-servers --nologo -v minimal -m:1 -p:UseSharedCompilation=false
+Build exited 1 with 40 restore errors and 0 warnings.
+Failed to read NuGet.Config due to unauthorized access.
+Path: C:/Users/ADMIN/AppData/Roaming/NuGet/NuGet.Config
+
+> dotnet restore tests/Hosts/Rest/Basil.Host.Rest.Tests.csproj --configfile <temporary-public-NuGet-config> --packages <temporary-package-directory> --disable-build-servers --disable-parallel --nologo -v minimal -m:1
+Restore still exited 1 with the same denied user NuGet configuration path.
+
+Result: no REST test executed; no pass/fail assertion results, TRX or runtime Findings are available.
+SDK installation is confirmed. Remaining blockers are access restrictions in the agent execution environment,
+not evidence that the SDK or Docker installation is missing from the user's interactive session.
+Successful user-run REST verification
+Source: tests/Design/rest-host-run.log
+Command: dotnet test tests/Hosts/Rest/Basil.Host.Rest.Tests.csproj -c Release --nologo -v minimal
+Test run summary: Passed!
+total: 28
+failed: 0
+succeeded: 28
+skipped: 0
+duration: 1m 28s 250ms
+The log includes successful Release compilation and PostgreSQL container creation/deletion.
+No REST test source was modified after this passing run.
+
+Additional agent checks
+A no-build/no-restore filtered ResponseSchemaTests rerun was blocked at the Microsoft.Testing.Platform named-pipe
+handshake with UnauthorizedAccessException. Zero tests executed in this additional attempt.
+The Release solution build using --no-restore failed with NETSDK1004 for ten other projects that lack restored assets.
+See tests/Design/rest-solution-build.log. No other project was modified to resolve those restore prerequisites.
+These environment/build limitations do not represent failed assertions in the successful 28-test REST run.
