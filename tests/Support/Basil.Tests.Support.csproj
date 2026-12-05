@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<ItemGroup>
+		<PackageReference Include="Npgsql"/>
+		<PackageReference Include="Testcontainers.PostgreSql"/>
+		<PackageReference Include="WireMock.Net"/>
+	</ItemGroup>
+
+</Project>
