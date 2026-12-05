@@ -1,0 +1,44 @@
+
+Welcome to .NET 11.0!
+---------------------
+SDK Version: 11.0.100
+
+----------------
+Installed an ASP.NET Core HTTPS development certificate.
+To trust the certificate, run 'dotnet dev-certs https --trust'
+Learn about HTTPS: https://aka.ms/dotnet-https
+
+----------------
+Write your first app: https://aka.ms/dotnet-hello-world
+Find out what's new: https://aka.ms/dotnet-whats-new
+Explore documentation: https://aka.ms/dotnet-docs
+Report issues and find source on GitHub: https://github.com/dotnet/core
+Use 'dotnet --help' to see available commands or visit: https://aka.ms/dotnet-cli
+--------------------------------------------------------------------------------------
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\Basil.Tests.LoadTests\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\Basil.Tests.LoadTests\Basil.Tests.LoadTests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Clients\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Clients\Basil.Tests.Shared.Clients.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Environment\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Environment\Basil.Tests.Shared.Environment.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Workload\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Workload\Basil.Tests.Shared.Workload.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Infrastructure\Persistence\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Infrastructure\Persistence\Basil.Infrastructure.Persistence.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Basil\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Basil\Basil.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Domain\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Domain\Basil.Domain.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Protocol\Game.Stable\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Protocol\Game.Stable\Basil.Protocol.Game.Stable.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Protocol\Irc\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Protocol\Irc\Basil.Protocol.Irc.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Shared\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Shared\Basil.Shared.Tests.csproj]
+
+
+
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\Basil.Tests.LoadTests\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\Basil.Tests.LoadTests\Basil.Tests.LoadTests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Clients\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Clients\Basil.Tests.Shared.Clients.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Environment\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Environment\Basil.Tests.Shared.Environment.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Workload\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\Basil.Tests.Shared.Workload\Basil.Tests.Shared.Workload.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Infrastructure\Persistence\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Infrastructure\Persistence\Basil.Infrastructure.Persistence.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Basil\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Basil\Basil.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Domain\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Domain\Basil.Domain.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Protocol\Game.Stable\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Protocol\Game.Stable\Basil.Protocol.Game.Stable.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Protocol\Irc\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Protocol\Irc\Basil.Protocol.Irc.Tests.csproj]
+C:\Program Files\dotnet\sdk\11.0.100\Sdks\Microsoft.NET.Sdk\targets\Microsoft.PackageDependencyResolution.targets(266,5): error NETSDK1004: Assets file 'D:\D_backup\Study\Testing\osuBasil\tests\Shared\obj\project.assets.json' not found. Run a NuGet package restore to generate this file. [D:\D_backup\Study\Testing\osuBasil\tests\Shared\Basil.Shared.Tests.csproj]
+    0 Warning(s)
+    10 Error(s)
+
+Time Elapsed 00:00:10.67
